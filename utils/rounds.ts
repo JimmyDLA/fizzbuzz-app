@@ -39,6 +39,19 @@ export function coerceRoundChoice(value: number): RoundChoice {
   return isRoundChoice(value) ? value : DEFAULT_TOTAL_ROUNDS;
 }
 
+/**
+ * One step along ROUND_CHOICES. `direction` is +1 or -1, never a raw +5.
+ * Values outside the list are coerced first, then moved a single index.
+ * The ends stay put.
+ */
+export function stepRoundChoice(current: number, direction: 1 | -1): RoundChoice {
+  const shown = coerceRoundChoice(current);
+  const index = ROUND_CHOICES.indexOf(shown);
+  const nextIndex = index + (direction < 0 ? -1 : 1);
+  if (nextIndex < 0 || nextIndex >= ROUND_CHOICES.length) return shown;
+  return ROUND_CHOICES[nextIndex];
+}
+
 export function isRoundsErrorCode(value: unknown): value is RoundsErrorCode {
   return (
     typeof value === "string" &&

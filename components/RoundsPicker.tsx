@@ -1,223 +1,263 @@
 import * as Haptics from "expo-haptics";
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  Modal,
+  AccessibilityInfo,
   Pressable,
-  ScrollView,
-  StyleSheet,
   Text,
   View,
+  type AccessibilityActionEvent,
 } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSelector } from "react-redux";
+import { useClickSound } from "../hooks/useClickSound";
 import { colyseusService } from "../store/colyseusService";
 import { RootState } from "../store/store";
 import {
   ROUND_CHOICES,
-  RoundChoice,
   coerceRoundChoice,
+  stepRoundChoice,
 } from "../utils/rounds";
-import { RetroButton } from "./RetroButton";
 
-const ITEM_HEIGHT = 64;
-const WHEEL_HEIGHT = ITEM_HEIGHT * 3;
+const FACE = 56;
+const SHADOW = 4;
+const SLOT = FACE + SHADOW;
+const TILE_W = 104;
+const TILE_H = 56;
+const TILE_RADIUS = 18;
+const BUTTON_RADIUS = 16;
+const BORDER = 3;
+const BAR_LENGTH = 28;
+const BAR_THICKNESS = 6;
+const SLIDE_MS = 180;
+
+const MIN_ROUNDS = ROUND_CHOICES[0];
+const MAX_ROUNDS = ROUND_CHOICES[ROUND_CHOICES.length - 1];
+
+const HOST_ACTIONS = [{ name: "increment" }, { name: "decrement" }];
 
 export function RoundsPicker({ isHost }: { isHost: boolean }) {
-  const { totalRounds, theme, matchLengthSupported } = useSelector((state: RootState) => state.lobby);
+  const { totalRounds, theme, matchLengthSupported, gamePhase } = useSelector(
+    (state: RootState) => state.lobby,
+  );
   const isDark = theme === "dark";
   const shown = coerceRoundChoice(totalRounds);
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<RoundChoice>(shown);
-  const draftRef = useRef<RoundChoice>(shown);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const initialIndex = Math.max(0, ROUND_CHOICES.indexOf(draft));
-
-  const openPicker = () => {
-    const initial = coerceRoundChoice(totalRounds);
-    draftRef.current = initial;
-    setDraft(initial);
-    setOpen(true);
-  };
-
-  const closePicker = () => {
-    setOpen(false);
-  };
-
-  const previewOffset = (y: number) => {
-    const index = Math.round(y / ITEM_HEIGHT);
-    const clamped = Math.min(ROUND_CHOICES.length - 1, Math.max(0, index));
-    const next = ROUND_CHOICES[clamped];
-    if (draftRef.current !== next) {
-      draftRef.current = next;
-      void Haptics.selectionAsync();
-      setDraft(next);
-    }
-    return clamped;
-  };
-
-  const commitOffset = (y: number) => {
-    const clamped = previewOffset(y);
-    const target = clamped * ITEM_HEIGHT;
-    if (Math.abs(y - target) > 1) {
-      scrollRef.current?.scrollTo({ y: target, animated: true });
-    }
-  };
-
-  const selectChoice = (choice: RoundChoice) => {
-    const index = ROUND_CHOICES.indexOf(choice);
-    if (draftRef.current !== choice) {
-      draftRef.current = choice;
-      void Haptics.selectionAsync();
-      setDraft(choice);
-    }
-    scrollRef.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: true });
-  };
-
-  const confirm = () => {
-    colyseusService.sendSetRounds(draftRef.current);
-    setOpen(false);
-  };
+  const canEdit = isHost && gamePhase === "lobby";
+  const atMin = shown === MIN_ROUNDS;
+  const atMax = shown === MAX_ROUNDS;
 
   if (!matchLengthSupported) return null;
 
+  const changeRounds = (direction: 1 | -1) => {
+    if (!canEdit) return;
+    const next = stepRoundChoice(shown, direction);
+    if (next === shown) return;
+    colyseusService.sendSetRounds(next);
+  };
+
+  const onAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === "increment") changeRounds(1);
+    if (event.nativeEvent.actionName === "decrement") changeRounds(-1);
+  };
+
   return (
-    <View className="w-full mb-4">
-      {isHost ? (
-        <Pressable
-          onPress={openPicker}
-          accessibilityRole="button"
-          accessibilityLabel={`Rounds, ${shown}. Opens the match length picker.`}
-        >
-          <RoundsValue
-            isDark={isDark}
-            rounds={shown}
-            hint="TAP TO CHANGE"
-          />
-        </Pressable>
-      ) : (
-        <RoundsValue isDark={isDark} rounds={shown} hint="HOST'S PICK" />
-      )}
-
-      <Modal
-        visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={closePicker}
+    <View className="w-full mb-4 items-center">
+      <Text
+        accessible={false}
+        importantForAccessibility="no"
+        style={{ marginBottom: 12 }}
+        className={`text-center text-2xl font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"}`}
       >
-        <View className="flex-1 bg-black/80 justify-center px-6">
-          <View className="w-full max-w-sm self-center relative">
-            <View
-              style={[
-                StyleSheet.absoluteFillObject,
-                { borderRadius: 28, top: 8, left: 8 },
-              ]}
-              className={isDark ? "bg-white" : "bg-black"}
-            />
-            <View
-              style={{
-                borderRadius: 28,
-                borderWidth: 4,
-                borderColor: isDark ? "#ffffff" : "#000000",
-                padding: 20,
-              }}
-              className={isDark ? "bg-zinc-900" : "bg-amber-50"}
-            >
-              <Text
-                className={`text-center text-2xl font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"}`}
-              >
-                How many rounds
-              </Text>
-              <Text
-                className={`text-center font-black text-xs tracking-widest uppercase mt-1 mb-2 ${isDark ? "text-yellow-300" : "text-black/60"}`}
-              >
-                Scroll to choose
-              </Text>
+        HOW MANY ROUNDS
+      </Text>
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="How many rounds"
+        accessibilityValue={{ text: `${shown} rounds` }}
+        accessibilityActions={canEdit ? HOST_ACTIONS : undefined}
+        onAccessibilityAction={canEdit ? onAccessibilityAction : undefined}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 20,
+        }}
+      >
+        {canEdit ? (
+          <StepButton
+            glyph="minus"
+            disabled={atMin}
+            isDark={isDark}
+            onPress={() => changeRounds(-1)}
+            accessibilityLabel="Decrease rounds"
+            accessibilityHint={`Currently ${shown}, minimum ${MIN_ROUNDS}`}
+          />
+        ) : (
+          <SlotSpacer />
+        )}
+        <RoundsValue
+          isDark={isDark}
+          rounds={shown}
+          accessibilityLabel={canEdit ? undefined : `${shown} rounds, host's pick`}
+        />
+        {canEdit ? (
+          <StepButton
+            glyph="plus"
+            disabled={atMax}
+            isDark={isDark}
+            onPress={() => changeRounds(1)}
+            accessibilityLabel="Increase rounds"
+            accessibilityHint={`Currently ${shown}, maximum ${MAX_ROUNDS}`}
+          />
+        ) : (
+          <SlotSpacer />
+        )}
+      </View>
+      {!canEdit ? (
+        <Text
+          style={{ marginTop: 6 }}
+          className={`text-xs font-black tracking-widest uppercase ${isDark ? "text-zinc-400" : "text-black/60"}`}
+        >
+          {"HOST'S PICK"}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
-              <View style={{ height: WHEEL_HEIGHT }} className="w-full my-2">
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    top: ITEM_HEIGHT,
-                    height: ITEM_HEIGHT,
-                    left: 12,
-                    right: 12,
-                    borderRadius: 16,
-                  }}
-                  className="bg-yellow-300"
-                />
-                {open ? (
-                  <ScrollView
-                    ref={scrollRef}
-                    style={{ height: WHEEL_HEIGHT, backgroundColor: "transparent" }}
-                    snapToInterval={ITEM_HEIGHT}
-                    decelerationRate="fast"
-                    disableIntervalMomentum
-                    showsVerticalScrollIndicator={false}
-                    scrollEventThrottle={16}
-                    contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}
-                    contentOffset={{ x: 0, y: initialIndex * ITEM_HEIGHT }}
-                    onScroll={(event) =>
-                      previewOffset(event.nativeEvent.contentOffset.y)
-                    }
-                    onMomentumScrollEnd={(event) =>
-                      commitOffset(event.nativeEvent.contentOffset.y)
-                    }
-                    onScrollEndDrag={(event) => {
-                      const velocity = event.nativeEvent.velocity?.y ?? 0;
-                      if (Math.abs(velocity) < 0.05) {
-                        commitOffset(event.nativeEvent.contentOffset.y);
-                      }
-                    }}
-                  >
-                    {ROUND_CHOICES.map((choice) => {
-                      const selected = choice === draft;
-                      return (
-                        <Pressable
-                          key={choice}
-                          onPress={() => selectChoice(choice)}
-                          style={{ height: ITEM_HEIGHT }}
-                          className="items-center justify-center"
-                          accessibilityRole="button"
-                          accessibilityLabel={`${choice} rounds`}
-                          accessibilityState={{ selected }}
-                        >
-                          <Text
-                            className={`font-black ${selected ? "text-black text-4xl" : isDark ? "text-white/35 text-2xl" : "text-black/30 text-2xl"}`}
-                          >
-                            {choice}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                ) : null}
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    top: ITEM_HEIGHT,
-                    height: ITEM_HEIGHT,
-                    left: 12,
-                    right: 12,
-                    borderRadius: 16,
-                    borderWidth: 4,
-                    borderColor: isDark ? "#ffffff" : "#000000",
-                    zIndex: 5,
-                  }}
-                />
-              </View>
+function SlotSpacer() {
+  return (
+    <View
+      style={{ width: SLOT, height: SLOT }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+}
 
-              <Text
-                className={`text-center font-black tracking-widest uppercase mb-4 ${isDark ? "text-yellow-300" : "text-black"}`}
-              >
-                {draft} rounds
-              </Text>
-              <RetroButton title="SET ROUNDS" variant="success" onPress={confirm} />
-              <RetroButton title="CANCEL" variant="danger" onPress={closePicker} />
-            </View>
-          </View>
-        </View>
-      </Modal>
+function StepButton({
+  glyph,
+  disabled,
+  isDark,
+  onPress,
+  accessibilityLabel,
+  accessibilityHint,
+}: {
+  glyph: "minus" | "plus";
+  disabled: boolean;
+  isDark: boolean;
+  onPress: () => void;
+  accessibilityLabel: string;
+  accessibilityHint: string;
+}) {
+  const [pressed, setPressed] = useState(false);
+  const playClickSound = useClickSound();
+  const borderColor = isDark ? "#ffffff" : "#000000";
+  const sunk = pressed && !disabled;
+
+  const handlePressIn = () => {
+    if (disabled) return;
+    setPressed(true);
+    playClickSound();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  };
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPressIn={handlePressIn}
+      onPressOut={() => setPressed(false)}
+      onPress={disabled ? undefined : onPress}
+      style={{ width: SLOT, height: SLOT }}
+    >
+      {!disabled ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            width: FACE,
+            height: FACE,
+            top: SHADOW,
+            left: SHADOW,
+            borderRadius: BUTTON_RADIUS,
+          }}
+          className={isDark ? "bg-white" : "bg-black"}
+        />
+      ) : null}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          width: FACE,
+          height: FACE,
+          top: SHADOW,
+          left: SHADOW,
+          borderRadius: BUTTON_RADIUS,
+          borderWidth: BORDER,
+          borderColor,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: disabled ? 0.4 : 1,
+          transform: [
+            { translateX: sunk ? 0 : -SHADOW },
+            { translateY: sunk ? 0 : -SHADOW },
+          ],
+        }}
+        className={glyph === "minus" ? "bg-pink-400" : "bg-emerald-400"}
+      >
+        {glyph === "minus" ? <MinusIcon /> : <PlusIcon />}
+      </View>
+    </Pressable>
+  );
+}
+
+function MinusIcon() {
+  return (
+    <View
+      style={{
+        width: BAR_LENGTH,
+        height: BAR_THICKNESS,
+        borderRadius: BAR_THICKNESS / 2,
+        backgroundColor: "#000000",
+      }}
+    />
+  );
+}
+
+function PlusIcon() {
+  const cross = (BAR_LENGTH - BAR_THICKNESS) / 2;
+  return (
+    <View style={{ width: BAR_LENGTH, height: BAR_LENGTH }}>
+      <View
+        style={{
+          position: "absolute",
+          width: BAR_LENGTH,
+          height: BAR_THICKNESS,
+          top: cross,
+          left: 0,
+          borderRadius: BAR_THICKNESS / 2,
+          backgroundColor: "#000000",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          width: BAR_THICKNESS,
+          height: BAR_LENGTH,
+          top: 0,
+          left: cross,
+          borderRadius: BAR_THICKNESS / 2,
+          backgroundColor: "#000000",
+        }}
+      />
     </View>
   );
 }
@@ -225,49 +265,123 @@ export function RoundsPicker({ isHost }: { isHost: boolean }) {
 function RoundsValue({
   isDark,
   rounds,
-  hint,
+  accessibilityLabel,
 }: {
   isDark: boolean;
   rounds: number;
-  hint: string;
+  accessibilityLabel?: string;
 }) {
+  const reduceMotion = useRef(false);
+  const reduceMotionKnown = useRef(false);
+  const previous = useRef(rounds);
+  const translateY = useSharedValue(0);
+  const scale = useSharedValue(1);
+  const borderColor = isDark ? "#ffffff" : "#000000";
+
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (!active) return;
+      reduceMotion.current = enabled;
+      reduceMotionKnown.current = true;
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      (enabled) => {
+        reduceMotion.current = enabled;
+        reduceMotionKnown.current = true;
+      },
+    );
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const from = previous.current;
+    if (from === rounds) return;
+
+    const play = (skip: boolean) => {
+      previous.current = rounds;
+      if (skip) {
+        translateY.value = 0;
+        scale.value = 1;
+        return;
+      }
+      translateY.value = rounds > from ? TILE_H : -TILE_H;
+      scale.value = 0.9;
+      translateY.value = withTiming(0, { duration: SLIDE_MS });
+      scale.value = withTiming(1, { duration: SLIDE_MS });
+    };
+
+    if (reduceMotionKnown.current) {
+      play(reduceMotion.current);
+      return;
+    }
+
+    let cancelled = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then(
+      (enabled) => {
+        if (cancelled) return;
+        reduceMotion.current = enabled;
+        reduceMotionKnown.current = true;
+        play(enabled);
+      },
+      () => {
+        if (!cancelled) play(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [rounds, scale, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }, { scale: scale.value }],
+  }));
+
   return (
-    <View className="relative w-full">
+    <View
+      accessible={accessibilityLabel != null}
+      accessibilityLabel={accessibilityLabel}
+      style={{ width: TILE_W + SHADOW, height: TILE_H + SHADOW }}
+    >
       <View
-        style={[
-          StyleSheet.absoluteFillObject,
-          { borderRadius: 18, top: 4, left: 4 },
-        ]}
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          width: TILE_W,
+          height: TILE_H,
+          top: SHADOW,
+          left: SHADOW,
+          borderRadius: TILE_RADIUS,
+        }}
         className={isDark ? "bg-white" : "bg-black"}
       />
       <View
+        pointerEvents="none"
         style={{
-          borderRadius: 18,
-          borderWidth: 3,
-          borderColor: isDark ? "#ffffff" : "#000000",
-          paddingVertical: 10,
-          paddingHorizontal: 16,
-          flexDirection: "row",
+          width: TILE_W,
+          height: TILE_H,
+          borderRadius: TILE_RADIUS,
+          borderWidth: BORDER,
+          borderColor,
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: "center",
+          overflow: "hidden",
         }}
         className={isDark ? "bg-zinc-800" : "bg-white"}
       >
-        <Text
-          className={`font-black tracking-widest uppercase text-sm ${isDark ? "text-yellow-300" : "text-black/60"}`}
-        >
-          Rounds
-        </Text>
-        <Text
-          className={`font-black text-3xl ${isDark ? "text-white" : "text-black"}`}
-        >
-          {rounds}
-        </Text>
-        <Text
-          className={`font-black tracking-wider uppercase text-[10px] ${isDark ? "text-zinc-400" : "text-black/50"}`}
-        >
-          {hint}
-        </Text>
+        <Animated.View style={animatedStyle}>
+          <Text
+            accessible={false}
+            importantForAccessibility="no"
+            className={`font-black text-4xl ${isDark ? "text-white" : "text-black"}`}
+          >
+            {rounds}
+          </Text>
+        </Animated.View>
       </View>
     </View>
   );
