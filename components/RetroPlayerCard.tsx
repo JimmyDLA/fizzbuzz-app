@@ -1,11 +1,6 @@
 import LottieView from "lottie-react-native";
-import React, { useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  StyleSheet,
-  Text,
-  View
-} from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { RootState } from "../store/store";
 import { formatBetNet } from "../utils/betting";
@@ -206,7 +201,7 @@ export function RetroPlayerCard({
 
           {/* Host Indicator */}
           {isHost && (
-            <View className="ml-2 bg-green-400 px-2 py-0.5 border-2 border-black rounded-lg">
+            <View className="ml-2 absolute z-99999 top-[-25px] right-[-125px] bg-green-400 px-2 py-0.5 border-2 border-black rounded-lg">
               <Text className="text-[10px] font-black text-black">HOST</Text>
             </View>
           )}
@@ -275,15 +270,19 @@ export function RetroPlayerCard({
             style={{
               borderWidth: 2,
               borderColor: isDark ? "#ffffff" : "#000000",
-              borderRadius: 10,
+              borderRadius: 20,
             }}
-            className={`px-3 py-1.5 ml-2 ${
-              isAway ? "bg-zinc-400" : isReady ? "bg-emerald-400" : "bg-zinc-300"
+            className={`px-2 py-2 ml-2 ${
+              isAway
+                ? "bg-zinc-400"
+                : isReady
+                  ? "bg-emerald-400"
+                  : "bg-yellow-300"
             }`}
           >
-            <Text className="text-black font-black text-xs uppercase">
-              {isAway ? "AWAY" : isReady ? "READY" : "WAITING"}
-            </Text>
+            {/* <Text className="text-black font-black text-xs uppercase">
+              {isAway ? "AWAY" : isReady ? "READY" : "WAITINGs"}
+            </Text> */}
           </View>
         )}
       </View>

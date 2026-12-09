@@ -11,7 +11,12 @@ import {
   View,
 } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
-import { BettingPayoutBoard, BettingRoundBanner, BettingRoundMark, BettingStakePanel } from "../components/BettingRound";
+import {
+  BettingPayoutBoard,
+  BettingRoundBanner,
+  BettingRoundMark,
+  BettingStakePanel,
+} from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
 import { CardAwardPopup } from "../components/CardAwardPopup";
 import { CardDock } from "../components/CardDock";
@@ -28,7 +33,10 @@ import {
 } from "../components/SpecialtyCardModal";
 import { colyseusService } from "../store/colyseusService";
 import { clearLobbyError } from "../store/lobbySlice";
-import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
+import {
+  selectDisplayedGameType,
+  selectRoundIsBetting,
+} from "../store/selectors";
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
 import { isExpoGo } from "../utils/environment";
@@ -172,7 +180,13 @@ export default function ChartScreen() {
     selectedPlayersListRef.current = selectedPlayersList;
     playersRef.current = players;
     bettingOnScreenRef.current = bettingOnScreen;
-  }, [currentGameType, currentCategory, selectedPlayersList, players, bettingOnScreen]);
+  }, [
+    currentGameType,
+    currentCategory,
+    selectedPlayersList,
+    players,
+    bettingOnScreen,
+  ]);
 
   useEffect(() => {
     let interval: any;
@@ -258,7 +272,8 @@ export default function ChartScreen() {
       showPracticeModal &&
       cardAnnouncement &&
       (cardAnnouncement.timestamp || 0) > practiceOpenedAtRef.current &&
-      (cardAnnouncement.cardId === "RESPIN" || cardAnnouncement.cardId === "WILD CARD")
+      (cardAnnouncement.cardId === "RESPIN" ||
+        cardAnnouncement.cardId === "WILD CARD")
     ) {
       setShowPracticeModal(false);
     }
@@ -299,20 +314,24 @@ export default function ChartScreen() {
   };
 
   const openDevModal = () => {
-    setDevType(TYPES[0]);
+    const initialType = TYPES[0];
+    setDevType(initialType);
     setDevCategory(CATS[0]);
-    setDevPlayers([]);
+    // Pre-select players so host does not have to manually click each player every time
+    const defaultPlayers = players.map((p: any) => p.id).slice(0, 2);
+    setDevPlayers(defaultPlayers);
     setDevAwardTargetPlayer(myPlayer?.id || players[0]?.id || "");
     setDevAwardFeedback("");
     setShowDevModal(true);
   };
 
   const handleDevAwardCard = (cardId: string) => {
-    if (!devAwardTargetPlayer) return;
+    const targetId = devAwardTargetPlayer || myPlayer?.id || players[0]?.id;
+    if (!targetId) return;
     playButtonClickSound();
-    colyseusService.sendDevAwardCard(devAwardTargetPlayer, cardId);
+    colyseusService.sendDevAwardCard(targetId, cardId);
     const targetPlayerName =
-      players.find((p: any) => p.id === devAwardTargetPlayer)?.name || "Player";
+      players.find((p: any) => p.id === targetId)?.name || "Player";
     setDevAwardFeedback(`Awarded ${cardId} to ${targetPlayerName}!`);
     setTimeout(() => {
       setDevAwardFeedback("");
@@ -332,13 +351,16 @@ export default function ChartScreen() {
     // Enforce 1v1 for RPS
     if (c === "Rock Paper Scissors") {
       setDevType("1v1");
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
     }
     // Enforce no 2v2 for Hot Potato
     if (c === "Hot Potato" && devType === "2v2") {
       setDevType("1v1");
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
     }
     if (c === "Screen Painting" && devType === "2v2") {
       setDevType("BR");
+      setDevPlayers(players.map((p: any) => p.id));
     }
   };
 
@@ -353,21 +375,44 @@ export default function ChartScreen() {
       return; // Hot Potato doesn't do 2v2
     }
     setDevType(t);
+    if (t === "BR") {
+      setDevPlayers(players.map((p: any) => p.id));
+    } else if (t === "2v2") {
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 4));
+    } else if (t === "1v1") {
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
+    }
   };
 
   const handleDevStart = () => {
-    const isValid =
-      devType === "1v1"
-        ? devPlayers.length === 2
-        : devType === "2v2"
-          ? devPlayers.length === 4
-          : devPlayers.length >= 2;
+    let finalPlayers = [...devPlayers];
+    if (finalPlayers.length === 0) {
+      if (devType === "BR") {
+        finalPlayers = players.map((p: any) => p.id);
+      } else if (devType === "2v2") {
+        finalPlayers = players.map((p: any) => p.id).slice(0, 4);
+      } else {
+        finalPlayers = players.map((p: any) => p.id).slice(0, 2);
+      }
+    }
 
-    if (!isValid)
-      return alert(
+    const isValid =
+      players.length <= 1
+        ? finalPlayers.length >= 1
+        : devType === "1v1"
+          ? finalPlayers.length === 2
+          : devType === "2v2"
+            ? finalPlayers.length === 4
+            : finalPlayers.length >= 2;
+
+    if (!isValid) {
+      Alert.alert(
+        "Invalid Selection",
         `Expected ${devType === "1v1" ? 2 : devType === "2v2" ? 4 : "2+"} players for this mode!`,
       );
-    colyseusService.sendDevStart(devType, devCategory, devPlayers);
+      return;
+    }
+    colyseusService.sendDevStart(devType, devCategory, finalPlayers);
     setShowDevModal(false);
   };
 
@@ -526,7 +571,7 @@ export default function ChartScreen() {
       </View>
 
       <ScrollView
-        className="flex-1 mb-6 px-6"
+        className="flex-1 mb-6 px-6 pt-3"
         showsVerticalScrollIndicator={false}
       >
         <BettingRoundBanner />
@@ -540,7 +585,8 @@ export default function ChartScreen() {
               currentRank++;
             }
             const isWinner = (lastWinners as any[])?.includes(p.id);
-            const celebrateScore = !isBettingRound && !scorePopBlocked && isWinner;
+            const celebrateScore =
+              !isBettingRound && !scorePopBlocked && isWinner;
             return (
               <RetroPlayerCard
                 key={p.id}
@@ -739,7 +785,9 @@ export default function ChartScreen() {
                   minimumFontScale={0.45}
                   className="text-black text-4xl font-black uppercase text-center tracking-wider"
                 >
-                  {bettingOnScreen ? modeLabel : displayMode(displayedType, false)}
+                  {bettingOnScreen
+                    ? modeLabel
+                    : displayMode(displayedType, false)}
                 </Text>
               </View>
 
@@ -749,7 +797,11 @@ export default function ChartScreen() {
                     displayedPlayers.includes(p.id),
                   );
 
-                  if (!bettingOnScreen && displayedType === "2v2" && selectedPs.length === 4) {
+                  if (
+                    !bettingOnScreen &&
+                    displayedType === "2v2" &&
+                    selectedPs.length === 4
+                  ) {
                     return (
                       <View className="items-center justify-center">
                         <View
