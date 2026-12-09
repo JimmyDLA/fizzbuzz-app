@@ -1,13 +1,9 @@
 import LottieView from "lottie-react-native";
-import React, { useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  StyleSheet,
-  Text,
-  View
-} from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { RootState } from "../store/store";
+import { formatBetNet } from "../utils/betting";
 import { playCoinDropSound } from "../utils/sound";
 
 interface RetroPlayerCardProps {
@@ -17,8 +13,11 @@ interface RetroPlayerCardProps {
   rank?: number;
   score?: number;
   isReady?: boolean;
+  isConnected?: boolean;
   triggerAnimationKey?: number;
   isWinner?: boolean;
+  /** Net change from this betting round. Omit to hide the chip. */
+  betNet?: number | null;
 }
 
 export function RetroPlayerCard({
@@ -28,11 +27,14 @@ export function RetroPlayerCard({
   rank,
   score,
   isReady,
+  isConnected,
   triggerAnimationKey,
   isWinner,
+  betNet,
 }: RetroPlayerCardProps) {
   const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
   const isDark = theme === "dark";
+  const isAway = isConnected === false;
 
   const isWinnerOfLastGame = !!isWinner && score !== undefined;
   const previousScore = isWinnerOfLastGame
@@ -137,9 +139,15 @@ export function RetroPlayerCard({
       : "text-black";
 
   const rankTextColorClass = isDark ? "text-white" : "text-black";
+  let netChipClass = "bg-zinc-200";
+  if (betNet != null && betNet > 0) netChipClass = "bg-emerald-400";
+  else if (betNet != null && betNet < 0) netChipClass = "bg-rose-400";
 
   return (
-    <View className="w-full relative mb-4">
+    <View
+      className="w-full relative mb-4"
+      style={isAway ? { opacity: 0.45 } : undefined}
+    >
       {/* Behind Shadow */}
       <View
         style={[
@@ -193,11 +201,29 @@ export function RetroPlayerCard({
 
           {/* Host Indicator */}
           {isHost && (
-            <View className="ml-2 bg-green-400 px-2 py-0.5 border-2 border-black rounded-lg">
+            <View className="ml-2 absolute z-99999 top-[-25px] right-[-125px] bg-green-400 px-2 py-0.5 border-2 border-black rounded-lg">
               <Text className="text-[10px] font-black text-black">HOST</Text>
             </View>
           )}
         </View>
+
+        {betNet != null && (
+          <View
+            style={{
+              borderWidth: 2,
+              borderColor: isDark ? "#ffffff" : "#000000",
+              borderRadius: 12,
+            }}
+            className={`items-center px-2 py-1 ml-2 ${netChipClass}`}
+          >
+            <Text className="text-black font-black text-[8px] uppercase leading-none">
+              Net
+            </Text>
+            <Text className="text-black font-black text-sm leading-none mt-0.5">
+              {formatBetNet(betNet)}
+            </Text>
+          </View>
+        )}
 
         {/* Score Indicator */}
         {score !== undefined && (
@@ -238,21 +264,25 @@ export function RetroPlayerCard({
           </Animated.View>
         )}
 
-        {/* Ready Status Indicator */}
-        {isReady !== undefined && (
+        {/* Ready Status Indicator. A grace-period seat is away, never ready. */}
+        {(isReady !== undefined || isAway) && (
           <View
             style={{
               borderWidth: 2,
               borderColor: isDark ? "#ffffff" : "#000000",
-              borderRadius: 10,
+              borderRadius: 20,
             }}
-            className={`px-3 py-1.5 ml-2 ${
-              isReady ? "bg-emerald-400" : "bg-zinc-300"
+            className={`px-2 py-2 ml-2 ${
+              isAway
+                ? "bg-zinc-400"
+                : isReady
+                  ? "bg-emerald-400"
+                  : "bg-yellow-300"
             }`}
           >
-            <Text className="text-black font-black text-xs uppercase">
-              {isReady ? "READY" : "WAITING"}
-            </Text>
+            {/* <Text className="text-black font-black text-xs uppercase">
+              {isAway ? "AWAY" : isReady ? "READY" : "WAITINGs"}
+            </Text> */}
           </View>
         )}
       </View>

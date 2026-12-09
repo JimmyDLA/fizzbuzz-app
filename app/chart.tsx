@@ -7,15 +7,24 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
+import {
+  BettingPayoutBoard,
+  BettingRoundBanner,
+  BettingRoundMark,
+  BettingStakePanel,
+} from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
 import { CardAwardPopup } from "../components/CardAwardPopup";
 import { CardDock } from "../components/CardDock";
+import { LobbyErrorBanner } from "../components/LobbyErrorBanner";
 import { PracticeModal } from "../components/PracticeModal";
 import { RetroButton } from "../components/RetroButton";
 import { RetroPlayerCard } from "../components/RetroPlayerCard";
+import { RoundBadge } from "../components/RoundBadge";
 import { SettingsDropdown } from "../components/SettingsDropdown";
 import {
   FINAL_SPECIALTY_CARDS,
@@ -23,7 +32,14 @@ import {
   SpecialtyCardModal,
 } from "../components/SpecialtyCardModal";
 import { colyseusService } from "../store/colyseusService";
+import { clearLobbyError } from "../store/lobbySlice";
+import {
+  selectDisplayedGameType,
+  selectRoundIsBetting,
+} from "../store/selectors";
 import { RootState } from "../store/store";
+import { displayedBetNet, displayMode } from "../utils/betting";
+import { subscribeDevCommandNotice, type DevCommandNotice } from "../utils/devMenu";
 import { isExpoGo } from "../utils/environment";
 import {
   playButtonClickSound,
@@ -57,6 +73,7 @@ const DEV_SPECIALTY_CARDS = [
 
 export default function ChartScreen() {
   const dispatch = useDispatch();
+  const { height: windowHeight } = useWindowDimensions();
   const {
     roomId,
     playerName,
@@ -70,7 +87,19 @@ export default function ChartScreen() {
     lastWinners,
     spinCount,
     cardAnnouncement,
+    isBettingRound,
+    bettingRound,
+    bettingPayout,
+    scorePopBlocked,
+    roundCount,
+    totalRounds,
+    readyCount,
+    connectedCount,
+    lobbyError,
+    wheelHold,
   } = useSelector((state: RootState) => state.lobby);
+  const modeLabel = useSelector(selectDisplayedGameType);
+  const bettingOnScreen = useSelector(selectRoundIsBetting);
 
   const players: any[] = reduxPlayers.length > 0 ? reduxPlayers : [];
   const selectedPlayersList: any[] = selectedPlayers || [];
@@ -78,6 +107,15 @@ export default function ChartScreen() {
   const myPlayer = players.find((p: any) => p.name === playerName);
   const isReady = myPlayer?.isReady || false;
   const amISelected = selectedPlayersList.includes(myPlayer?.id) || false;
+  const connectedPlayers = players.filter((p: any) => p.isConnected !== false);
+  const displayReadyCount =
+    typeof readyCount === "number"
+      ? readyCount
+      : connectedPlayers.filter((p: any) => p.isReady).length;
+  const displayConnectedCount =
+    typeof connectedCount === "number"
+      ? connectedCount
+      : connectedPlayers.length;
 
   const [displayedType, setDisplayedType] = useState("?");
   const [displayedCategory, setDisplayedCategory] = useState("?");
@@ -129,19 +167,32 @@ export default function ChartScreen() {
   const [devCategory, setDevCategory] = useState(CATS[0]);
   const [devPlayers, setDevPlayers] = useState<string[]>([]);
   const [devAwardTargetPlayer, setDevAwardTargetPlayer] = useState<string>("");
-  const [devAwardFeedback, setDevAwardFeedback] = useState<string>("");
+  const [devNotice, setDevNotice] = useState<DevCommandNotice | null>(null);
+
+  useEffect(() => {
+    if (!__DEV__) return;
+    return subscribeDevCommandNotice(setDevNotice);
+  }, []);
 
   const currentGameTypeRef = useRef(currentGameType);
   const currentCategoryRef = useRef(currentCategory);
   const selectedPlayersListRef = useRef(selectedPlayersList);
   const playersRef = useRef(players);
+  const bettingOnScreenRef = useRef(bettingOnScreen);
 
   useEffect(() => {
     currentGameTypeRef.current = currentGameType;
     currentCategoryRef.current = currentCategory;
     selectedPlayersListRef.current = selectedPlayersList;
     playersRef.current = players;
-  }, [currentGameType, currentCategory, selectedPlayersList, players]);
+    bettingOnScreenRef.current = bettingOnScreen;
+  }, [
+    currentGameType,
+    currentCategory,
+    selectedPlayersList,
+    players,
+    bettingOnScreen,
+  ]);
 
   useEffect(() => {
     let interval: any;
@@ -158,14 +209,21 @@ export default function ChartScreen() {
       setShowWheelModal(true);
       playSpinSound();
 
-      let requiredCount = 2;
-      const type = currentGameTypeRef.current;
-      if (type === "1v1") requiredCount = 2;
-      if (type === "2v2") requiredCount = 4;
-      if (type === "BR") requiredCount = playersRef.current.length;
+      // A betting round stays Battle Royale. The wheel still shuffles the category.
+      const bettingSpin = bettingOnScreenRef.current;
+      let requiredCount = playersRef.current.length;
+      if (!bettingSpin) {
+        requiredCount = 2;
+        const type = currentGameTypeRef.current;
+        if (type === "1v1") requiredCount = 2;
+        if (type === "2v2") requiredCount = 4;
+        if (type === "BR") requiredCount = playersRef.current.length;
+      }
 
       interval = setInterval(() => {
-        setDisplayedType(TYPES[Math.floor(Math.random() * TYPES.length)]);
+        if (!bettingOnScreenRef.current) {
+          setDisplayedType(TYPES[Math.floor(Math.random() * TYPES.length)]);
+        }
         setDisplayedCategory(CATS[Math.floor(Math.random() * CATS.length)]);
 
         const randomP = [...playersRef.current]
@@ -177,7 +235,9 @@ export default function ChartScreen() {
 
       timeout = setTimeout(() => {
         clearInterval(interval);
-        setDisplayedType(currentGameTypeRef.current || "?");
+        setDisplayedType(
+          bettingOnScreenRef.current ? "BR" : currentGameTypeRef.current || "?",
+        );
         setDisplayedCategory(currentCategoryRef.current || "?");
         setDisplayedPlayers(selectedPlayersListRef.current);
         setIsSpinning(false);
@@ -218,7 +278,8 @@ export default function ChartScreen() {
       showPracticeModal &&
       cardAnnouncement &&
       (cardAnnouncement.timestamp || 0) > practiceOpenedAtRef.current &&
-      (cardAnnouncement.cardId === "RESPIN" || cardAnnouncement.cardId === "WILD CARD")
+      (cardAnnouncement.cardId === "RESPIN" ||
+        cardAnnouncement.cardId === "WILD CARD")
     ) {
       setShowPracticeModal(false);
     }
@@ -235,6 +296,7 @@ export default function ChartScreen() {
   }, [isSpinning, gamePhase, showPracticeModal]);
 
   const handleReadyToggle = () => {
+    if (wheelHold) return;
     colyseusService.sendReady(!isReady);
   };
 
@@ -258,24 +320,29 @@ export default function ChartScreen() {
   };
 
   const openDevModal = () => {
-    setDevType(TYPES[0]);
+    const initialType = TYPES[0];
+    setDevType(initialType);
     setDevCategory(CATS[0]);
-    setDevPlayers([]);
+    // Pre-select players so host does not have to manually click each player every time
+    const defaultPlayers = players.map((p: any) => p.id).slice(0, 2);
+    setDevPlayers(defaultPlayers);
     setDevAwardTargetPlayer(myPlayer?.id || players[0]?.id || "");
-    setDevAwardFeedback("");
+    setDevNotice(null);
     setShowDevModal(true);
   };
 
   const handleDevAwardCard = (cardId: string) => {
-    if (!devAwardTargetPlayer) return;
+    const targetId = devAwardTargetPlayer || myPlayer?.id || players[0]?.id;
+    if (!targetId) {
+      setDevNotice({
+        command: "dev_award_card",
+        ok: false,
+        message: "Pick a player before awarding a card.",
+      });
+      return;
+    }
     playButtonClickSound();
-    colyseusService.sendDevAwardCard(devAwardTargetPlayer, cardId);
-    const targetPlayerName =
-      players.find((p: any) => p.id === devAwardTargetPlayer)?.name || "Player";
-    setDevAwardFeedback(`Awarded ${cardId} to ${targetPlayerName}!`);
-    setTimeout(() => {
-      setDevAwardFeedback("");
-    }, 2500);
+    colyseusService.sendDevAwardCard(targetId, cardId);
   };
 
   const toggleDevPlayer = (id: string) => {
@@ -291,13 +358,16 @@ export default function ChartScreen() {
     // Enforce 1v1 for RPS
     if (c === "Rock Paper Scissors") {
       setDevType("1v1");
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
     }
     // Enforce no 2v2 for Hot Potato
     if (c === "Hot Potato" && devType === "2v2") {
       setDevType("1v1");
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
     }
     if (c === "Screen Painting" && devType === "2v2") {
       setDevType("BR");
+      setDevPlayers(players.map((p: any) => p.id));
     }
   };
 
@@ -312,21 +382,44 @@ export default function ChartScreen() {
       return; // Hot Potato doesn't do 2v2
     }
     setDevType(t);
+    if (t === "BR") {
+      setDevPlayers(players.map((p: any) => p.id));
+    } else if (t === "2v2") {
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 4));
+    } else if (t === "1v1") {
+      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
+    }
   };
 
   const handleDevStart = () => {
-    const isValid =
-      devType === "1v1"
-        ? devPlayers.length === 2
-        : devType === "2v2"
-          ? devPlayers.length === 4
-          : devPlayers.length >= 2;
+    let finalPlayers = [...devPlayers];
+    if (finalPlayers.length === 0) {
+      if (devType === "BR") {
+        finalPlayers = players.map((p: any) => p.id);
+      } else if (devType === "2v2") {
+        finalPlayers = players.map((p: any) => p.id).slice(0, 4);
+      } else {
+        finalPlayers = players.map((p: any) => p.id).slice(0, 2);
+      }
+    }
 
-    if (!isValid)
-      return alert(
+    const isValid =
+      players.length <= 1
+        ? finalPlayers.length >= 1
+        : devType === "1v1"
+          ? finalPlayers.length === 2
+          : devType === "2v2"
+            ? finalPlayers.length === 4
+            : finalPlayers.length >= 2;
+
+    if (!isValid) {
+      Alert.alert(
+        "Invalid Selection",
         `Expected ${devType === "1v1" ? 2 : devType === "2v2" ? 4 : "2+"} players for this mode!`,
       );
-    colyseusService.sendDevStart(devType, devCategory, devPlayers);
+      return;
+    }
+    colyseusService.sendDevStart(devType, devCategory, finalPlayers);
     setShowDevModal(false);
   };
 
@@ -467,6 +560,17 @@ export default function ChartScreen() {
               ROOM: {roomId}
             </Text>
           </View>
+          {!showWheelModal && (
+            <View className="flex-row flex-wrap items-center justify-center gap-2 mt-2">
+              <RoundBadge
+                phase={gamePhase}
+                roundCount={roundCount}
+                totalRounds={totalRounds}
+                isDark={isDark}
+              />
+              <BettingRoundMark />
+            </View>
+          )}
         </View>
 
         {/* Settings Dropdown Button */}
@@ -474,9 +578,11 @@ export default function ChartScreen() {
       </View>
 
       <ScrollView
-        className="flex-1 mb-6 px-6"
+        className="flex-1 mb-6 px-6 pt-3"
         showsVerticalScrollIndicator={false}
       >
+        <BettingRoundBanner />
+        <BettingPayoutBoard />
         {(() => {
           const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
           let currentRank = 1;
@@ -486,6 +592,8 @@ export default function ChartScreen() {
               currentRank++;
             }
             const isWinner = (lastWinners as any[])?.includes(p.id);
+            const celebrateScore =
+              !isBettingRound && !scorePopBlocked && isWinner;
             return (
               <RetroPlayerCard
                 key={p.id}
@@ -494,83 +602,96 @@ export default function ChartScreen() {
                 isHost={p.isHost}
                 rank={currentRank}
                 score={p.score}
-                isWinner={isWinner}
-                triggerAnimationKey={isWinner ? animationKey : 0}
+                isReady={gamePhase === "chart" ? !!p.isReady : undefined}
+                isConnected={p.isConnected !== false}
+                isWinner={celebrateScore}
+                triggerAnimationKey={celebrateScore ? animationKey : 0}
+                betNet={displayedBetNet(p, {
+                  isBettingRound,
+                  phase: gamePhase,
+                  bettingRound,
+                  bettingPayout,
+                })}
               />
             );
           });
         })()}
       </ScrollView>
 
+      {wheelHold && gamePhase !== "chart" && !showWheelModal && (
+        <View className="px-6 pb-2">
+          <WheelHoldNotice cardId={wheelHold.cardId} isDark={isDark} />
+        </View>
+      )}
+
       {gamePhase === "chart" && (
         <View className="pb-10 pt-4 w-full px-6">
-          {myPlayer?.isHost ? (
-            <View>
-              <RetroButton
-                title="SPIN WHEEL!"
-                variant="secondary"
-                onPress={() => colyseusService.startWheel()}
-              />
-              <TouchableOpacity
-                onPress={openDevModal}
-                style={{
-                  height: 48,
-                  position: "relative",
-                  width: "50%",
-                  alignSelf: "center",
-                  marginTop: 8,
-                }}
+          {wheelHold && (
+            <WheelHoldNotice cardId={wheelHold.cardId} isDark={isDark} />
+          )}
+          <View className="items-center mb-3">
+            <View
+              className={`px-4 py-1 rounded-lg border-2 ${isDark ? "border-white bg-zinc-800" : "border-black bg-black"}`}
+            >
+              <Text
+                className={`font-black text-sm tracking-widest ${isDark ? "text-yellow-300" : "text-yellow-400"}`}
               >
-                <View
-                  style={[
-                    StyleSheet.absoluteFillObject,
-                    { borderRadius: 16, top: 3, left: 3 },
-                  ]}
-                  className="bg-black"
-                />
-                <View
-                  style={[
-                    StyleSheet.absoluteFillObject,
-                    {
-                      borderRadius: 16,
-                      borderWidth: 3,
-                      borderColor: "#000000",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    },
-                  ]}
-                  className="bg-white"
-                >
-                  <Text className="text-black font-black text-sm tracking-wider">
-                    DEV MODE
-                  </Text>
-                </View>
-              </TouchableOpacity>
+                {displayReadyCount}/{displayConnectedCount} READY
+              </Text>
             </View>
-          ) : (
-            <View className="relative w-full mb-4">
+          </View>
+          {lobbyError && (
+            <LobbyErrorBanner
+              message={lobbyError.message}
+              onDismiss={() => dispatch(clearLobbyError())}
+            />
+          )}
+          <RetroButton
+            title={!wheelHold && isReady ? "CANCEL READY" : "READY TO SPIN"}
+            variant={!wheelHold && isReady ? "secondary" : "success"}
+            disabled={!!wheelHold}
+            onPress={handleReadyToggle}
+            style={wheelHold ? { opacity: 0.45 } : undefined}
+          />
+          {__DEV__ && myPlayer?.isHost && devNotice && !showDevModal && (
+            <DevCommandBanner notice={devNotice} />
+          )}
+          {__DEV__ && myPlayer?.isHost && (
+            <TouchableOpacity
+              onPress={openDevModal}
+              style={{
+                height: 48,
+                position: "relative",
+                width: "50%",
+                alignSelf: "center",
+                marginTop: 8,
+              }}
+            >
               <View
                 style={[
                   StyleSheet.absoluteFillObject,
-                  { borderRadius: 24, top: 4, left: 4 },
+                  { borderRadius: 16, top: 3, left: 3 },
                 ]}
                 className="bg-black"
               />
               <View
-                style={{
-                  borderRadius: 24,
-                  borderWidth: 4,
-                  borderColor: "#000000",
-                  padding: 20,
-                  alignItems: "center",
-                }}
-                className="bg-pink-300"
+                style={[
+                  StyleSheet.absoluteFillObject,
+                  {
+                    borderRadius: 16,
+                    borderWidth: 3,
+                    borderColor: "#000000",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  },
+                ]}
+                className="bg-white"
               >
-                <Text className="text-black text-2xl font-black uppercase text-center tracking-wider">
-                  Waiting for host...
+                <Text className="text-black font-black text-sm tracking-wider">
+                  DEV MODE
                 </Text>
               </View>
-            </View>
+            </TouchableOpacity>
           )}
         </View>
       )}
@@ -598,7 +719,7 @@ export default function ChartScreen() {
               <Text
                 className={`text-xs font-black uppercase tracking-widest mb-1 ${isDark ? "text-yellow-400" : "text-black/60"}`}
               >
-                {currentGameType} MATCH IN PROGRESS
+                {modeLabel} MATCH IN PROGRESS
               </Text>
               <Text
                 className={`text-2xl font-black uppercase text-center tracking-wider ${isDark ? "text-white" : "text-black"}`}
@@ -612,6 +733,11 @@ export default function ChartScreen() {
               >
                 WAITING IN CHART LOBBY...
               </Text>
+              {isBettingRound && !showWheelModal && (
+                <View className="w-full mt-3">
+                  <BettingStakePanel />
+                </View>
+              )}
             </View>
           </View>
         </View>
@@ -634,23 +760,44 @@ export default function ChartScreen() {
             />
 
             {/* Card Body */}
-            <View
+            <ScrollView
               style={{
                 borderRadius: 28,
                 borderWidth: 5,
                 borderColor: isDark ? "#ffffff" : "#000000",
-                padding: 24,
-                alignItems: "center",
+                maxHeight: windowHeight - 96,
                 backgroundColor: isDark ? "#31102f" : "#fee2e2",
               }}
               className="bg-pink-400"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{
+                padding: 24,
+                alignItems: "center",
+                width: "100%",
+              }}
             >
+              <View className="flex-row flex-wrap items-center justify-center gap-2 mb-4">
+                <RoundBadge
+                  phase={gamePhase}
+                  roundCount={roundCount}
+                  totalRounds={totalRounds}
+                  isDark={isDark}
+                />
+                <BettingRoundMark />
+              </View>
               <View
                 style={{ borderColor: isDark ? "#ffffff" : "#000000" }}
-                className={`bg-yellow-400 border-4 py-2 px-6 rounded-2xl rotate-[-2deg] mb-6 ${isDark ? "shadow-[4px_4px_0px_0px_#fff]" : "shadow-[4px_4px_0px_0px_#000]"}`}
+                className={`bg-yellow-400 border-4 py-2 px-6 rounded-2xl rotate-[-2deg] mb-6 ${bettingOnScreen ? "w-full" : ""} ${isDark ? "shadow-[4px_4px_0px_0px_#fff]" : "shadow-[4px_4px_0px_0px_#000]"}`}
               >
-                <Text className="text-black text-4xl font-black uppercase text-center tracking-wider">
-                  {displayedType}
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.45}
+                  className="text-black text-4xl font-black uppercase text-center tracking-wider"
+                >
+                  {bettingOnScreen
+                    ? modeLabel
+                    : displayMode(displayedType, false)}
                 </Text>
               </View>
 
@@ -660,7 +807,11 @@ export default function ChartScreen() {
                     displayedPlayers.includes(p.id),
                   );
 
-                  if (displayedType === "2v2" && selectedPs.length === 4) {
+                  if (
+                    !bettingOnScreen &&
+                    displayedType === "2v2" &&
+                    selectedPs.length === 4
+                  ) {
                     return (
                       <View className="items-center justify-center">
                         <View
@@ -735,7 +886,14 @@ export default function ChartScreen() {
                 </Text>
               </View>
 
-              <View className="h-28 justify-center items-center w-full">
+              {wheelHold && (
+                <WheelHoldNotice cardId={wheelHold.cardId} isDark={isDark} />
+              )}
+              <BettingStakePanel wrapped />
+              <View
+                className="justify-center items-center w-full"
+                style={{ minHeight: 112 }}
+              >
                 {isSpinning ? (
                   <View
                     style={{ borderColor: isDark ? "#ffffff" : "#000000" }}
@@ -758,10 +916,11 @@ export default function ChartScreen() {
                       style={{ flex: 1 }}
                     />
                     <RetroButton
-                      title={isReady ? "READY!" : "READY UP!"}
-                      variant={isReady ? "primary" : "secondary"}
+                      title={!wheelHold && isReady ? "READY!" : "READY UP!"}
+                      variant={!wheelHold && isReady ? "primary" : "secondary"}
+                      disabled={!!wheelHold}
                       onPress={handleReadyToggle}
-                      style={{ flex: 2 }}
+                      style={{ flex: 2, opacity: wheelHold ? 0.45 : 1 }}
                     />
                   </View>
                 ) : (
@@ -773,7 +932,7 @@ export default function ChartScreen() {
                   />
                 )}
               </View>
-            </View>
+            </ScrollView>
           </View>
         </View>
       )}
@@ -968,13 +1127,7 @@ export default function ChartScreen() {
                   ))}
                 </View>
 
-                {devAwardFeedback ? (
-                  <View className="bg-emerald-500/20 border-2 border-emerald-400 rounded-xl p-2.5 items-center mt-2">
-                    <Text className="text-emerald-300 font-black text-xs uppercase tracking-wider text-center">
-                      {devAwardFeedback}
-                    </Text>
-                  </View>
-                ) : null}
+                {devNotice ? <DevCommandBanner notice={devNotice} /> : null}
               </View>
             </ScrollView>
           </View>
@@ -1026,6 +1179,44 @@ export default function ChartScreen() {
       <CardDock />
       <CardAwardPopup />
       <CardAnnouncementPopup />
+    </View>
+  );
+}
+
+function DevCommandBanner({ notice }: { notice: DevCommandNotice }) {
+  return (
+    <View
+      className={`border-4 border-black rounded-2xl px-3 py-2 mb-3 ${notice.ok ? "bg-emerald-400" : "bg-amber-400"}`}
+    >
+      <Text className="text-black font-black text-xs text-center">{notice.message}</Text>
+    </View>
+  );
+}
+
+function WheelHoldNotice({
+  cardId,
+  isDark,
+}: {
+  cardId: string;
+  isDark: boolean;
+}) {
+  const title =
+    cardId === "WILD CARD" ? "Waiting for Wild Card" : "Waiting for Respin";
+
+  return (
+    <View className="items-center mb-2">
+      <View
+        className={`px-3 py-1 rounded-full border-2 ${isDark ? "border-white bg-purple-500" : "border-black bg-purple-300"}`}
+      >
+        <Text className="text-black font-black text-xs text-center">
+          {title}
+        </Text>
+      </View>
+      <Text
+        className={`mt-1 font-black text-xs text-center ${isDark ? "text-yellow-300" : "text-black"}`}
+      >
+        Hold on, the wheel is locked
+      </Text>
     </View>
   );
 }

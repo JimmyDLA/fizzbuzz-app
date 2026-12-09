@@ -20,7 +20,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
+import { BettingPayoutBoard, BettingRoundMark, BettingStakePanel } from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
+import { CardAwardPopup } from "../components/CardAwardPopup";
 import { CardDock } from "../components/CardDock";
 import { DynamicGameResults } from "../components/DynamicGameResults";
 import { BalloonInflateUI } from "../components/games/BalloonInflateUI";
@@ -37,8 +39,12 @@ import { TappingRaceUI } from "../components/games/TappingRaceUI";
 import { TriviaUI } from "../components/games/TriviaUI";
 import { GameProvider } from "../components/games/useGameData";
 import { RetroButton } from "../components/RetroButton";
+import { RoundBadge } from "../components/RoundBadge";
 import { memphisShapes } from "../constants/theme";
 import { colyseusService } from "../store/colyseusService";
+import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
+import { hasUsableCopy, readEarnedRounds } from "../utils/cardRound";
+import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 
 export default function GameScreen() {
   const router = useRouter();
@@ -51,12 +57,18 @@ export default function GameScreen() {
     selectedPlayers,
     gamePhase,
     timer,
-    currentGameType,
     currentCategory,
     lastWinners,
     lastLosers,
+    drinkChains,
     lastGameResult,
+    isBettingRound,
+    roundCount,
+    totalRounds,
+    matchLengthSupported,
   } = useSelector((state: any) => state.lobby);
+  const modeLabel = useSelector(selectDisplayedGameType);
+  const bettingOnScreen = useSelector(selectRoundIsBetting);
 
   const players: any[] = reduxPlayers || [];
   const myPlayer = players.find((p: any) => p.name === playerName);
@@ -131,6 +143,7 @@ export default function GameScreen() {
   };
 
   const myDrinkCount = myPlayer ? getPlayerDrinkCount(myPlayer.id) : 0;
+  const drinksToPass = holderDrinksToPass(myPlayer?.id, drinkChains, lastLosers);
 
   const bounceAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -252,13 +265,26 @@ export default function GameScreen() {
   });
 
   const amILoser = losers.some((p: any) => p.id === myPlayer?.id);
-  const hasShieldCard = myPlayer?.cards?.some(
-    (c: string) => c.toLowerCase().replace(/\s+/g, "_") === "shield",
+  const hasUsableShield = hasUsableCopy(
+    myPlayer?.cards,
+    readEarnedRounds(myPlayer?.earnedRounds),
+    "shield",
+    gamePhase,
+    roundCount,
   );
 
   const renderCountdown = () => {
     return (
       <View className="flex-1 bg-transparent justify-center items-center px-6">
+        <View className="flex-row flex-wrap items-center justify-center gap-2 mb-4">
+          <RoundBadge
+            phase={gamePhase}
+            roundCount={roundCount}
+            totalRounds={totalRounds}
+            isDark={isDark}
+          />
+          <BettingRoundMark />
+        </View>
         <Text className="text-white font-black text-2xl uppercase tracking-widest text-center mb-6">
           PREPARE TO PLAY!
         </Text>
@@ -288,6 +314,12 @@ export default function GameScreen() {
             </Text>
           </View>
         </View>
+
+        {isBettingRound && (
+          <View className="w-full mt-6">
+            <BettingStakePanel />
+          </View>
+        )}
 
         {activeEffectPlayers.length > 0 && (
           <View className="mt-8 px-4 py-3 bg-zinc-900/90 rounded-2xl border-2 border-black items-center max-w-xs">
@@ -377,6 +409,13 @@ export default function GameScreen() {
   const renderPlaying = () => {
     return (
       <View className="flex-1 bg-transparent pt-12">
+        <RoundBadge
+          phase={gamePhase}
+          roundCount={roundCount}
+          totalRounds={totalRounds}
+          isDark={isDark}
+          className="mb-2"
+        />
         {/* Header HUD Title Card */}
         <View style={styles.headerTitleCard} className="z-10">
           {/* Shadow */}
@@ -406,10 +445,17 @@ export default function GameScreen() {
             <Text
               className={`font-black text-[9px] uppercase tracking-widest mt-0.5 ${isDark ? "text-zinc-400" : "text-zinc-500"}`}
             >
-              {currentGameType}
+              {modeLabel}
             </Text>
           </View>
         </View>
+
+        {isBettingRound && (
+          <View className="px-4">
+            <BettingRoundMark className="mb-2" />
+            <BettingStakePanel />
+          </View>
+        )}
 
         {/* Global Timer Badge */}
         {currentCategory !== "Hot Potato" &&
@@ -480,6 +526,22 @@ export default function GameScreen() {
             </Text>
           </View>
         </View>
+        <RoundBadge
+          phase={gamePhase}
+          roundCount={roundCount}
+          totalRounds={totalRounds}
+          isDark={isDark}
+          className="mb-3"
+        />
+
+        <BettingRoundMark className="mb-3" />
+        {bettingOnScreen && (
+          <Text
+            className={`font-black text-xs uppercase tracking-widest mb-3 ${isDark ? "text-yellow-300" : "text-black"}`}
+          >
+            {modeLabel}
+          </Text>
+        )}
 
         {/* Scroll board */}
         <View style={styles.resultsScrollWrapper}>
@@ -505,6 +567,7 @@ export default function GameScreen() {
               contentContainerStyle={{ padding: 20 }}
               showsVerticalScrollIndicator={false}
             >
+              <BettingPayoutBoard />
               {lastGameResult && (
                 <View className="mb-6 border-b-2 border-black/10 dark:border-white/10 pb-6">
                   <DynamicGameResults rawData={lastGameResult} />
@@ -516,7 +579,16 @@ export default function GameScreen() {
 
         <View className="w-full">
           <RetroButton
-            title={isReady ? "WAITING FOR OTHERS..." : "NEXT ROUND"}
+            title={
+              isReady
+                ? "WAITING FOR OTHERS..."
+                : gamePhase === "resolution" &&
+                    matchLengthSupported &&
+                    roundCount > 0 &&
+                    roundCount === totalRounds
+                  ? "SEE PODIUM"
+                  : "NEXT ROUND"
+            }
             variant={isReady ? "secondary" : "success"}
             onPress={handleReadyToggle}
           />
@@ -524,6 +596,10 @@ export default function GameScreen() {
       </SafeAreaView>
     );
   };
+
+  if (gamePhase === "gameover") {
+    return null;
+  }
 
   const isDarkGame = currentCategory === "Simon Says" || isDark;
   let screenBgClass = isDarkGame ? "bg-zinc-950" : "bg-green-500";
@@ -573,7 +649,7 @@ export default function GameScreen() {
         {/* Beer Can Animation Overlay on Results Screen */}
         {gamePhase === "resolution" && showBeerModal && losers.length > 0 && !hasDismissedModal && (
           <View
-            style={[StyleSheet.absoluteFillObject, { zIndex: 50 }]}
+            style={[StyleSheet.absoluteFillObject, { zIndex: 10050 }]}
             className="bg-black/75 items-center justify-center px-6"
           >
             <View className="w-[88%] max-w-[340px] relative">
@@ -662,7 +738,7 @@ export default function GameScreen() {
                             activeOpacity={0.8}
                           >
                             <Text className="text-white font-black text-sm uppercase">
-                              PASS {myDrinkCount > 1 ? `${myDrinkCount}X DRINKS` : "DRINK"} TO {p.name}
+                              PASS {passDrinkPhrase(drinksToPass)} TO {p.name}
                             </Text>
                           </TouchableOpacity>
                         ))}
@@ -756,7 +832,7 @@ export default function GameScreen() {
                     </View>
 
                     {/* Shield Card Trigger inside Beer Modal */}
-                    {amILoser && hasShieldCard && (
+                    {amILoser && hasUsableShield && (
                       <TouchableOpacity
                         onPress={() => {
                           playButtonClickSound();
@@ -778,6 +854,7 @@ export default function GameScreen() {
         )}
 
         <CardDock />
+        <CardAwardPopup />
         <CardAnnouncementPopup />
       </SafeAreaView>
     </GameProvider>

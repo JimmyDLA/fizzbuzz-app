@@ -8,10 +8,20 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { getCardConfig, SpecialtyCardType } from "../constants/specialtyCards";
 import { colyseusService } from "../store/colyseusService";
+import { setCardError } from "../store/lobbySlice";
+import { selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
+import {
+  EARNED_THIS_ROUND_MESSAGE,
+  hasUsableCopy,
+  isCardLockedThisRound,
+  readEarnedRounds,
+  USABLE_NEXT_ROUND_HINT,
+} from "../utils/cardRound";
+import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 import { playButtonClickSound } from "../utils/sound";
 import { RetroButton } from "./RetroButton";
 import { SpecialtyCard } from "./SpecialtyCard";
@@ -54,15 +64,27 @@ export function CardDock() {
     selectedPlayers,
     currentCategory,
     lastLosers,
+    drinkChains,
     pendingCardAward,
+    roundCount,
   } = useSelector((state: RootState) => state.lobby);
-  const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
-  const isDark = theme === "dark";
+  const isBettingRound = useSelector(selectRoundIsBetting);
+  const dispatch = useDispatch();
 
   const myPlayer = players.find((p: any) => p.name === playerName);
   const myCards: string[] = myPlayer?.cards || [];
+  const earnedRounds = readEarnedRounds(myPlayer?.earnedRounds);
 
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [selectedCardIndex, setSelectedCardIndex] = useState<number | null>(
+    null,
+  );
+  const [trackedHandLength, setTrackedHandLength] = useState(myCards.length);
+  if (trackedHandLength !== myCards.length) {
+    setTrackedHandLength(myCards.length);
+    if (selectedCardIndex != null && selectedCardIndex >= myCards.length) {
+      setSelectedCardIndex(null);
+    }
+  }
   const [showWildModal, setShowWildModal] = useState(false);
   const [showShieldModal, setShowShieldModal] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES[0]);
@@ -74,24 +96,48 @@ export function CardDock() {
 
   if (!myPlayer) return null;
 
+  const selectedCardId =
+    selectedCardIndex != null ? myCards[selectedCardIndex] : undefined;
+
+  const notifyEarnedThisRound = (cardId: string) => {
+    dispatch(
+      setCardError({
+        cardId,
+        code: "earned_this_round",
+        message: EARNED_THIS_ROUND_MESSAGE,
+      }),
+    );
+  };
+
+  const cardIsLocked = (index: number) =>
+    isCardLockedThisRound(earnedRounds, index, gamePhase, roundCount);
+
   // Hand Overflow Prompt (Max 2 cards) - only show when no pending card award popup is open
   const isOverflow = myCards.length > 2 && !pendingCardAward;
-  const myDrinkCount = myPlayer
-    ? (lastLosers || []).filter((id: string) => id === myPlayer.id).length
-    : 0;
+  const drinksToPass = holderDrinksToPass(myPlayer.id, drinkChains, lastLosers);
 
-  const handleUseCard = (cardId: string) => {
+  const handleUseCard = (cardId: string, index: number) => {
     playButtonClickSound();
+    if (cardIsLocked(index)) {
+      notifyEarnedThisRound(cardId);
+      setSelectedCardIndex(null);
+      return;
+    }
     const cardKey = cardId.toLowerCase().replace(/\s+/g, "_");
 
     if (cardKey === "wild_card" || cardKey === "wildcard") {
-      // Default to first 2 players
-      const defaultPlayers = players.map((p) => p.id).slice(0, 2);
-      setSelectedWildPlayers(defaultPlayers);
-      setSelectedType("1v1");
+      if (isBettingRound) {
+        setSelectedType("BR");
+        setSelectedWildPlayers(players.map((p) => p.id));
+        setActiveAccordion("category");
+      } else {
+        const defaultPlayers = players.map((p) => p.id).slice(0, 2);
+        setSelectedWildPlayers(defaultPlayers);
+        setSelectedType("1v1");
+        setActiveAccordion("type");
+      }
       setSelectedCategory(ALL_CATEGORIES[0]);
-      setActiveAccordion("type");
-      setSelectedCardId(null);
+      setSelectedCardIndex(null);
       setShowWildModal(true);
       return;
     }
@@ -101,14 +147,14 @@ export function CardDock() {
       if (!amILoser && gamePhase === "resolution") {
         return;
       }
-      setSelectedCardId(null);
+      setSelectedCardIndex(null);
       setShowShieldModal(true);
       return;
     }
 
     // Direct activation for TURBO, DOUBLE POINTS, RESPIN
     colyseusService.useCard(cardId);
-    setSelectedCardId(null);
+    setSelectedCardIndex(null);
   };
 
   const handleSelectType = (type: string) => {
@@ -173,6 +219,7 @@ export function CardDock() {
   };
 
   const isWildPlayerCountValid = (): boolean => {
+    if (isBettingRound) return players.length >= 2;
     if (selectedType === "1v1") return selectedWildPlayers.length === 2;
     if (selectedType === "2v2") return selectedWildPlayers.length === 4;
     return selectedWildPlayers.length >= 2;
@@ -181,31 +228,50 @@ export function CardDock() {
   const handleConfirmWildCard = () => {
     if (!isWildPlayerCountValid()) return;
     playButtonClickSound();
+    if (
+      !hasUsableCopy(myCards, earnedRounds, "wild_card", gamePhase, roundCount)
+    ) {
+      notifyEarnedThisRound("WILD CARD");
+      setShowWildModal(false);
+      return;
+    }
     colyseusService.useCard("WILD CARD", {
       category: selectedCategory,
-      type: selectedType,
-      selectedPlayers: selectedWildPlayers,
+      type: isBettingRound ? "BR" : selectedType,
+      selectedPlayers: isBettingRound
+        ? players.map((p) => p.id)
+        : selectedWildPlayers,
     });
     setShowWildModal(false);
-    setSelectedCardId(null);
+    setSelectedCardIndex(null);
   };
 
   const handleConfirmShield = (targetPlayerId: string) => {
     playButtonClickSound();
+    if (!hasUsableCopy(myCards, earnedRounds, "shield", gamePhase, roundCount)) {
+      notifyEarnedThisRound("SHIELD");
+      setShowShieldModal(false);
+      return;
+    }
     colyseusService.useCard("SHIELD", { targetPlayerId });
     setShowShieldModal(false);
-    setSelectedCardId(null);
+    setSelectedCardIndex(null);
   };
 
   const handleDiscard = (cardIndex: number) => {
     playButtonClickSound();
     colyseusService.discardCard(cardIndex);
-    setSelectedCardId(null);
+    setSelectedCardIndex(null);
   };
 
   const checkCardStatus = (
     cardId: string,
-  ): { playable: boolean; reason?: string } => {
+    index: number,
+  ): { playable: boolean; locked: boolean; reason?: string } => {
+    if (cardIsLocked(index)) {
+      return { playable: false, locked: true, reason: USABLE_NEXT_ROUND_HINT };
+    }
+
     const norm = cardId.toLowerCase().replace(/\s+/g, "_");
 
     if (
@@ -213,60 +279,85 @@ export function CardDock() {
       gamePhase !== "chart" &&
       gamePhase !== "resolution"
     ) {
-      return { playable: false, reason: "Cards cannot be used right now" };
+      return {
+        playable: false,
+        locked: false,
+        reason: "Cards cannot be used right now",
+      };
     }
 
     if (norm === "respin" || norm === "wild_card") {
       if (gamePhase === "wheel" || gamePhase === "chart") {
-        return { playable: true };
+        return { playable: true, locked: false };
       }
-      return { playable: false, reason: "Only playable during Wheel Phase" };
+      return {
+        playable: false,
+        locked: false,
+        reason: "Play it on the chart or after the wheel lands, before the countdown",
+      };
     }
 
     if (norm === "turbo") {
       if (gamePhase !== "wheel" && gamePhase !== "chart") {
-        return { playable: false, reason: "Only playable during Wheel Phase" };
+        return {
+          playable: false,
+          locked: false,
+          reason: "Only playable during Wheel Phase",
+        };
       }
       if (!selectedPlayers.includes(myPlayer.id)) {
         return {
           playable: false,
+          locked: false,
           reason: "You are not participating in this minigame",
         };
       }
       if (EXCLUDED_TURBO_GAMES.includes(currentCategory)) {
         return {
           playable: false,
+          locked: false,
           reason: "Turbo cannot be used for this minigame",
         };
       }
-      return { playable: true };
+      return { playable: true, locked: false };
     }
 
     if (norm === "double_points") {
       if (gamePhase !== "wheel" && gamePhase !== "chart") {
-        return { playable: false, reason: "Only playable during Wheel Phase" };
+        return {
+          playable: false,
+          locked: false,
+          reason: "Only playable during Wheel Phase",
+        };
       }
       if (!selectedPlayers.includes(myPlayer.id)) {
         return {
           playable: false,
+          locked: false,
           reason: "You are not participating in this minigame",
         };
       }
-      return { playable: true };
+      return { playable: true, locked: false };
     }
 
     if (norm === "shield") {
       if (gamePhase === "resolution" && lastLosers.includes(myPlayer.id)) {
-        return { playable: true };
+        return { playable: true, locked: false };
       }
       return {
         playable: false,
+        locked: false,
         reason: "Only playable when receiving a drink penalty",
       };
     }
 
-    return { playable: false };
+    return { playable: false, locked: false };
   };
+
+  const selectedStatus =
+    selectedCardId != null && selectedCardIndex != null
+      ? checkCardStatus(selectedCardId, selectedCardIndex)
+      : null;
 
   const availableCategories =
     selectedType === "2v2"
@@ -275,9 +366,11 @@ export function CardDock() {
 
   return (
     <>
-      {/* Floating Bottom Card Dock (Only visible in Chart & Wheel phases) */}
+      {/* Hand dock. Resolution is included so a card dealt this round is visible while locked. */}
       {myCards.length > 0 &&
-        (gamePhase === "chart" || gamePhase === "wheel") && (
+        (gamePhase === "chart" ||
+          gamePhase === "wheel" ||
+          gamePhase === "resolution") && (
           <View
             style={styles.dockContainer}
             className="flex-row items-center gap-2 px-3 py-2 rounded-full border-3 border-black bg-zinc-900/90 shadow-2xl z-[9000]"
@@ -291,16 +384,35 @@ export function CardDock() {
 
             {myCards.slice(0, 2).map((cardId, index) => {
               const config = getCardConfig(cardId);
-              const status = checkCardStatus(cardId);
+              const status = checkCardStatus(cardId, index);
+              const chipColor = `border-2 border-black ${config.colorClass}`;
+
+              if (status.locked) {
+                return (
+                  <View
+                    key={`${cardId}-${index}`}
+                    accessibilityState={{ disabled: true }}
+                    className={`items-center px-3 py-1 rounded-2xl ${chipColor}`}
+                    style={{ opacity: 0.45 }}
+                  >
+                    <Text className="font-black text-black text-xs uppercase tracking-wider">
+                      {config.name}
+                    </Text>
+                    <Text className="font-black text-black text-[8px] uppercase tracking-wide">
+                      {USABLE_NEXT_ROUND_HINT}
+                    </Text>
+                  </View>
+                );
+              }
 
               return (
                 <TouchableOpacity
                   key={`${cardId}-${index}`}
                   onPress={() => {
                     playButtonClickSound();
-                    setSelectedCardId(cardId);
+                    setSelectedCardIndex(index);
                   }}
-                  className={`flex-row items-center px-3 py-1.5 rounded-full border-2 border-black ${config.colorClass}`}
+                  className={`flex-row items-center px-3 py-1.5 rounded-full ${chipColor}`}
                   style={{
                     opacity: status.playable ? 1 : 0.6,
                     transform: [{ scale: status.playable ? 1.05 : 1 }],
@@ -338,21 +450,31 @@ export function CardDock() {
             <View className="w-full gap-3">
               {myCards.map((cardId, idx) => {
                 const config = getCardConfig(cardId);
+                const locked = cardIsLocked(idx);
                 return (
                   <View
                     key={idx}
                     className="flex-row justify-between items-center bg-zinc-800 p-3 rounded-2xl border-2 border-black"
                   >
-                    <View className="flex-row items-center gap-2 flex-1 mr-2">
-                      <View
-                        className={`w-3 h-3 rounded-full ${config.colorClass}`}
-                      />
-                      <Text
-                        className="text-white font-black text-sm uppercase"
-                        numberOfLines={1}
-                      >
-                        {config.name}
-                      </Text>
+                    <View className="flex-1 mr-2">
+                      <View className="flex-row items-center gap-2">
+                        <View
+                          className={`w-3 h-3 rounded-full ${config.colorClass}`}
+                          style={{ opacity: locked ? 0.45 : 1 }}
+                        />
+                        <Text
+                          className="text-white font-black text-sm uppercase"
+                          style={{ opacity: locked ? 0.45 : 1 }}
+                          numberOfLines={1}
+                        >
+                          {config.name}
+                        </Text>
+                      </View>
+                      {locked && (
+                        <Text className="text-amber-400 font-black text-[10px] uppercase mt-1 ml-5">
+                          {USABLE_NEXT_ROUND_HINT}
+                        </Text>
+                      )}
                     </View>
                     <RetroButton
                       title="DISCARD"
@@ -370,22 +492,23 @@ export function CardDock() {
       </Modal>
 
       {/* Selected Card Action Modal */}
-      {selectedCardId && (
+      {selectedCardId && selectedCardIndex != null && selectedStatus && (
         <Modal
-          visible={!!selectedCardId}
+          visible
           transparent
           animationType="fade"
-          onRequestClose={() => setSelectedCardId(null)}
+          onRequestClose={() => setSelectedCardIndex(null)}
         >
           <View className="flex-1 bg-black/80 justify-center items-center p-6 z-[9999]">
             <TouchableOpacity
               style={StyleSheet.absoluteFillObject}
-              onPress={() => setSelectedCardId(null)}
+              onPress={() => setSelectedCardIndex(null)}
             />
             <View className="w-full max-w-sm items-center">
               <SpecialtyCard
                 type={getCardConfig(selectedCardId).id as SpecialtyCardType}
                 size="xl"
+                isDisabled={selectedStatus.locked}
               />
 
               {/* When to Use Hint Box */}
@@ -398,22 +521,23 @@ export function CardDock() {
                 </Text>
               </View>
 
-              {checkCardStatus(selectedCardId).reason &&
-                !checkCardStatus(selectedCardId).playable && (
-                  <View className="mt-3 bg-black/80 px-4 py-2 rounded-xl border border-zinc-700 w-full">
-                    <Text className="text-amber-400 font-bold text-xs text-center uppercase">
-                      {checkCardStatus(selectedCardId).reason}
-                    </Text>
-                  </View>
-                )}
+              {selectedStatus.reason && !selectedStatus.playable && (
+                <View className="mt-3 bg-black/80 px-4 py-2 rounded-xl border border-zinc-700 w-full">
+                  <Text className="text-amber-400 font-bold text-xs text-center uppercase">
+                    {selectedStatus.reason}
+                  </Text>
+                </View>
+              )}
 
               <View className="w-full flex-row justify-center mt-4 gap-2">
-                {checkCardStatus(selectedCardId).playable && (
+                {selectedStatus.playable && (
                   <RetroButton
                     title="ACTIVATE"
                     variant="success"
                     size="md"
-                    onPress={() => handleUseCard(selectedCardId)}
+                    onPress={() =>
+                      handleUseCard(selectedCardId, selectedCardIndex)
+                    }
                     style={{ flex: 1 }}
                   />
                 )}
@@ -421,7 +545,7 @@ export function CardDock() {
                   title="CLOSE"
                   variant="secondary"
                   size="md"
-                  onPress={() => setSelectedCardId(null)}
+                  onPress={() => setSelectedCardIndex(null)}
                   style={{ flex: 1 }}
                 />
               </View>
@@ -437,7 +561,7 @@ export function CardDock() {
         animationType="slide"
         onRequestClose={() => {
           setShowWildModal(false);
-          setSelectedCardId(null);
+          setSelectedCardIndex(null);
         }}
       >
         <View className="flex-1 bg-black/90 justify-center items-center p-4">
@@ -462,7 +586,7 @@ export function CardDock() {
                   className="flex-row justify-between items-center px-4 py-3 bg-zinc-800"
                 >
                   <Text className="text-white font-black text-xs uppercase tracking-wider">
-                    1. GAME TYPE ({selectedType})
+                    1. GAME TYPE ({isBettingRound ? "BATTLE ROYALE" : selectedType})
                   </Text>
                   <Ionicons
                     name={
@@ -473,7 +597,20 @@ export function CardDock() {
                   />
                 </TouchableOpacity>
 
-                {activeAccordion === "type" && (
+                {activeAccordion === "type" && isBettingRound && (
+                  <View className="p-3">
+                    <View className="bg-amber-400 border-2 border-black rounded-xl py-2.5 items-center">
+                      <Text className="text-black font-black text-xs uppercase">
+                        Battle Royale
+                      </Text>
+                    </View>
+                    <Text className="text-amber-200 font-bold text-[11px] text-center mt-2 uppercase">
+                      You can change the game. The mode stays Battle Royale.
+                    </Text>
+                  </View>
+                )}
+
+                {activeAccordion === "type" && !isBettingRound && (
                   <View className="p-3 flex-row gap-2">
                     {GAME_TYPES.map((t) => (
                       <TouchableOpacity
@@ -548,12 +685,12 @@ export function CardDock() {
                   className="flex-row justify-between items-center px-4 py-3 bg-zinc-800"
                 >
                   <Text className="text-white font-black text-xs uppercase tracking-wider">
-                    3. PLAYERS ({selectedWildPlayers.length}/
-                    {selectedType === "1v1"
-                      ? 2
-                      : selectedType === "2v2"
-                        ? 4
-                        : `min 2`}
+                    3. PLAYERS (
+                    {isBettingRound
+                      ? "EVERYONE"
+                      : `${selectedWildPlayers.length}/${
+                          selectedType === "1v1" ? 2 : selectedType === "2v2" ? 4 : "min 2"
+                        }`}
                     )
                   </Text>
                   <Ionicons
@@ -567,7 +704,15 @@ export function CardDock() {
                   />
                 </TouchableOpacity>
 
-                {activeAccordion === "players" && (
+                {activeAccordion === "players" && isBettingRound && (
+                  <View className="p-3">
+                    <Text className="text-amber-200 font-bold text-[11px] text-center uppercase">
+                      Every player is in. The mode stays Battle Royale.
+                    </Text>
+                  </View>
+                )}
+
+                {activeAccordion === "players" && !isBettingRound && (
                   <View className="p-3 flex-row flex-wrap gap-2">
                     {players.map((p) => {
                       const isSelected = selectedWildPlayers.includes(p.id);
@@ -595,7 +740,7 @@ export function CardDock() {
                 size="md"
                 onPress={() => {
                   setShowWildModal(false);
-                  setSelectedCardId(null);
+                  setSelectedCardIndex(null);
                 }}
                 style={{ flex: 1 }}
               />
@@ -619,7 +764,7 @@ export function CardDock() {
         animationType="slide"
         onRequestClose={() => {
           setShowShieldModal(false);
-          setSelectedCardId(null);
+          setSelectedCardIndex(null);
         }}
       >
         <View className="flex-1 bg-black/90 justify-center items-center p-6">
@@ -642,9 +787,7 @@ export function CardDock() {
                     className="w-full bg-pink-500/20 border-2 border-pink-500 py-3 rounded-2xl items-center"
                   >
                     <Text className="text-pink-300 font-black text-sm uppercase">
-                      PASS{" "}
-                      {myDrinkCount > 1 ? `${myDrinkCount}X DRINKS` : "DRINK"}{" "}
-                      TO {p.name}
+                      PASS {passDrinkPhrase(drinksToPass)} TO {p.name}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -656,7 +799,7 @@ export function CardDock() {
               size="md"
               onPress={() => {
                 setShowShieldModal(false);
-                setSelectedCardId(null);
+                setSelectedCardIndex(null);
               }}
               style={{ width: "100%" }}
             />
