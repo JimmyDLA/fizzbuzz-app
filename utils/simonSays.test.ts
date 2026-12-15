@@ -8,6 +8,7 @@ import {
   advancePracticeAfterPlayback,
   simonAcceptsTap,
   simonCenterCue,
+  simonCountdownSeconds,
   simonLabelFits,
   simonLabelFontSize,
   type SimonPracticeClock,
@@ -44,6 +45,50 @@ export function runSimonSaysTests(): void {
     simonCenterCue("input", Number.NaN),
     { kind: "countdown", text: "0" },
     "input without a number",
+  );
+
+  // The room clock keeps going after the window, and a local deadline can
+  // too. Both stay on screen as 0 until the phase actually changes.
+  assertEqual(simonCountdownSeconds(8), 8, "positive timer is not shortened");
+  assertEqual(simonCountdownSeconds(0), 0, "zero holds");
+  assertEqual(simonCountdownSeconds(-1), 0, "negative timer");
+  assertEqual(simonCountdownSeconds(-2), 0, "timer -2");
+  const passedDeadline = 1_000;
+  const afterDeadline = 4_500;
+  assertEqual(
+    simonCountdownSeconds(8, afterDeadline, passedDeadline),
+    0,
+    "passed deadline",
+  );
+  assertEqual(
+    simonCountdownSeconds(undefined, 1_000, 3_500),
+    2.5,
+    "deadline still ahead",
+  );
+  assertDeepEqual(
+    simonCenterCue("input", -1),
+    { kind: "countdown", text: "0" },
+    "input holds at 0 when the timer is -1",
+  );
+  assertDeepEqual(
+    simonCenterCue("input", -2),
+    { kind: "countdown", text: "0" },
+    "input holds at 0 when the timer is -2",
+  );
+  assertDeepEqual(
+    simonCenterCue("input", simonCountdownSeconds(8, afterDeadline, passedDeadline)),
+    { kind: "countdown", text: "0" },
+    "passed deadline paints 0",
+  );
+  assertDeepEqual(
+    simonCenterCue("watch", -2),
+    { kind: "label", text: "WATCH" },
+    "watch does not paint a negative timer",
+  );
+  assertDeepEqual(
+    simonCenterCue("go", -1),
+    { kind: "label", text: "GO" },
+    "go does not paint a negative timer",
   );
 
   // Rejoin paints the same cue from the phase the server copied onto the seat.

@@ -5,7 +5,10 @@
  * message and no client-side GO timer: `watch` is WATCH, `go` is GO, and
  * `input` is the countdown. `LobbyState.timer` counts only during `input`.
  * During `watch` and `go` the server holds that timer so the room clock
- * cannot expire the match, and the circle must ignore it.
+ * cannot expire the match, and the circle must ignore it. After the window
+ * the room clock keeps subtracting until it is below -1, so the synced
+ * value can be -1 or -2 while `phase` is still `input`. The circle holds
+ * at 0 until the phase changes.
  *
  * A server that is not sending `phase` yet (or sends a value this client
  * does not know) keeps today's circle: the countdown was drawn only while
@@ -66,9 +69,41 @@ export interface SimonPracticeClock {
   timerSeconds: number;
 }
 
+/**
+ * Seconds to paint during `input`. Never below 0.
+ *
+ * `timer` is the synced room clock or the practice countdown. Pass `nowMs`
+ * and `deadlineMs` for a local countdown: a deadline already in the past
+ * is 0. Positive values are unchanged, so the window is not shortened.
+ */
+export function simonCountdownSeconds(
+  timer: unknown,
+  nowMs?: number,
+  deadlineMs?: number,
+): number {
+  const raw = readCountdownSeconds(timer, nowMs, deadlineMs);
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return 0;
+  return Math.max(0, raw);
+}
+
+function readCountdownSeconds(
+  timer: unknown,
+  nowMs?: number,
+  deadlineMs?: number,
+): unknown {
+  if (
+    typeof deadlineMs === "number" &&
+    Number.isFinite(deadlineMs) &&
+    typeof nowMs === "number" &&
+    Number.isFinite(nowMs)
+  ) {
+    return (deadlineMs - nowMs) / 1000;
+  }
+  return timer;
+}
+
 function countdownText(timer: unknown): string {
-  if (typeof timer !== "number" || !Number.isFinite(timer)) return "0";
-  return String(timer);
+  return String(simonCountdownSeconds(timer));
 }
 
 /**
