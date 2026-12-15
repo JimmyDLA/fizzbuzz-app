@@ -2,13 +2,23 @@ import type { Room } from '@colyseus/sdk';
 import * as Colyseus from '@colyseus/sdk';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout } from './lobbySlice';
-import type { BettingPayoutEvent, BettingPayoutReason, BettingRoundEvent, CardUsedEvent, LobbyPlayer } from './lobbySlice';
+import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout, acceptReturnToLobby } from './lobbySlice';
+import type { BettingPayoutEvent, BettingPayoutReason, BettingRoundEvent, CardUsedEvent } from './lobbySlice';
 import { store } from './store';
 import { readServerBettingFlag } from '../utils/betting';
 import { readWheelLanded } from '../utils/respin';
-import { EARNED_THIS_ROUND_MESSAGE, readEarnedRounds } from '../utils/cardRound';
+import { EARNED_THIS_ROUND_MESSAGE } from '../utils/cardRound';
 import { DEFAULT_TOTAL_ROUNDS, GameOverPayload, isRoundsErrorCode, mergeGameOver, normalizePodium, roundsErrorMessage } from '../utils/rounds';
+import {
+  RETURN_TO_LOBBY_FALLBACK_MS,
+  RETURN_TO_LOBBY_MESSAGE,
+  decideHomePress,
+  decideReturnFallback,
+  decideNonHostLeave,
+  gameOverPatchEffect,
+  readSeatSnapshot,
+  type ReturnLobbyPatch,
+} from '../utils/returnToLobby';
 import { readDrinkChains } from '../utils/shieldPass';
 import {
   DEV_AWARD_CARD,
@@ -91,13 +101,21 @@ const client = new Colyseus.Client(ENDPOINT);
 let currentRoom: Room | null = null;
 let practiceRoom: Room | null = null;
 /**
- * Set when GameOverEvent (or a gameover state patch) is captured.
- * The server closes the socket immediately after that broadcast. The close
- * must keep the podium on screen and must not start a reconnect.
+ * Set when Game Over is on screen.
+ * A current server keeps the room open so the host can send `return_to_lobby`.
+ * An older server closes the socket. That close must keep the podium up and
+ * must not start a reconnect. Seat patches still apply so `isHost` can move.
  */
 let gameOverActive = false;
 let gameOverPayload: GameOverPayload | null = null;
 let podiumRouted = false;
+/** True after this return already replaced the route with the waiting lobby. */
+let lobbyReturnRouted = false;
+/** Host pressed BACK TO LOBBY and the phase has not changed yet. */
+let returnPending = false;
+let returnTimer: ReturnType<typeof setTimeout> | null = null;
+/** When Game Over first appeared. Non-host LEAVE waits from this instant. */
+let gameOverShownAtMs: number | null = null;
 /** Colyseus 0.17 drops the socket if the client sends a message the room did not register. */
 let matchLengthSupported = false;
 let wheelHoldTimer: ReturnType<typeof setTimeout> | null = null;
@@ -240,17 +258,147 @@ function endWheelHold() {
   }
 }
 
+function clearReturnWait() {
+  returnPending = false;
+  if (returnTimer) {
+    clearTimeout(returnTimer);
+    returnTimer = null;
+  }
+}
+
 function clearGameOverHandoff() {
   gameOverActive = false;
   gameOverPayload = null;
   podiumRouted = false;
+  lobbyReturnRouted = false;
+  gameOverShownAtMs = null;
   matchLengthSupported = false;
+  clearReturnWait();
   store.dispatch(setMatchLengthSupported(false));
+}
+
+function currentPlayerIsHost(): boolean {
+  const { playerName, players } = store.getState().lobby;
+  return players.some((player) => player.name === playerName && player.isHost);
+}
+
+/** The host flag moved away. Do not leave the room on the old press's timer. */
+function cancelReturnIfHostLost() {
+  if (!returnPending || currentPlayerIsHost()) return;
+  clearReturnWait();
+}
+
+function routeToHostJoin() {
+  import("expo-router").then(({ router }) => {
+    if (router.canDismiss()) {
+      router.dismissAll();
+    }
+    router.replace("/");
+  });
+}
+
+function leaveToHostJoin() {
+  routeToHostJoin();
+  colyseusService.leaveAfterGameOver();
+}
+
+function armReturnFallback() {
+  if (returnTimer) clearTimeout(returnTimer);
+  returnTimer = setTimeout(() => {
+    returnTimer = null;
+    const action = decideReturnFallback({
+      pending: returnPending,
+      phase: store.getState().lobby.gamePhase,
+      isHost: currentPlayerIsHost(),
+    });
+    if (action === "leave") {
+      leaveToHostJoin();
+      return;
+    }
+    returnPending = false;
+  }, RETURN_TO_LOBBY_FALLBACK_MS);
+}
+
+function releaseGameOverForLobby(room: { reconnection?: { enabled: boolean } } | null) {
+  gameOverActive = false;
+  gameOverPayload = null;
+  podiumRouted = false;
+  gameOverShownAtMs = null;
+  clearReturnWait();
+  if (room?.reconnection) {
+    room.reconnection.enabled = true;
+  }
+  endWheelHold();
+  clearDevAckTimer();
+}
+
+/** Replace the podium with this room's waiting lobby. Does not drop the socket. */
+function routeToWaitingLobby() {
+  if (lobbyReturnRouted) return;
+  lobbyReturnRouted = true;
+  import("expo-router").then(({ router }) => {
+    router.replace("/lobby");
+  });
+}
+
+function readStringList(value: unknown): string[] {
+  if (!value) return [];
+  if (Array.isArray(value)) return value.map((entry) => String(entry));
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "toArray" in value &&
+    typeof (value as { toArray?: unknown }).toArray === "function"
+  ) {
+    try {
+      const listed = (value as { toArray: () => unknown[] }).toArray();
+      return Array.isArray(listed) ? listed.map((entry) => String(entry)) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function seatsFromState(state: { players?: { forEach?: (fn: (player: unknown, key: string) => void) => void } }): ReturnLobbyPatch["players"] {
+  const players: ReturnLobbyPatch["players"] = [];
+  state.players?.forEach?.((player, key) => {
+    if (!player || typeof player !== "object") return;
+    players.push(readSeatSnapshot(player as Parameters<typeof readSeatSnapshot>[0], key));
+  });
+  return players;
+}
+
+function buildReturnPatch(state: any): ReturnLobbyPatch {
+  const progress = readProgress(state);
+  return {
+    roundCount: typeof state?.roundCount === "number" ? state.roundCount : 0,
+    totalRounds: progress.totalRounds,
+    matchLengthSupported: progress.matchLengthSupported,
+    players: seatsFromState(state),
+    timer: readNumber(state?.timer),
+    currentGameType: typeof state?.currentGameType === "string" ? state.currentGameType : "",
+    currentCategory: typeof state?.currentCategory === "string" ? state.currentCategory : "",
+    podium: normalizePodium(state?.podium),
+    selectedPlayers: readStringList(state?.selectedPlayers),
+    lastWinners: readStringList(state?.lastWinners),
+    lastLosers: readStringList(state?.lastLosers),
+    drinkChains: readDrinkChains(state?.drinkChains),
+    lastGameResult: typeof state?.lastGameResult === "string" ? state.lastGameResult : "",
+    wheelLanded: readWheelLanded(state?.wheelLanded),
+    isBettingRound: readServerBettingFlag(state?.isBettingRound),
+    bettingPot: readNumber(state?.bettingPot),
+    bettingRefunded: state?.bettingRefunded === true,
+    readyCount: typeof state?.readyCount === "number" ? state.readyCount : null,
+    connectedCount: typeof state?.connectedCount === "number" ? state.connectedCount : null,
+  };
 }
 
 function holdGameOver(room: { reconnection?: { enabled: boolean } } | null, payload: GameOverPayload) {
   gameOverActive = true;
   gameOverPayload = mergeGameOver(gameOverPayload, payload);
+  lobbyReturnRouted = false;
+  if (gameOverShownAtMs == null) gameOverShownAtMs = Date.now();
   if (room?.reconnection) {
     room.reconnection.enabled = false;
   }
@@ -329,8 +477,8 @@ export const colyseusService = {
   },
 
   /**
-   * The podium stays up after the server frees the room. Home clears that
-   * snapshot and returns the player to the start screen.
+   * Host fallback when the room is already gone, or an older server never
+   * leaves Game Over. Clears the podium snapshot and returns to Host & Join.
    */
   leaveAfterGameOver() {
     endWheelHold();
@@ -346,6 +494,68 @@ export const colyseusService = {
       }
     }
     store.dispatch(resetMatch());
+  },
+
+  get returnToLobbyPending() {
+    return returnPending;
+  },
+
+  get gameOverShownAt() {
+    return gameOverShownAtMs;
+  },
+
+  /** Records the first moment Game Over is on screen. Later calls keep that instant. */
+  noteGameOverShown() {
+    if (gameOverShownAtMs == null) gameOverShownAtMs = Date.now();
+  },
+
+  /**
+   * Host pressed BACK TO LOBBY.
+   * Sends `return_to_lobby` with no payload, or leaves for Host & Join when
+   * this client has no room. A non-host press does nothing.
+   */
+  requestReturnToLobby(): "pending" | "left" | "idle" {
+    const room = currentRoom;
+    const roomPhase = (room?.state as { phase?: unknown } | undefined)?.phase;
+    const phase =
+      typeof roomPhase === "string"
+        ? roomPhase
+        : store.getState().lobby.gamePhase;
+    const decision = decideHomePress({
+      hasRoom: room != null,
+      phase,
+      pending: returnPending,
+      isHost: currentPlayerIsHost(),
+    });
+    if (decision === "wait") return returnPending ? "pending" : "idle";
+    if (decision === "leave") {
+      leaveToHostJoin();
+      return "left";
+    }
+    if (!room) return "idle";
+    returnPending = true;
+    try {
+      room.send(RETURN_TO_LOBBY_MESSAGE);
+    } catch (error) {
+      console.log("[Colyseus] return_to_lobby:", error);
+    }
+    armReturnFallback();
+    return "pending";
+  },
+
+  /**
+   * Non-host LEAVE after Game Over has been up for NON_HOST_LEAVE_MS.
+   * A normal room leave: this client only. Does not send `return_to_lobby`.
+   */
+  leaveGameOverAlone() {
+    const action = decideNonHostLeave({
+      isHost: currentPlayerIsHost(),
+      gameOverAtMs: gameOverShownAtMs,
+      nowMs: Date.now(),
+    });
+    if (action !== "leave-self") return;
+    routeToHostJoin();
+    this.disconnect();
   },
 
   sendSetRounds(rounds: number) {
@@ -515,13 +725,32 @@ export const colyseusService = {
 
     room.onStateChange((state: any) => {
       const progress = readProgress(state);
-      if (state?.phase === "gameover") {
+      const phase = typeof state?.phase === "string" ? state.phase : "";
+      const patchEffect = gameOverPatchEffect({
+        trackingGameOver: gameOverActive,
+        nextPhase: phase,
+        hasRoom: currentRoom === room,
+      });
+      if (patchEffect === "sync-seats") {
         holdGameOver(room, readGameOver(state));
+        // isHost can move while the podium is up. Do not replace the route.
+        this.syncPlayersState(room);
+        cancelReturnIfHostLost();
+        return;
+      } else if (patchEffect === "enter-lobby") {
+        // Navigate on phase === "lobby" even when isReady is still true.
+        const patch = buildReturnPatch(state);
+        releaseGameOverForLobby(room);
+        store.dispatch(acceptReturnToLobby(patch));
+        this.leavePractice();
+        routeToWaitingLobby();
       }
 
       import('react-redux').then(({ batch }) => {
         // Game over was already written from this patch or from GameOverEvent.
         // A second copy of the same podium would render the screen again.
+        // Seat sync above is the only game-over write; the lobby return
+        // cleared the hold so the ready-clear patch still applies.
         if (gameOverActive) return;
         // A patch can resolve after the socket is already gone.
         if (currentRoom !== room) return;
@@ -636,33 +865,7 @@ export const colyseusService = {
   },
 
   syncPlayersState(room: any) {
-    const playersArray: LobbyPlayer[] = [];
-    room.state?.players?.forEach((player: any, key: string) => {
-      if (!player) return;
-      playersArray.push({
-        id: player.id,
-        name: player.name,
-        isReady: !!player.isReady,
-        isHost: !!player.isHost,
-        isConnected: player.isConnected !== false,
-        score: player.score || 0,
-        drinks: player.drinks || 0,
-        gameScore: player.gameScore || 0,
-        gameData: player.gameData || "",
-        cards: player.cards
-          ? player.cards.toArray
-            ? player.cards.toArray()
-            : Array.from(player.cards)
-          : [],
-        earnedRounds: readEarnedRounds(player.earnedRounds),
-        activeEffects: player.activeEffects || "",
-        betWager: readNumber(player.betWager),
-        betPayout: readNumber(player.betPayout),
-        betNet: readNumber(player.betNet),
-        betRank: readNumber(player.betRank),
-      });
-    });
-    store.dispatch(setPlayers(playersArray));
+    store.dispatch(setPlayers(seatsFromState(room.state ?? {})));
   },
 
   async joinPractice(category: string, playerName: string) {
