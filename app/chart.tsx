@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -39,7 +39,11 @@ import {
 } from "../store/selectors";
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
-import { subscribeDevCommandNotice, type DevCommandNotice } from "../utils/devMenu";
+import {
+  DEV_FORCE_BETTING,
+  subscribeDevCommandNotice,
+  type DevCommandNotice,
+} from "../utils/devMenu";
 import { isExpoGo } from "../utils/environment";
 import {
   playButtonClickSound,
@@ -101,8 +105,14 @@ export default function ChartScreen() {
   const modeLabel = useSelector(selectDisplayedGameType);
   const bettingOnScreen = useSelector(selectRoundIsBetting);
 
-  const players: any[] = reduxPlayers.length > 0 ? reduxPlayers : [];
-  const selectedPlayersList: any[] = selectedPlayers || [];
+  const players: any[] = useMemo(
+    () => (reduxPlayers.length > 0 ? reduxPlayers : []),
+    [reduxPlayers],
+  );
+  const selectedPlayersList: any[] = useMemo(
+    () => selectedPlayers || [],
+    [selectedPlayers],
+  );
 
   const myPlayer = players.find((p: any) => p.name === playerName);
   const isReady = myPlayer?.isReady || false;
@@ -421,6 +431,10 @@ export default function ChartScreen() {
     }
     colyseusService.sendDevStart(devType, devCategory, finalPlayers);
     setShowDevModal(false);
+  };
+
+  const handleDevForceBetting = () => {
+    colyseusService.sendDevForceBetting();
   };
 
   const memphisShapes = [
@@ -1055,6 +1069,15 @@ export default function ChartScreen() {
                   onPress={handleDevStart}
                 />
                 <RetroButton
+                  title="NEXT ROUND: BETTING"
+                  variant="success"
+                  size="md"
+                  onPress={handleDevForceBetting}
+                />
+                {devNotice?.command === DEV_FORCE_BETTING ? (
+                  <DevCommandBanner notice={devNotice} />
+                ) : null}
+                <RetroButton
                   title="CANCEL"
                   variant="danger"
                   onPress={() => setShowDevModal(false)}
@@ -1127,7 +1150,9 @@ export default function ChartScreen() {
                   ))}
                 </View>
 
-                {devNotice ? <DevCommandBanner notice={devNotice} /> : null}
+                {devNotice && devNotice.command !== DEV_FORCE_BETTING ? (
+                  <DevCommandBanner notice={devNotice} />
+                ) : null}
               </View>
             </ScrollView>
           </View>

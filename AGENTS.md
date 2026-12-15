@@ -36,6 +36,6 @@ npm test
 
 This client has no env var for the server URL. `store/colyseusService.ts` sets `ENDPOINT` to `ws://${host}:2567`. `host` is Expo `hostUri`, then `experienceUrl`, then `debuggerHost`, otherwise `localhost` (`10.0.2.2` on Android). Run `fizzbuzz-server` with `npm start` so `PORT` (default **2567**) matches that URL.
 
-Server host tools (`dev_start_wheel`, `dev_award_card`) run only when `ALLOW_DEV_TOOLS=1` and `NODE_ENV` is `development` or `test`. A test server is `ALLOW_DEV_TOOLS=1 NODE_ENV=test` on a `PORT` other than 2567, so it does not take the app's port. This client still connects to 2567.
+Server host tools (`dev_start_wheel`, `dev_award_card`, `dev_force_betting`) run only when `ALLOW_DEV_TOOLS=1` and `NODE_ENV` is `development` or `test`. A test server is `ALLOW_DEV_TOOLS=1 NODE_ENV=test` on a `PORT` other than 2567, so it does not take the app's port. This client still connects to 2567.
 
-`__DEV__` shows the host-only DEV MODE control on the chart screen; it sends those two messages. `app.json` sets the Expo dev-client `toolsButton` to false.
+`__DEV__` shows the host-only DEV MODE control on the chart screen; it sends those messages. `dev_force_betting` has no payload. The server replies to the sender with `dev_force_betting_result` and `{ status: "queued" | "already_betting" }`, or sends nothing when the tools are off or the sender is not the host. `app.json` sets the Expo dev-client `toolsButton` to false.
