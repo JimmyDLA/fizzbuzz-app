@@ -135,7 +135,8 @@ export interface BettingPayoutEvent {
 }
 
 export interface BettingStateFields {
-  isBettingRound: boolean;
+  /** Null when the server schema has no `isBettingRound` field. */
+  isBettingRound: boolean | null;
   bettingPot: number;
   bettingRefunded: boolean;
   phase: string;
@@ -156,7 +157,7 @@ const initialState = {
   playerName: "",
   roomId: "",
   players: [] as LobbyPlayer[],
-  isBettingRound: false,
+  isBettingRound: null as boolean | null,
   bettingPot: 0,
   bettingRefunded: false,
   bettingRound: null as BettingRoundEvent | null,
@@ -319,13 +320,13 @@ export const lobbySlice = createSlice({
       state.isBettingRound = action.payload.isBettingRound;
       state.bettingPot = action.payload.bettingPot;
       state.bettingRefunded = action.payload.bettingRefunded;
-      if (!action.payload.isBettingRound) {
+      if (action.payload.isBettingRound === false) {
         state.bettingRound = null;
         state.bettingPayout = null;
       }
       const phase = action.payload.phase;
       if (
-        !action.payload.isBettingRound &&
+        action.payload.isBettingRound === false &&
         (phase === "wheel" || phase === "countdown" || phase === "playing")
       ) {
         state.scorePopBlocked = false;
@@ -345,7 +346,7 @@ export const lobbySlice = createSlice({
       state.scorePopBlocked = true;
     },
     clearBetting: (state) => {
-      state.isBettingRound = false;
+      state.isBettingRound = null;
       state.bettingPot = 0;
       state.bettingRefunded = false;
       state.bettingRound = null;
@@ -429,7 +430,7 @@ export const lobbySlice = createSlice({
       state.connectedCount = null;
       state.lobbyError = null;
       state.wheelHold = null;
-      state.isBettingRound = false;
+      state.isBettingRound = null;
       state.bettingPot = 0;
       state.bettingRefunded = false;
       state.bettingRound = null;

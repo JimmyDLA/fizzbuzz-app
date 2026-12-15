@@ -80,7 +80,8 @@ export function BettingRoundBanner() {
 /** Pot and each player's wager once the wheel has started. */
 export function BettingStakePanel({ wrapped = false }: { wrapped?: boolean }) {
   const { lobby, isDark } = useBettingTheme();
-  if (!lobby.isBettingRound || !STAKE_PHASES.includes(lobby.gamePhase)) return null;
+  const betting = useSelector(selectRoundIsBetting);
+  if (!betting || !STAKE_PHASES.includes(lobby.gamePhase)) return null;
 
   const rows = wagerRows(lobby.players, lobby.selectedPlayers, lobby.bettingRound);
   const pot = Math.max(lobby.bettingPot, lobby.bettingRound?.pot ?? 0);
@@ -135,10 +136,11 @@ export function BettingStakePanel({ wrapped = false }: { wrapped?: boolean }) {
 /** Rank, wager, payout, and net after the round resolves. */
 export function BettingPayoutBoard() {
   const { lobby, isDark } = useBettingTheme();
+  const betting = useSelector(selectRoundIsBetting);
   const board = payoutBoard(
     lobby.bettingPayout,
     lobby.players,
-    lobby.isBettingRound,
+    betting,
     lobby.bettingPot,
     lobby.bettingRefunded,
     lobby.gamePhase,

@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setWheelHold, clearWheelHold, setBettingState, setBettingRound, setBettingPayout } from './lobbySlice';
 import type { BettingPayoutEvent, BettingPayoutReason, BettingRoundEvent, CardUsedEvent, LobbyPlayer } from './lobbySlice';
 import { store } from './store';
+import { readServerBettingFlag } from '../utils/betting';
 import { EARNED_THIS_ROUND_MESSAGE, readEarnedRounds } from '../utils/cardRound';
 import { DEFAULT_TOTAL_ROUNDS, GameOverPayload, isRoundsErrorCode, mergeGameOver, normalizePodium, roundsErrorMessage } from '../utils/rounds';
 import { readDrinkChains } from '../utils/shieldPass';
@@ -547,7 +548,7 @@ export const colyseusService = {
             store.dispatch(setLastGameResult(state.lastGameResult));
           }
           store.dispatch(setBettingState({
-            isBettingRound: state.isBettingRound === true,
+            isBettingRound: readServerBettingFlag(state.isBettingRound),
             bettingPot: readNumber(state.bettingPot),
             bettingRefunded: state.bettingRefunded === true,
             phase: typeof state.phase === "string" ? state.phase : "",

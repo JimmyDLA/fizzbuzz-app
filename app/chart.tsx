@@ -91,7 +91,6 @@ export default function ChartScreen() {
     lastWinners,
     spinCount,
     cardAnnouncement,
-    isBettingRound,
     bettingRound,
     bettingPayout,
     scorePopBlocked,
@@ -606,7 +605,7 @@ export default function ChartScreen() {
             }
             const isWinner = (lastWinners as any[])?.includes(p.id);
             const celebrateScore =
-              !isBettingRound && !scorePopBlocked && isWinner;
+              !bettingOnScreen && !scorePopBlocked && isWinner;
             return (
               <RetroPlayerCard
                 key={p.id}
@@ -620,7 +619,7 @@ export default function ChartScreen() {
                 isWinner={celebrateScore}
                 triggerAnimationKey={celebrateScore ? animationKey : 0}
                 betNet={displayedBetNet(p, {
-                  isBettingRound,
+                  isBettingRound: bettingOnScreen,
                   phase: gamePhase,
                   bettingRound,
                   bettingPayout,
@@ -746,7 +745,7 @@ export default function ChartScreen() {
               >
                 WAITING IN CHART LOBBY...
               </Text>
-              {isBettingRound && !showWheelModal && (
+              {bettingOnScreen && !showWheelModal && (
                 <View className="w-full mt-3">
                   <BettingStakePanel />
                 </View>
