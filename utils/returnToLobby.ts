@@ -306,10 +306,12 @@ interface ClientMatchState {
 
 /**
  * Store write for the lobby patch. Keeps the room, the names, the host flags
- * in `players`, and `totalRounds`. Clears client caches the server does not
- * send (coin nets, payout event, card popups, spin count, practice).
- * Does not change `isReady` except by storing `patch.players` as given.
- * Bumps `clientMatchGeneration` so card-dock and Simon screens remount.
+ * in `players`, `totalRounds`, and this client's `sessionId`. Clears client
+ * caches the server does not send (coin nets, payout event, card popups,
+ * spin count, practice) and the Game Over lists (`podium` from the patch,
+ * `standings` and `hostPlayerId` here). Does not change `isReady` except by
+ * storing `patch.players` as given. Bumps `clientMatchGeneration` so
+ * card-dock and Simon screens remount.
  */
 export function applyReturnToLobby<T extends ClientMatchState>(
   previous: T,
@@ -340,6 +342,8 @@ export function applyReturnToLobby<T extends ClientMatchState>(
     totalRounds:
       typeof patch.totalRounds === "number" ? patch.totalRounds : previous.totalRounds,
     podium: patch.podium.map((entry) => ({ ...entry })),
+    standings: [],
+    hostPlayerId: "",
     matchLengthSupported: patch.matchLengthSupported || previous.matchLengthSupported,
     readyCount: patch.readyCount,
     connectedCount: patch.connectedCount,

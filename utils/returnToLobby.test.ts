@@ -11,6 +11,7 @@ import lobbyReducer, {
   setPlayerName,
   setPlayers,
   setRoomId,
+  setSessionId,
   setTheme,
   setTotalRounds,
   setWheelHold,
@@ -399,6 +400,10 @@ export function runReturnToLobbyTests(): void {
   );
   state = lobbyReducer(
     state,
+    setSessionId("ada-session"),
+  );
+  state = lobbyReducer(
+    state,
     setGameOver({
       roundCount: 10,
       totalRounds: 20,
@@ -406,6 +411,11 @@ export function runReturnToLobbyTests(): void {
         { place: 1, playerId: "ada", name: "ada", score: 18 },
         { place: 2, playerId: "bea", name: "bea", score: 4 },
       ],
+      standings: [
+        { sessionId: "ada", name: "ada", points: 18, place: 1, tied: false },
+        { sessionId: "bea", name: "bea", points: 4, place: 2, tied: false },
+      ],
+      hostPlayerId: "ada",
     }),
   );
   state = lobbyReducer(
@@ -477,6 +487,9 @@ export function runReturnToLobbyTests(): void {
   assertEqual(returned.wheelHold, null, "wheel hold cleared");
   assertEqual(returned.spinCount, 0, "spin count cleared");
   assertEqual(returned.podium.length, 0, "podium cleared");
+  assertEqual(returned.standings.length, 0, "standings cleared");
+  assertEqual(returned.hostPlayerId, "", "host player id cleared");
+  assertEqual(returned.sessionId, "ada-session", "viewer session id stays for the same room");
   assertEqual(returned.clientMatchGeneration, 1, "dock and simon remount");
   assertEqual(
     hostControlsAvailable({

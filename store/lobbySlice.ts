@@ -5,7 +5,9 @@ import {
   DEFAULT_TOTAL_ROUNDS,
   GameOverPayload,
   PodiumEntry,
+  StandingEntry,
   podiumEqual,
+  standingsEqual,
 } from "../utils/rounds";
 
 export interface PendingCardAward {
@@ -212,8 +214,28 @@ const initialState = {
    */
   wheelLanded: null as boolean | null,
   /**
+   * `LobbyState.standings`, appended on the server after `wheelLanded`.
+   * Each row is `sessionId`, `name`, `points`, `place`, `tied`.
+   * Empty until Game Over, and cleared with `podium` on return to the lobby.
+   */
+  standings: [] as StandingEntry[],
+  /**
+   * `LobbyState.hostPlayerId`, appended after `standings`.
+   * Session id of the connected host at Game Over. Empty before then.
+   * Cleared with `standings` when the room returns to the lobby.
+   * The footer still reads host from `players[].isHost`.
+   */
+  hostPlayerId: "",
+  /**
+   * This client's `room.sessionId`, captured at join.
+   * YOU is `standings[].sessionId === sessionId`. Not a server field.
+   * Stays across a return to the same room.
+   */
+  sessionId: "",
+  /**
    * Bumps when Game Over returns to this room's lobby.
    * Card dock and Simon remount on it so the next game has no leftover UI.
+   * Not a server field.
    */
   clientMatchGeneration: 0,
 };
@@ -400,18 +422,28 @@ export const lobbySlice = createSlice({
       const nextCount = payload.roundCount > 0 ? payload.roundCount : state.roundCount;
       const nextTotal = payload.totalRounds > 0 ? payload.totalRounds : state.totalRounds;
       const nextPodium = payload.podium.length > 0 ? payload.podium : state.podium;
+      const nextStandings = payload.standings.length > 0 ? payload.standings : state.standings;
+      const nextHost = payload.hostPlayerId ? payload.hostPlayerId : state.hostPlayerId;
       if (
         state.gamePhase === "gameover" &&
         state.roundCount === nextCount &&
         state.totalRounds === nextTotal &&
-        podiumEqual(state.podium, nextPodium)
+        podiumEqual(state.podium, nextPodium) &&
+        standingsEqual(state.standings, nextStandings) &&
+        state.hostPlayerId === nextHost
       ) {
         return;
       }
       state.roundCount = nextCount;
       state.totalRounds = nextTotal;
       state.podium = nextPodium;
+      state.standings = nextStandings;
+      state.hostPlayerId = nextHost;
       state.gamePhase = "gameover";
+    },
+    setSessionId: (state, action: PayloadAction<string>) => {
+      if (state.sessionId === action.payload) return;
+      state.sessionId = action.payload;
     },
     setReadyCount: (state, action) => {
       state.readyCount = action.payload;
@@ -461,6 +493,9 @@ export const lobbySlice = createSlice({
       state.totalRounds = DEFAULT_TOTAL_ROUNDS;
       state.roundCount = 0;
       state.podium = [];
+      state.standings = [];
+      state.hostPlayerId = "";
+      state.sessionId = "";
       state.matchLengthSupported = false;
       state.readyCount = null;
       state.connectedCount = null;
@@ -517,6 +552,7 @@ export const {
   setMatchLengthSupported,
   setPodium,
   setGameOver,
+  setSessionId,
   setReadyCount,
   setConnectedCount,
   setLobbyError,
