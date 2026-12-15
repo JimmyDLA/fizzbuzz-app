@@ -19,6 +19,7 @@ interface RetroButtonProps {
   colorClass?: string;
   shadowColorClass?: string;
   disabled?: boolean;
+  accessibilityState?: { disabled?: boolean };
   style?: ViewStyle;
 }
 
@@ -30,6 +31,7 @@ export function RetroButton({
   colorClass,
   shadowColorClass = "bg-black",
   disabled = false,
+  accessibilityState,
   style,
 }: RetroButtonProps) {
   const [isPressed, setIsPressed] = useState(false);
@@ -114,6 +116,8 @@ export function RetroButton({
     <TouchableOpacity
       activeOpacity={1}
       delayPressIn={0}
+      disabled={disabled}
+      accessibilityState={accessibilityState ?? { disabled }}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={disabled ? undefined : onPress}

@@ -206,8 +206,8 @@ const initialState = {
   /**
    * Server `LobbyState.wheelLanded`.
    * True after this round's wheel has committed a result.
-   * Null when the server schema has no field (older server): Respin stays
-   * enabled the way it is today.
+   * Null when the server schema has no field (older server): Respin's Use
+   * stays enabled the way it is today.
    */
   wheelLanded: null as boolean | null,
 };
