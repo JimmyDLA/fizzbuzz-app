@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -105,8 +105,14 @@ export default function ChartScreen() {
   const modeLabel = useSelector(selectDisplayedGameType);
   const bettingOnScreen = useSelector(selectRoundIsBetting);
 
-  const players: any[] = reduxPlayers.length > 0 ? reduxPlayers : [];
-  const selectedPlayersList: any[] = selectedPlayers || [];
+  const players: any[] = useMemo(
+    () => (reduxPlayers.length > 0 ? reduxPlayers : []),
+    [reduxPlayers],
+  );
+  const selectedPlayersList: any[] = useMemo(
+    () => selectedPlayers || [],
+    [selectedPlayers],
+  );
 
   const myPlayer = players.find((p: any) => p.name === playerName);
   const isReady = myPlayer?.isReady || false;
