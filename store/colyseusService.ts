@@ -2,13 +2,13 @@ import type { Room } from '@colyseus/sdk';
 import * as Colyseus from '@colyseus/sdk';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout } from './lobbySlice';
+import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, setSessionId, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout } from './lobbySlice';
 import type { BettingPayoutEvent, BettingPayoutReason, BettingRoundEvent, CardUsedEvent, LobbyPlayer } from './lobbySlice';
 import { store } from './store';
 import { readServerBettingFlag } from '../utils/betting';
 import { readWheelLanded } from '../utils/respin';
 import { EARNED_THIS_ROUND_MESSAGE, readEarnedRounds } from '../utils/cardRound';
-import { DEFAULT_TOTAL_ROUNDS, GameOverPayload, isRoundsErrorCode, mergeGameOver, normalizePodium, roundsErrorMessage } from '../utils/rounds';
+import { DEFAULT_TOTAL_ROUNDS, GameOverPayload, isRoundsErrorCode, mergeGameOver, normalizePodium, normalizeStandings, roundsErrorMessage } from '../utils/rounds';
 import { readDrinkChains } from '../utils/shieldPass';
 import {
   DEV_AWARD_CARD,
@@ -276,11 +276,18 @@ function readProgress(state: any) {
   };
 }
 
+function readHostPlayerId(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 function readGameOver(state: any): GameOverPayload {
   return {
     roundCount: Number(state?.roundCount) || 0,
     totalRounds: Number(state?.totalRounds) || DEFAULT_TOTAL_ROUNDS,
     podium: normalizePodium(state?.podium),
+    // Appended after the fields current builds already decode: standings, then hostPlayerId.
+    standings: normalizeStandings(state?.standings),
+    hostPlayerId: readHostPlayerId(state?.hostPlayerId),
   };
 }
 
@@ -405,6 +412,7 @@ export const colyseusService = {
 
   setupRoomListeners(room: any) {
     store.dispatch(setRoomId(room.id || room.roomId));
+    store.dispatch(setSessionId(typeof room?.sessionId === "string" ? room.sessionId : ""));
 
     room.onMessage("CardUsedEvent", (event: CardUsedEvent) => {
       console.log(`[SpecialtyCard] CardUsedEvent:`, event);
@@ -478,6 +486,8 @@ export const colyseusService = {
         roundCount: Number(event?.roundCount) || 0,
         totalRounds: Number(event?.totalRounds) || DEFAULT_TOTAL_ROUNDS,
         podium: normalizePodium(event?.podium),
+        standings: normalizeStandings(event?.standings),
+        hostPlayerId: readHostPlayerId(event?.hostPlayerId),
       });
     });
 
