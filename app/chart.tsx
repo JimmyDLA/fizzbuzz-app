@@ -26,6 +26,7 @@ import {
   SpecialtyCard,
   SpecialtyCardModal,
 } from "../components/SpecialtyCardModal";
+import { useMatchRoute } from "../hooks/useMatchRoute";
 import { colyseusService } from "../store/colyseusService";
 import { clearLobbyError } from "../store/lobbySlice";
 import {
@@ -34,6 +35,7 @@ import {
 } from "../store/selectors";
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
+import { wheelActionSlot } from "../utils/matchRoute";
 import { NORMAL_WIN_POINTS, chartCoinCount } from "../utils/chartCoins";
 import {
   DEV_FORCE_BETTING,
@@ -286,18 +288,7 @@ export default function ChartScreen() {
     };
   }, [gamePhase, spinCount]);
 
-  useEffect(() => {
-    if (gamePhase === "lobby") {
-      router.replace("/lobby");
-    } else if (
-      (gamePhase === "countdown" ||
-        gamePhase === "playing" ||
-        gamePhase === "resolution") &&
-      amISelected
-    ) {
-      router.replace("/game");
-    }
-  }, [gamePhase, amISelected]);
+  useMatchRoute(gamePhase, amISelected);
 
   // Guardrail: Exit practice mode immediately when a NEW RESPIN or WILD CARD is played
   useEffect(() => {
@@ -535,6 +526,8 @@ export default function ChartScreen() {
     });
   };
 
+  const wheelSlot = wheelActionSlot(isSpinning, amISelected);
+
   return (
     <View
       style={StyleSheet.absoluteFillObject}
@@ -662,7 +655,7 @@ export default function ChartScreen() {
       )}
 
       {gamePhase === "chart" && (
-        <View className="pb-10 pt-4 w-full px-6">
+        <View key="chart-ready" className="pb-10 pt-4 w-full px-6">
           {wheelHold && (
             <WheelHoldNotice cardId={wheelHold.cardId} isDark={isDark} />
           )}
@@ -734,7 +727,7 @@ export default function ChartScreen() {
       )}
 
       {gamePhase !== "chart" && !amISelected && (
-        <View className="pb-10 pt-4 w-full px-6">
+        <View key="sit-out-banner" className="pb-10 pt-4 w-full px-6">
           <View className="relative w-full mb-4">
             <View
               style={[
@@ -845,7 +838,7 @@ export default function ChartScreen() {
                     selectedPs.length === 4
                   ) {
                     return (
-                      <View className="items-center justify-center">
+                      <View key="wheel-teams" className="items-center justify-center shadow-none">
                         <View
                           style={{
                             borderColor: isDark ? "#ffffff" : "#000000",
@@ -919,14 +912,21 @@ export default function ChartScreen() {
               </View>
 
               {wheelHold && (
-                <WheelHoldNotice cardId={wheelHold.cardId} isDark={isDark} />
+                <WheelHoldNotice
+                  key="wheel-hold"
+                  cardId={wheelHold.cardId}
+                  isDark={isDark}
+                />
               )}
               <View
+                key="wheel-actions"
                 className="justify-center items-center w-full"
                 style={{ minHeight: 112 }}
               >
-                {isSpinning ? (
+                {/* Spinning uses a shadow utility, so it cannot reuse the ready row. */}
+                {wheelSlot === "spinning" ? (
                   <View
+                    key="spinning"
                     style={{ borderColor: isDark ? "#ffffff" : "#000000" }}
                     className={`w-full bg-white border-3 py-3 rounded-2xl ${isDark ? "shadow-[3px_3px_0px_0px_#fff]" : "shadow-[3px_3px_0px_0px_#000]"} items-center justify-center`}
                   >
@@ -934,8 +934,8 @@ export default function ChartScreen() {
                       Spinning Wheel...
                     </Text>
                   </View>
-                ) : amISelected ? (
-                  <View className="flex-row gap-4 items-center justify-center w-full">
+                ) : wheelSlot === "ready" ? (
+                  <View key="ready" className="flex-row gap-4 items-center justify-center w-full shadow-none">
                     <RetroButton
                       title="Try It"
                       variant="success"
@@ -956,6 +956,7 @@ export default function ChartScreen() {
                   </View>
                 ) : (
                   <RetroButton
+                    key="dismiss"
                     title="DISMISS"
                     variant="danger"
                     onPress={() => setShowWheelModal(false)}
