@@ -11,11 +11,7 @@ import {
   View,
 } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
-import {
-  BettingPayoutBoard,
-  BettingRoundBanner,
-  BettingRoundMark,
-} from "../components/BettingRound";
+import { BettingRoundBanner, BettingRoundMark } from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
 import { CardAwardPopup } from "../components/CardAwardPopup";
 import { CardDock } from "../components/CardDock";
@@ -593,7 +589,6 @@ export default function ChartScreen() {
         showsVerticalScrollIndicator={false}
       >
         <BettingRoundBanner />
-        <BettingPayoutBoard />
         {(() => {
           const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
           let currentRank = 1;
