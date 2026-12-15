@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { chartCoinNetsFromPayout } from "../utils/chartCoins";
+import { applyReturnToLobby, type ReturnLobbyPatch } from "../utils/returnToLobby";
 import {
   DEFAULT_TOTAL_ROUNDS,
   GameOverPayload,
@@ -215,20 +216,28 @@ const initialState = {
   /**
    * `LobbyState.standings`, appended on the server after `wheelLanded`.
    * Each row is `sessionId`, `name`, `points`, `place`, `tied`.
-   * Empty until Game Over, and empty on an older server.
+   * Empty until Game Over, and cleared with `podium` on return to the lobby.
    */
   standings: [] as StandingEntry[],
   /**
    * `LobbyState.hostPlayerId`, appended after `standings`.
    * Session id of the connected host at Game Over. Empty before then.
-   * The return-to-lobby footer reads this. This screen does not.
+   * Cleared with `standings` when the room returns to the lobby.
+   * The footer still reads host from `players[].isHost`.
    */
   hostPlayerId: "",
   /**
    * This client's `room.sessionId`, captured at join.
    * YOU is `standings[].sessionId === sessionId`. Not a server field.
+   * Stays across a return to the same room.
    */
   sessionId: "",
+  /**
+   * Bumps when Game Over returns to this room's lobby.
+   * Card dock and Simon remount on it so the next game has no leftover UI.
+   * Not a server field.
+   */
+  clientMatchGeneration: 0,
 };
 
 export const lobbySlice = createSlice({
@@ -457,6 +466,13 @@ export const lobbySlice = createSlice({
     setWheelLanded: (state, action: PayloadAction<boolean | null>) => {
       state.wheelLanded = action.payload;
     },
+    /**
+     * Game Over → waiting lobby of the same room.
+     * Stores the server patch, including ready flags that may still be true.
+     */
+    acceptReturnToLobby: (state, action: PayloadAction<ReturnLobbyPatch>) => {
+      return applyReturnToLobby(state, action.payload);
+    },
     resetMatch: (state) => {
       state.roomId = "";
       state.players = [];
@@ -493,6 +509,7 @@ export const lobbySlice = createSlice({
       state.bettingPayout = null;
       state.scorePopBlocked = false;
       state.chartCoinNets = null;
+      state.clientMatchGeneration = 0;
     },
   },
 });
@@ -543,6 +560,7 @@ export const {
   setWheelHold,
   clearWheelHold,
   setWheelLanded,
+  acceptReturnToLobby,
   resetMatch,
 } = lobbySlice.actions;
 export default lobbySlice.reducer;

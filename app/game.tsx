@@ -65,6 +65,7 @@ export default function GameScreen() {
     roundCount,
     totalRounds,
     matchLengthSupported,
+    clientMatchGeneration,
   } = useSelector((state: any) => state.lobby);
   const modeLabel = useSelector(selectDisplayedGameType);
   const bettingOnScreen = useSelector(selectRoundIsBetting);
@@ -370,7 +371,7 @@ export default function GameScreen() {
       case "Balloon Inflate":
         return <BalloonInflateUI />;
       case "Simon Says":
-        return <SimonSaysUI />;
+        return <SimonSaysUI key={clientMatchGeneration} />;
       case "Scrabble":
         return <ScrabbleUI />;
       case "Screen Painting":
@@ -844,7 +845,7 @@ export default function GameScreen() {
           </View>
         )}
 
-        <CardDock />
+        <CardDock key={clientMatchGeneration} />
         <CardAwardPopup />
         <CardAnnouncementPopup />
       </SafeAreaView>
