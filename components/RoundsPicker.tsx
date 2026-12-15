@@ -16,6 +16,7 @@ import { useSelector } from "react-redux";
 import { useClickSound } from "../hooks/useClickSound";
 import { colyseusService } from "../store/colyseusService";
 import { RootState } from "../store/store";
+import { hostControlsAvailable } from "../utils/returnToLobby";
 import {
   ROUND_CHOICES,
   coerceRoundChoice,
@@ -45,7 +46,11 @@ export function RoundsPicker({ isHost }: { isHost: boolean }) {
   );
   const isDark = theme === "dark";
   const shown = coerceRoundChoice(totalRounds);
-  const canEdit = isHost && gamePhase === "lobby";
+  const canEdit = hostControlsAvailable({
+    isHost,
+    phase: gamePhase,
+    matchLengthSupported,
+  });
   const atMin = shown === MIN_ROUNDS;
   const atMax = shown === MAX_ROUNDS;
 

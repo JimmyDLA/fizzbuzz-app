@@ -97,6 +97,7 @@ export default function ChartScreen() {
     connectedCount,
     lobbyError,
     wheelHold,
+    clientMatchGeneration,
   } = useSelector((state: RootState) => state.lobby);
   const modeLabel = useSelector(selectDisplayedGameType);
   const bettingOnScreen = useSelector(selectRoundIsBetting);
@@ -1217,7 +1218,7 @@ export default function ChartScreen() {
         onDrawNew={drawRandomSpecialtyCard}
       />
 
-      <CardDock />
+      <CardDock key={clientMatchGeneration} />
       <CardAwardPopup />
       <CardAnnouncementPopup />
     </View>

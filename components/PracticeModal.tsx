@@ -27,6 +27,9 @@ export function PracticeModal({
   const activeCategory = useRef(category).current;
   const practiceState = useSelector((state: any) => state.lobby.practiceState);
   const playerName = useSelector((state: any) => state.lobby.playerName);
+  const clientMatchGeneration = useSelector(
+    (state: any) => state.lobby.clientMatchGeneration,
+  );
 
   useEffect(() => {
     colyseusService.joinPractice(activeCategory, playerName);
@@ -63,7 +66,7 @@ export function PracticeModal({
       case "Balloon Inflate":
         return <BalloonInflateUI />;
       case "Simon Says":
-        return <SimonSaysUI />;
+        return <SimonSaysUI key={clientMatchGeneration} />;
       case "Scrabble":
         return <ScrabbleUI />;
       case "Screen Painting":
