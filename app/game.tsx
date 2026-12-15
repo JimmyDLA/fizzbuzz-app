@@ -6,7 +6,6 @@ import {
   playWhistleSound,
 } from "@/utils/sound";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import LottieView from "lottie-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -41,13 +40,13 @@ import { GameProvider } from "../components/games/useGameData";
 import { RetroButton } from "../components/RetroButton";
 import { RoundBadge } from "../components/RoundBadge";
 import { memphisShapes } from "../constants/theme";
+import { useMatchRoute } from "../hooks/useMatchRoute";
 import { colyseusService } from "../store/colyseusService";
 import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
 import { hasUsableCopy, readEarnedRounds } from "../utils/cardRound";
 import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 
 export default function GameScreen() {
-  const router = useRouter();
   const theme = useSelector((state: any) => state.lobby.theme) || "light";
   const isDark = theme === "dark";
 
@@ -239,18 +238,7 @@ export default function GameScreen() {
     }
   }, [gamePhase, gameData.finished, timer]);
 
-  useEffect(() => {
-    if (gamePhase === "chart") {
-      router.replace("/chart");
-    } else if (
-      (gamePhase === "countdown" ||
-        gamePhase === "playing" ||
-        gamePhase === "resolution") &&
-      !amISelected
-    ) {
-      router.replace("/chart");
-    }
-  }, [gamePhase, amISelected, router]);
+  useMatchRoute(gamePhase, amISelected);
 
   const [showBeerShieldPicker, setShowBeerShieldPicker] = useState(false);
 
