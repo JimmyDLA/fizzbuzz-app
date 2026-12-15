@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { chartCoinNetsFromPayout } from "../utils/chartCoins";
 import {
   DEFAULT_TOTAL_ROUNDS,
   GameOverPayload,
@@ -162,8 +163,17 @@ const initialState = {
   bettingRefunded: false,
   bettingRound: null as BettingRoundEvent | null,
   bettingPayout: null as BettingPayoutEvent | null,
-  /** Skip the chart's +3 coin pop after a pot payout, until a normal round is in play. */
+  /**
+   * True after a pot payout until a normal round is in play.
+   * The chart keeps `chartCoinNets` for that same window and drops them here.
+   */
   scorePopBlocked: false,
+  /**
+   * Betting scoreboard deltas (payout − wager) for the chart coin drop.
+   * Kept after the server zeroes betNet on the way back to the chart.
+   * Null means this chart return is not a betting settlement.
+   */
+  chartCoinNets: null as Record<string, number> | null,
   selectedPlayers: [] as string[],
   gamePhase: "lobby", // lobby, chart, wheel, countdown, playing, resolution, gameover
   timer: 0,
@@ -337,6 +347,7 @@ export const lobbySlice = createSlice({
         (phase === "wheel" || phase === "countdown" || phase === "playing")
       ) {
         state.scorePopBlocked = false;
+        state.chartCoinNets = null;
       }
     },
     setBettingRound: (state, action: PayloadAction<BettingRoundEvent>) => {
@@ -351,6 +362,7 @@ export const lobbySlice = createSlice({
       state.bettingRefunded = action.payload.refunded;
       state.bettingPot = action.payload.pot;
       state.scorePopBlocked = true;
+      state.chartCoinNets = chartCoinNetsFromPayout(action.payload.payouts);
     },
     clearBetting: (state) => {
       state.isBettingRound = null;
@@ -359,6 +371,7 @@ export const lobbySlice = createSlice({
       state.bettingRound = null;
       state.bettingPayout = null;
       state.scorePopBlocked = false;
+      state.chartCoinNets = null;
     },
     setTotalRounds: (state, action) => {
       if (state.totalRounds === action.payload) return;
@@ -447,6 +460,7 @@ export const lobbySlice = createSlice({
       state.bettingRound = null;
       state.bettingPayout = null;
       state.scorePopBlocked = false;
+      state.chartCoinNets = null;
     },
   },
 });

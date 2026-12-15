@@ -34,6 +34,7 @@ import {
 } from "../store/selectors";
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
+import { NORMAL_WIN_POINTS, chartCoinCount } from "../utils/chartCoins";
 import {
   DEV_FORCE_BETTING,
   subscribeDevCommandNotice,
@@ -89,6 +90,7 @@ export default function ChartScreen() {
     bettingRound,
     bettingPayout,
     scorePopBlocked,
+    chartCoinNets,
     roundCount,
     totalRounds,
     readyCount,
@@ -153,6 +155,26 @@ export default function ChartScreen() {
       return;
     }
 
+    // A betting settlement plays from the remembered nets, including when
+    // nobody's score rose (no fallback to the +3 winner drop).
+    if (chartCoinNets != null) {
+      const bettingKey = `bet:${Object.keys(chartCoinNets)
+        .sort()
+        .map((id) => `${id}=${chartCoinNets[id]}`)
+        .join(",")}`;
+      const bettingHasCoins = Object.values(chartCoinNets).some(
+        (net) => typeof net === "number" && net >= 1,
+      );
+      if (bettingHasCoins && celebratedWinnersRef.current !== bettingKey) {
+        celebratedWinnersRef.current = bettingKey;
+        const timer = setTimeout(() => {
+          setAnimationKey((prev) => prev + 1);
+        }, 350);
+        return () => clearTimeout(timer);
+      }
+      return;
+    }
+
     if (gamePhase === "chart" && lastWinners && lastWinners.length > 0) {
       const winnersKey = lastWinners.join(",");
       if (celebratedWinnersRef.current !== winnersKey) {
@@ -163,7 +185,7 @@ export default function ChartScreen() {
         return () => clearTimeout(timer);
       }
     }
-  }, [gamePhase, lastWinners]);
+  }, [gamePhase, lastWinners, chartCoinNets]);
 
   // Dev Modal State
   const [showDevModal, setShowDevModal] = useState(false);
@@ -598,8 +620,15 @@ export default function ChartScreen() {
               currentRank++;
             }
             const isWinner = (lastWinners as any[])?.includes(p.id);
-            const celebrateScore =
-              !bettingOnScreen && !scorePopBlocked && isWinner;
+            const coinCount =
+              chartCoinNets != null
+                ? chartCoinCount(
+                    { playerId: p.id, isWinner: !!isWinner },
+                    chartCoinNets,
+                  )
+                : !bettingOnScreen && !scorePopBlocked && isWinner
+                  ? NORMAL_WIN_POINTS
+                  : 0;
             return (
               <RetroPlayerCard
                 key={p.id}
@@ -610,8 +639,9 @@ export default function ChartScreen() {
                 score={p.score}
                 isReady={gamePhase === "chart" ? !!p.isReady : undefined}
                 isConnected={p.isConnected !== false}
-                isWinner={celebrateScore}
-                triggerAnimationKey={celebrateScore ? animationKey : 0}
+                isWinner={coinCount > 0}
+                pointGain={coinCount}
+                triggerAnimationKey={coinCount > 0 ? animationKey : 0}
                 betNet={displayedBetNet(p, {
                   isBettingRound: bettingOnScreen,
                   phase: gamePhase,
