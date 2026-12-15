@@ -26,6 +26,20 @@ const coinLottieStyle = {
   pointerEvents: "none" as const,
 };
 
+/**
+ * The HOST pill is positioned on the player row, not the name column.
+ * The name column grows when a match hides the ready dot, so an offset
+ * from that column slides the pill off the row.
+ * `translateY: "-50%"` keeps half the pill above the row's top edge.
+ */
+export const HOST_BADGE_STYLE = {
+  position: "absolute" as const,
+  top: 0,
+  right: 8,
+  zIndex: 2,
+  transform: [{ translateY: "-50%" as const }],
+};
+
 function DelayedCoinDrop({
   delayMs,
   playKey,
@@ -198,8 +212,13 @@ export function RetroPlayerCard({
 
   return (
     <View
+      testID={`player-row-${name}`}
       className="w-full relative mb-4"
-      style={isAway ? { opacity: 0.45 } : undefined}
+      style={
+        isAway
+          ? { opacity: 0.45, overflow: "visible" }
+          : { overflow: "visible" }
+      }
     >
       {/* Behind Shadow */}
       <View
@@ -220,7 +239,7 @@ export function RetroPlayerCard({
         }}
         className={`flex-row items-center justify-between ${cardColorClass}`}
       >
-        <View className="flex-row items-center flex-1">
+        <View testID={`player-name-${name}`} className="flex-row items-center flex-1">
           {/* Rank Prefix */}
           {rank !== undefined && (
             <Text
@@ -251,13 +270,6 @@ export function RetroPlayerCard({
           >
             {name}
           </Text>
-
-          {/* Host Indicator */}
-          {isHost && (
-            <View className="ml-2 absolute z-99999 top-[-25px] right-[-125px] bg-green-400 px-2 py-0.5 border-2 border-black rounded-lg">
-              <Text className="text-[10px] font-black text-black">HOST</Text>
-            </View>
-          )}
         </View>
 
         {betNet != null && (
@@ -344,6 +356,17 @@ export function RetroPlayerCard({
           </View>
         )}
       </View>
+
+      {isHost && (
+        <View
+          testID={`host-badge-${name}`}
+          pointerEvents="none"
+          style={HOST_BADGE_STYLE}
+          className="bg-green-400 px-2 py-0.5 border-2 border-black rounded-lg"
+        >
+          <Text className="text-[10px] font-black text-black">HOST</Text>
+        </View>
+      )}
     </View>
   );
 }
