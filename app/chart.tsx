@@ -582,7 +582,6 @@ export default function ChartScreen() {
                 totalRounds={totalRounds}
                 isDark={isDark}
               />
-              <BettingRoundMark />
             </View>
           )}
         </View>
