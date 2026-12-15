@@ -20,7 +20,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
-import { BettingPayoutBoard, BettingRoundMark } from "../components/BettingRound";
+import { BettingRoundMark } from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
 import { CardAwardPopup } from "../components/CardAwardPopup";
 import { CardDock } from "../components/CardDock";
@@ -559,7 +559,6 @@ export default function GameScreen() {
               contentContainerStyle={{ padding: 20 }}
               showsVerticalScrollIndicator={false}
             >
-              <BettingPayoutBoard />
               {lastGameResult && (
                 <View className="mb-6 border-b-2 border-black/10 dark:border-white/10 pb-6">
                   <DynamicGameResults rawData={lastGameResult} />

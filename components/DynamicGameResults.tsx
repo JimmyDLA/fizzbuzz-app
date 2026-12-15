@@ -2,11 +2,28 @@ import React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSelector } from "react-redux";
+import { selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
+import { resultPayoutLabel, type ResultPayoutSource } from "../utils/betting";
 
 export function DynamicGameResults({ rawData }: { rawData: string }) {
-  const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
+  const lobby = useSelector((state: RootState) => state.lobby);
+  const isBettingRound = useSelector(selectRoundIsBetting);
+  const theme = lobby.theme || "light";
   const isDark = theme === "dark";
+  const payoutSource: ResultPayoutSource = {
+    isBettingRound,
+    phase: lobby.gamePhase,
+    bettingPot: lobby.bettingPot,
+    bettingRefunded: lobby.bettingRefunded,
+    bettingPayout: lobby.bettingPayout,
+    players: lobby.players,
+  };
+  const payoutFor = (item: { playerId?: string; playerName?: string } | null | undefined) =>
+    resultPayoutLabel(
+      { playerId: item?.playerId, playerName: item?.playerName },
+      payoutSource,
+    );
 
   if (!rawData) return null;
 
@@ -27,6 +44,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
         </Text>
         <View className="flex-col gap-3 ">
           {data.leaderboard?.map((item: any, idx: number) => {
+            const payoutLabel = payoutFor(item);
             const containerClass = item.isWinner
               ? isDark
                 ? "bg-emerald-600/90 border-2 border-emerald-400"
@@ -64,16 +82,42 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                 key={item.playerId}
                 className={`flex-row justify-between items-center px-5 py-3 rounded-[24px] border-3 ${containerClass}`}
               >
-                <View className="flex-row items-center flex-1 pr-4">
+                <View
+                  className={
+                    payoutLabel
+                      ? "flex-row items-center flex-1 min-w-0 pr-4"
+                      : "flex-row items-center flex-1 pr-4"
+                  }
+                >
                   <Text className={`font-black text-xl w-8 ${numClass}`}>
                     {idx + 1}
                   </Text>
-                  <Text
-                    className={`font-black text-lg uppercase flex-1 ${nameClass}`}
-                    numberOfLines={1}
-                  >
-                    {item.playerName}
-                  </Text>
+                  {payoutLabel ? (
+                    <View className="flex-1 flex-row items-center min-w-0">
+                      <Text
+                        className={`font-black text-lg uppercase shrink min-w-0 ${nameClass}`}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                        style={{ flexShrink: 1, minWidth: 0 }}
+                      >
+                        {item.playerName}
+                      </Text>
+                      <Text
+                        className={`font-black text-lg shrink-0 ml-1.5 ${nameClass}`}
+                        numberOfLines={1}
+                        style={{ flexShrink: 0 }}
+                      >
+                        {payoutLabel}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text
+                      className={`font-black text-lg uppercase flex-1 ${nameClass}`}
+                      numberOfLines={1}
+                    >
+                      {item.playerName}
+                    </Text>
+                  )}
                 </View>
                 <View className="items-end justify-center max-w-[50%] shrink-0">
                   <Text
@@ -106,6 +150,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
         >
           <View className="flex-col w-[100%] gap-3">
             {data.timeline?.map((item: any) => {
+              const payoutLabel = payoutFor(item);
               const containerClass = item.isWinner
                 ? isDark
                   ? "bg-emerald-600/40 border-2 border-emerald-500/50"
@@ -127,12 +172,32 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                   key={item.playerId}
                   className={`w-[100%] justify-items-start px-4 py-3 rounded-2xl border-3 ${containerClass}`}
                 >
-                  <Text
-                    className={`font-black text-sm uppercase w-24 mb-2 ${nameClass}`}
-                    numberOfLines={1}
-                  >
-                    {item.playerName}
-                  </Text>
+                  {payoutLabel ? (
+                    <View className="flex-row items-center mb-2 min-w-0 max-w-full">
+                      <Text
+                        className={`font-black text-sm uppercase shrink min-w-0 ${nameClass}`}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                        style={{ flexShrink: 1, minWidth: 0 }}
+                      >
+                        {item.playerName}
+                      </Text>
+                      <Text
+                        className={`font-black text-sm shrink-0 ml-1.5 ${nameClass}`}
+                        numberOfLines={1}
+                        style={{ flexShrink: 0 }}
+                      >
+                        {payoutLabel}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text
+                      className={`font-black text-sm uppercase w-24 mb-2 ${nameClass}`}
+                      numberOfLines={1}
+                    >
+                      {item.playerName}
+                    </Text>
+                  )}
                   <View className="flex-row gap-2">
                     {item.events.map((ev: any, eIdx: number) => (
                       <View
