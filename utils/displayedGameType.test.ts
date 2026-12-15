@@ -2,6 +2,7 @@ import {
   displayedGameType,
   displayedRoundNumber,
   isBettingRoundNumber,
+  readServerBettingFlag,
   roundIsBetting,
   type GameTypeSource,
 } from "./betting";
@@ -17,7 +18,7 @@ function source(overrides: Partial<GameTypeSource> = {}): GameTypeSource {
     phase: "chart",
     roundCount: 4,
     currentGameType: "2v2",
-    isBettingRound: false,
+    isBettingRound: null,
     bettingRound: null,
     ...overrides,
   };
@@ -41,32 +42,79 @@ export function runDisplayedGameTypeTests(): void {
   assertEqual(displayedRoundNumber("gameover", 10), 10, "game over is roundCount");
   assertEqual(displayedRoundNumber("lobby", 4), null, "lobby has no round");
 
-  // Chart before the spin, and a rejoin into that chart. The server still
-  // has the previous round's mode, and may not have flipped isBettingRound yet.
-  const chartBeforeFive = source({ currentGameType: "2v2", isBettingRound: false });
-  assertEqual(roundIsBetting(chartBeforeFive), true, "round 5 chart is betting");
+  assertEqual(readServerBettingFlag(true), true, "server true");
+  assertEqual(readServerBettingFlag(false), false, "server false");
+  assertEqual(readServerBettingFlag(undefined), null, "missing field");
+  assertEqual(readServerBettingFlag(null), null, "null field");
+  assertEqual(readServerBettingFlag(1), null, "non-boolean field");
+
+  // No schema flag: the round number still marks a natural 5th before the spin.
+  const chartBeforeFive = source({ currentGameType: "2v2" });
+  assertEqual(roundIsBetting(chartBeforeFive), true, "round 5 chart falls back to the number");
   assertEqual(displayedGameType(chartBeforeFive), "BATTLE ROYALE", "2v2 hidden before the spin");
   assertEqual(
     displayedGameType(source({ currentGameType: "1v1", isBettingRound: true })),
     "BATTLE ROYALE",
-    "1v1 hidden on rejoin",
+    "server flag on round 5",
+  );
+  assertEqual(
+    roundIsBetting(source({ isBettingRound: false })),
+    false,
+    "a false flag hides a natural 5th",
   );
 
-  // A normal round keeps the stored short code, including a stale "BR".
+  // dev_force_betting sets isBettingRound on the chart before the spin.
+  // Round 1 is roundCount 0. It is not a multiple of 5.
   assertEqual(
-    displayedGameType(source({ roundCount: 5, currentGameType: "BR", isBettingRound: false })),
-    "BR",
-    "round 6 keeps BR",
+    roundIsBetting(source({ roundCount: 0, currentGameType: "1v1", isBettingRound: true })),
+    true,
+    "forced round 1 is betting before the spin",
+  );
+  assertEqual(
+    displayedGameType(source({ roundCount: 0, currentGameType: "1v1", isBettingRound: true })),
+    "BATTLE ROYALE",
+    "forced round 1 reads Battle Royale",
+  );
+  assertEqual(
+    displayedGameType(
+      source({ phase: "wheel", roundCount: 0, currentGameType: "1v1", isBettingRound: true }),
+    ),
+    "BATTLE ROYALE",
+    "forced round 1 wheel",
+  );
+  assertEqual(
+    displayedGameType(
+      source({ phase: "resolution", roundCount: 1, currentGameType: "1v1", isBettingRound: true }),
+    ),
+    "BATTLE ROYALE",
+    "forced round 1 resolution",
+  );
+  assertEqual(
+    roundIsBetting(source({ roundCount: 1, currentGameType: "2v2", isBettingRound: true })),
+    true,
+    "forced round 2 is betting",
   );
   assertEqual(
     displayedGameType(source({ roundCount: 1, currentGameType: "2v2", isBettingRound: true })),
-    "2v2",
-    "stale betting flag does not relabel round 2",
+    "BATTLE ROYALE",
+    "forced round 2 reads Battle Royale",
+  );
+  assertEqual(
+    displayedGameType(source({ roundCount: 0, currentGameType: "1v1", isBettingRound: false })),
+    "1v1",
+    "server says round 1 is not betting",
   );
   assertEqual(
     displayedGameType(source({ roundCount: 0, currentGameType: "1v1" })),
     "1v1",
-    "first round stays 1v1",
+    "first round stays 1v1 without a flag",
+  );
+
+  // A normal round keeps the stored short code, including a stored "BR".
+  assertEqual(
+    displayedGameType(source({ roundCount: 5, currentGameType: "BR", isBettingRound: false })),
+    "BR",
+    "round 6 keeps BR when the server says it is not betting",
   );
 
   assertEqual(
@@ -105,7 +153,17 @@ export function runDisplayedGameTypeTests(): void {
     "game over on round 9",
   );
 
-  // An event for round 5 must not mark the following chart.
+  // An event for round 5 must not mark the following chart when the flag is absent.
+  assertEqual(
+    roundIsBetting(
+      source({
+        roundCount: 5,
+        bettingRound: { roundCount: 5, mode: "BR" },
+      }),
+    ),
+    false,
+    "round 6 ignores the previous BettingRoundEvent",
+  );
   assertEqual(
     roundIsBetting(
       source({
@@ -115,10 +173,10 @@ export function runDisplayedGameTypeTests(): void {
       }),
     ),
     false,
-    "round 6 ignores the previous BettingRoundEvent",
+    "a false flag also ignores the previous BettingRoundEvent",
   );
 
-  // Lobby has no round number, so the server flag and the event are the signal.
+  // Lobby has no round number. A boolean flag wins. A missing flag uses the event.
   assertEqual(
     roundIsBetting(source({ phase: "lobby", roundCount: 0, isBettingRound: true })),
     true,
@@ -133,8 +191,19 @@ export function runDisplayedGameTypeTests(): void {
         bettingRound: { roundCount: 5, mode: "BR" },
       }),
     ),
+    false,
+    "lobby false flag wins over BettingRoundEvent",
+  );
+  assertEqual(
+    roundIsBetting(
+      source({
+        phase: "lobby",
+        roundCount: 0,
+        bettingRound: { roundCount: 5, mode: "BR" },
+      }),
+    ),
     true,
-    "lobby uses BettingRoundEvent",
+    "lobby uses BettingRoundEvent when the flag is absent",
   );
   assertEqual(
     displayedGameType(source({ phase: "lobby", roundCount: 0, currentGameType: "" })),

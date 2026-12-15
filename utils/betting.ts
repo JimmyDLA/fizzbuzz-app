@@ -16,8 +16,11 @@ export interface GameTypeSource {
   phase: string;
   roundCount: number;
   currentGameType: string;
-  /** Server `LobbyState.isBettingRound`, when the room already computed it. */
-  isBettingRound: boolean;
+  /**
+   * Server `LobbyState.isBettingRound` for the round on screen.
+   * Null when that schema field is absent.
+   */
+  isBettingRound: boolean | null;
   /** `BettingRoundEvent`, sent when that round's wheel first starts. */
   bettingRound: Pick<BettingRoundEvent, "roundCount" | "mode"> | null;
 }
@@ -40,19 +43,26 @@ export function displayedRoundNumber(phase: string, roundCount: number): number 
 }
 
 /**
+ * `LobbyState.isBettingRound` when the server sent a boolean.
+ * Null when the field is missing, so the round number can decide.
+ */
+export function readServerBettingFlag(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
+/**
  * True when the round on screen is a betting round, so the label is Battle Royale
  * no matter what `currentGameType` still says.
  *
- * Chart, wheel, countdown, playing, resolution, and game over use the round
- * number, the same way the server does: a positive multiple of 5. A stale
- * `isBettingRound` or `BettingRoundEvent` from the previous round cannot
- * relabel this one. The lobby has no round number, so there the server flag
- * or a `BettingRoundEvent` is used when the room has already sent one.
+ * A boolean `isBettingRound` is the server's answer, including a round queued
+ * by `dev_force_betting`. On the chart that flag is already true before the spin.
+ * When the field is missing, a positive multiple of 5 is a betting round.
+ * The lobby has no round number, so a missing flag uses `BettingRoundEvent`.
  */
 export function roundIsBetting(source: GameTypeSource): boolean {
+  if (typeof source.isBettingRound === "boolean") return source.isBettingRound;
   const shown = displayedRoundNumber(source.phase, source.roundCount);
   if (shown != null) return isBettingRoundNumber(shown);
-  if (source.isBettingRound) return true;
   return source.bettingRound != null && source.bettingRound.mode === "BR";
 }
 

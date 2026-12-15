@@ -62,7 +62,6 @@ export default function GameScreen() {
     lastLosers,
     drinkChains,
     lastGameResult,
-    isBettingRound,
     roundCount,
     totalRounds,
     matchLengthSupported,
@@ -315,7 +314,7 @@ export default function GameScreen() {
           </View>
         </View>
 
-        {isBettingRound && (
+        {bettingOnScreen && (
           <View className="w-full mt-6">
             <BettingStakePanel />
           </View>
@@ -450,7 +449,7 @@ export default function GameScreen() {
           </View>
         </View>
 
-        {isBettingRound && (
+        {bettingOnScreen && (
           <View className="px-4">
             <BettingRoundMark className="mb-2" />
             <BettingStakePanel />
