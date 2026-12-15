@@ -7,8 +7,16 @@ import { playNegativeSound, playPositiveSound } from "../../utils/sound";
 import { colyseusService } from "../../store/colyseusService";
 import { useGameData } from "./useGameData";
 import { RootState } from "../../store/store";
-
-type TileState = { id: number; char: string; placedIndex: number | null };
+import {
+  SCRABBLE_WORD_SLOT_COUNT,
+  createScrabbleTiles,
+  placeTile,
+  returnTile,
+  returnTilesToSlots,
+  shuffleTiles,
+  wordFromTiles,
+  type ScrabbleTile,
+} from "../../utils/scrabbleTiles";
 
 export function ScrabbleUI() {
   const { timer, myPlayer, sendAction, isPractice } = useGameData();
@@ -17,7 +25,7 @@ export function ScrabbleUI() {
   const isDark = theme === "dark";
 
   const [gameData, setGameData] = useState<any>(null);
-  const [tiles, setTiles] = useState<TileState[]>([]);
+  const [tiles, setTiles] = useState<ScrabbleTile[]>([]);
   const [feedback, setFeedback] = useState<{
     text: string;
     type: "success" | "error" | "info";
@@ -67,7 +75,7 @@ export function ScrabbleUI() {
       }),
     ]).start(() => {
       // Clear board after shake
-      setTiles((prev) => prev.map((t) => ({ ...t, placedIndex: null })));
+      setTiles((prev) => returnTilesToSlots(prev));
     });
   }, [shakeAnim]);
 
@@ -80,13 +88,7 @@ export function ScrabbleUI() {
 
         // Initialize tiles if not already done
         if (tiles.length === 0 && parsed.letters) {
-          setTiles(
-            parsed.letters.map((char: string, i: number) => ({
-              id: i,
-              char,
-              placedIndex: null,
-            })),
-          );
+          setTiles(createScrabbleTiles(parsed.letters));
         }
       } catch (e) {}
     }
@@ -124,7 +126,7 @@ export function ScrabbleUI() {
         ]).start();
 
         // Clear board after successful submit
-        setTiles((prev) => prev.map((t) => ({ ...t, placedIndex: null })));
+        setTiles((prev) => returnTilesToSlots(prev));
       } else if (message.isDuplicate) {
         playNegativeSound();
         setFeedback({ text: "ALREADY FOUND!", type: "info" });
@@ -150,41 +152,19 @@ export function ScrabbleUI() {
 
   const handleTapRack = (tileId: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setTiles((prev) => {
-      const copy = [...prev];
-      const tile = copy.find((t) => t.id === tileId);
-      if (!tile || tile.placedIndex !== null) return prev;
-
-      // Find first empty slot
-      const usedSlots = new Set(
-        copy.map((t) => t.placedIndex).filter((i) => i !== null),
-      );
-      let firstEmpty = 0;
-      while (usedSlots.has(firstEmpty) && firstEmpty < 5) firstEmpty++;
-
-      if (firstEmpty < 5) tile.placedIndex = firstEmpty;
-      return copy;
-    });
+    setTiles((prev) => placeTile(prev, tileId));
   };
 
   const handleTapSlot = (placedIndex: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setTiles((prev) => {
-      const copy = [...prev];
-      const tile = copy.find((t) => t.placedIndex === placedIndex);
-      if (tile) tile.placedIndex = null;
-      return copy;
-    });
+    setTiles((prev) => returnTile(prev, placedIndex));
   };
 
   const submitWord = () => {
     if (isSubmitting) return;
 
     // Reconstruct word based on placedIndex (0 to 4)
-    const placedTiles = tiles
-      .filter((t) => t.placedIndex !== null)
-      .sort((a, b) => a.placedIndex! - b.placedIndex!);
-    const word = placedTiles.map((t) => t.char).join("");
+    const word = wordFromTiles(tiles);
 
     if (word.length < 2) {
       playNegativeSound();
@@ -205,22 +185,12 @@ export function ScrabbleUI() {
 
   const clearBoard = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setTiles((prev) => prev.map((t) => ({ ...t, placedIndex: null })));
+    setTiles((prev) => returnTilesToSlots(prev));
   };
 
   const shuffleRack = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setTiles((prev) => {
-      const rackTiles = prev.filter((t) => t.placedIndex === null);
-      const placedTiles = prev.filter((t) => t.placedIndex !== null);
-
-      // Shuffle rack tiles
-      for (let i = rackTiles.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [rackTiles[i], rackTiles[j]] = [rackTiles[j], rackTiles[i]];
-      }
-      return [...placedTiles, ...rackTiles];
-    });
+    setTiles((prev) => shuffleTiles(prev));
   };
 
   if (!gameData) {
@@ -233,10 +203,9 @@ export function ScrabbleUI() {
     );
   }
 
-  const placedTilesList = [0, 1, 2, 3, 4].map((idx) =>
+  const placedTilesList = Array.from({ length: SCRABBLE_WORD_SLOT_COUNT }, (_, idx) =>
     tiles.find((t) => t.placedIndex === idx),
   );
-  const rackTiles = tiles.filter((t) => t.placedIndex === null);
 
   const getFeedbackBgColor = () => {
     if (!feedback) return "bg-blue-500";
@@ -335,8 +304,7 @@ export function ScrabbleUI() {
           style={{ transform: [{ translateX: shakeAnim }] }}
           className="flex-row gap-2 mb-12 justify-center w-full"
         >
-          {[0, 1, 2, 3, 4].map((slotIdx) => {
-            const tile = placedTilesList[slotIdx];
+          {placedTilesList.map((tile, slotIdx) => {
             const isThisPressed = pressedSlotIdx === slotIdx;
             const translateOffset = tile && !isThisPressed ? -4 : 0;
 
@@ -462,9 +430,19 @@ export function ScrabbleUI() {
           </View>
         </View>
 
-        {/* Rack */}
+        {/* Rack. Each tile owns a fixed slot. A used tile leaves a same-size gap. */}
         <View className="flex-row gap-2 h-20 justify-center w-full">
-          {rackTiles.map((tile) => {
+          {tiles.map((tile) => {
+            if (tile.placedIndex !== null) {
+              return (
+                <View
+                  key={`rack-${tile.id}`}
+                  collapsable={false}
+                  style={styles.tileWrapper}
+                />
+              );
+            }
+
             const isThisPressed = pressedRackId === tile.id;
             const translateOffset = !isThisPressed ? -4 : 0;
             return (
