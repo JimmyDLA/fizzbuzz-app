@@ -20,7 +20,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
-import { BettingPayoutBoard, BettingRoundMark, BettingStakePanel } from "../components/BettingRound";
+import { BettingPayoutBoard, BettingRoundMark } from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
 import { CardAwardPopup } from "../components/CardAwardPopup";
 import { CardDock } from "../components/CardDock";
@@ -314,12 +314,6 @@ export default function GameScreen() {
           </View>
         </View>
 
-        {bettingOnScreen && (
-          <View className="w-full mt-6">
-            <BettingStakePanel />
-          </View>
-        )}
-
         {activeEffectPlayers.length > 0 && (
           <View className="mt-8 px-4 py-3 bg-zinc-900/90 rounded-2xl border-2 border-black items-center max-w-xs">
             <Text className="text-zinc-400 font-bold text-[10px] uppercase tracking-widest mb-2">
@@ -452,7 +446,6 @@ export default function GameScreen() {
         {bettingOnScreen && (
           <View className="px-4">
             <BettingRoundMark className="mb-2" />
-            <BettingStakePanel />
           </View>
         )}
 

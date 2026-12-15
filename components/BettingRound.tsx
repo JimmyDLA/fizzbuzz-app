@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
@@ -7,7 +7,6 @@ import {
   formatBetRank,
   payoutBoard,
   refundNotice,
-  wagerRows,
 } from "../utils/betting";
 
 const STAKE_PHASES = ["wheel", "countdown", "playing"];
@@ -73,62 +72,6 @@ export function BettingRoundBanner() {
           {modeLabel} · stake up to 3 points
         </Text>
       </View>
-    </View>
-  );
-}
-
-/** Pot and each player's wager once the wheel has started. */
-export function BettingStakePanel({ wrapped = false }: { wrapped?: boolean }) {
-  const { lobby, isDark } = useBettingTheme();
-  const betting = useSelector(selectRoundIsBetting);
-  if (!betting || !STAKE_PHASES.includes(lobby.gamePhase)) return null;
-
-  const rows = wagerRows(lobby.players, lobby.selectedPlayers, lobby.bettingRound);
-  const pot = Math.max(lobby.bettingPot, lobby.bettingRound?.pot ?? 0);
-  const labelClass = isDark ? "text-yellow-300" : "text-black";
-  const chipClass = isDark ? "border-white bg-zinc-800" : "border-black bg-white";
-  const nameClass = isDark ? "text-white" : "text-black";
-
-  const chips = rows.map((row) => {
-    const player = lobby.players.find((candidate) => candidate.id === row.playerId);
-    const net =
-      player && player.betWager === row.wager ? player.betNet : -row.wager;
-    return (
-      <View
-        key={row.playerId || row.name}
-        className={`max-w-[150px] px-3 py-1.5 rounded-xl border-2 ${chipClass}`}
-      >
-        <Text className={`font-black text-xs uppercase ${nameClass}`} numberOfLines={1}>
-          {row.name}
-        </Text>
-        <Text className={`font-black text-xs ${labelClass}`}>Wager {row.wager}</Text>
-        <Text className={`font-black text-xs ${netTextClass(net, isDark, labelClass)}`}>
-          Net {formatBetNet(net)}
-        </Text>
-      </View>
-    );
-  });
-
-  return (
-    <View className="w-full mb-3">
-      <View className="flex-row items-center justify-between mb-2">
-        <Text className={`font-black text-xs uppercase tracking-widest ${labelClass}`}>
-          Pot
-        </Text>
-        <View className="bg-yellow-300 border-2 border-black px-3 py-0.5 rounded-full">
-          <Text className="text-black font-black text-lg">{pot}</Text>
-        </View>
-      </View>
-      <Text className={`font-black text-[10px] uppercase tracking-widest mb-2 ${labelClass}`}>
-        Wagers
-      </Text>
-      {wrapped ? (
-        <View className="flex-row flex-wrap gap-2">{chips}</View>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2 pr-2">{chips}</View>
-        </ScrollView>
-      )}
     </View>
   );
 }
