@@ -4,7 +4,58 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { RootState } from "../store/store";
 import { formatBetNet } from "../utils/betting";
+import { NORMAL_WIN_POINTS, coinDropSchedule } from "../utils/chartCoins";
 import { playCoinDropSound } from "../utils/sound";
+
+const coinsAnimation = require("../assets/images/coins_animation.json");
+
+/** One coin from the chart drop, so a gain other than +3 can play that many. */
+const oneCoinAnimation = {
+  ...coinsAnimation,
+  layers: (coinsAnimation.layers as { nm?: string }[]).filter(
+    (layer) => typeof layer.nm === "string" && layer.nm.startsWith("Coin_1"),
+  ),
+};
+
+const coinLottieStyle = {
+  position: "absolute" as const,
+  width: 80,
+  height: 80,
+  left: -21,
+  top: -23,
+  pointerEvents: "none" as const,
+};
+
+function DelayedCoinDrop({
+  delayMs,
+  playKey,
+}: {
+  delayMs: number;
+  playKey: number;
+}) {
+  const [started, setStarted] = useState(delayMs === 0);
+
+  useEffect(() => {
+    if (delayMs === 0) {
+      setStarted(true);
+      return;
+    }
+    setStarted(false);
+    const timer = setTimeout(() => setStarted(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [delayMs, playKey]);
+
+  if (!started) return null;
+  return (
+    <LottieView
+      key={`${playKey}-${delayMs}`}
+      source={oneCoinAnimation}
+      autoPlay
+      loop={false}
+      style={coinLottieStyle}
+    />
+  );
+}
 
 interface RetroPlayerCardProps {
   name: string;
@@ -16,6 +67,11 @@ interface RetroPlayerCardProps {
   isConnected?: boolean;
   triggerAnimationKey?: number;
   isWinner?: boolean;
+  /**
+   * Points this drop counts up. Omit on a win to keep the +3 drop.
+   * 0 plays nothing.
+   */
+  pointGain?: number;
   /** Net change from this betting round. Omit to hide the chip. */
   betNet?: number | null;
 }
@@ -30,6 +86,7 @@ export function RetroPlayerCard({
   isConnected,
   triggerAnimationKey,
   isWinner,
+  pointGain,
   betNet,
 }: RetroPlayerCardProps) {
   const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
@@ -37,9 +94,15 @@ export function RetroPlayerCard({
   const isAway = isConnected === false;
 
   const isWinnerOfLastGame = !!isWinner && score !== undefined;
-  const previousScore = isWinnerOfLastGame
-    ? Math.max(0, score - 3)
-    : (score ?? 0);
+  const countedGain = isWinnerOfLastGame
+    ? pointGain == null
+      ? NORMAL_WIN_POINTS
+      : Math.max(0, Math.floor(pointGain))
+    : 0;
+  const previousScore =
+    countedGain > 0
+      ? Math.max(0, (score ?? 0) - countedGain)
+      : (score ?? 0);
 
   const [hasCompletedAnimation, setHasCompletedAnimation] = useState(false);
   const [displayScore, setDisplayScore] = useState(previousScore);
@@ -65,10 +128,14 @@ export function RetroPlayerCard({
   };
 
   useEffect(() => {
-    if (triggerAnimationKey === undefined || triggerAnimationKey === 0) {
+    if (
+      triggerAnimationKey === undefined ||
+      triggerAnimationKey === 0 ||
+      countedGain <= 0
+    ) {
       setHasCompletedAnimation(false);
       lastProcessedKeyRef.current = 0;
-      if (isWinnerOfLastGame) {
+      if (countedGain > 0) {
         setDisplayScore(previousScore);
       } else {
         setDisplayScore(score ?? 0);
@@ -76,45 +143,31 @@ export function RetroPlayerCard({
       return;
     }
 
-    if (
-      isWinnerOfLastGame &&
-      triggerAnimationKey > 0 &&
-      lastProcessedKeyRef.current !== triggerAnimationKey
-    ) {
+    if (lastProcessedKeyRef.current !== triggerAnimationKey) {
       lastProcessedKeyRef.current = triggerAnimationKey;
-      const baseScore = Math.max(0, score - 3);
-      setDisplayScore(baseScore);
+      const finalScore = score ?? 0;
+      setDisplayScore(Math.max(0, finalScore - countedGain));
       setHasCompletedAnimation(false);
 
-      // Staggered count up matching Coin 1, Coin 2, Coin 3 impacts (200ms, 450ms, 700ms)
-      const t1 = setTimeout(() => {
-        setDisplayScore(Math.max(0, score - 2));
-        triggerPop();
-        playCoinDropSound();
-      }, 200);
-
-      const t2 = setTimeout(() => {
-        setDisplayScore(Math.max(0, score - 1));
-        triggerPop();
-      }, 450);
-
-      const t3 = setTimeout(() => {
-        setDisplayScore(score);
-        triggerPop();
-        setHasCompletedAnimation(true);
-      }, 700);
+      // Landings match the coin animation. Three coins are 200, 450, and 700 ms.
+      const timers = coinDropSchedule(countedGain).map((step) =>
+        setTimeout(() => {
+          setDisplayScore(Math.max(0, finalScore - step.pointsLeft));
+          triggerPop();
+          if (step.playSound) playCoinDropSound();
+          if (step.pointsLeft === 0) setHasCompletedAnimation(true);
+        }, step.delayMs),
+      );
 
       return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-        clearTimeout(t3);
+        for (const timer of timers) clearTimeout(timer);
       };
-    } else if (isWinnerOfLastGame && !hasCompletedAnimation) {
+    } else if (!hasCompletedAnimation) {
       setDisplayScore(previousScore);
     } else {
       setDisplayScore(score ?? 0);
     }
-  }, [triggerAnimationKey, score, isWinnerOfLastGame, previousScore]);
+  }, [triggerAnimationKey, score, countedGain, previousScore]);
 
   const cardColorClass = isMe
     ? isDark
@@ -245,22 +298,27 @@ export function RetroPlayerCard({
             </Text>
 
             {((triggerAnimationKey !== undefined && triggerAnimationKey > 0) ||
-              testKey > 0) && (
-              <LottieView
-                key={`${triggerAnimationKey || 0}-${testKey}`}
-                source={require("../assets/images/coins_animation.json")}
-                autoPlay
-                loop={false}
-                style={{
-                  position: "absolute",
-                  width: 80,
-                  height: 80,
-                  left: -21,
-                  top: -23,
-                  pointerEvents: "none",
-                }}
-              />
-            )}
+              testKey > 0) &&
+              countedGain === NORMAL_WIN_POINTS && (
+                <LottieView
+                  key={`${triggerAnimationKey || 0}-${testKey}`}
+                  source={require("../assets/images/coins_animation.json")}
+                  autoPlay
+                  loop={false}
+                  style={coinLottieStyle}
+                />
+              )}
+            {triggerAnimationKey !== undefined &&
+              triggerAnimationKey > 0 &&
+              countedGain > 0 &&
+              countedGain !== NORMAL_WIN_POINTS &&
+              coinDropSchedule(countedGain).map((step, index) => (
+                <DelayedCoinDrop
+                  key={`${triggerAnimationKey}-${index}`}
+                  delayMs={Math.max(0, step.delayMs - 200)}
+                  playKey={triggerAnimationKey}
+                />
+              ))}
           </Animated.View>
         )}
 
