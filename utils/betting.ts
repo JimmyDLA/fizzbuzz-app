@@ -2,7 +2,6 @@ import type {
   BettingPayoutEvent,
   BettingPayoutReason,
   BettingRoundEvent,
-  BettingWagerView,
   LobbyPlayer,
 } from "../store/lobbySlice";
 import { visibleRoundNumber } from "./rounds";
@@ -166,24 +165,6 @@ function leaverShareSentence(names: string[]): string {
       ? `${owned[0]} and ${owned[1]}`
       : `${owned.slice(0, -1).join(", ")} and ${owned[owned.length - 1]}`;
   return `Wagers returned. ${listed} stakes were shared among the remaining players.`;
-}
-
-export function wagerRows(
-  players: Pick<LobbyPlayer, "id" | "name" | "betWager">[],
-  selectedPlayers: string[],
-  bettingRound: BettingRoundEvent | null,
-): BettingWagerView[] {
-  if (bettingRound && bettingRound.wagers.length > 0) {
-    return bettingRound.wagers;
-  }
-  const selected = new Set(selectedPlayers);
-  return players
-    .filter((player) => selected.has(player.id))
-    .map((player) => ({
-      playerId: player.id,
-      name: player.name,
-      wager: player.betWager,
-    }));
 }
 
 /**

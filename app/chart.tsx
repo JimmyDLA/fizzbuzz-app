@@ -15,7 +15,6 @@ import {
   BettingPayoutBoard,
   BettingRoundBanner,
   BettingRoundMark,
-  BettingStakePanel,
 } from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
 import { CardAwardPopup } from "../components/CardAwardPopup";
@@ -745,11 +744,6 @@ export default function ChartScreen() {
               >
                 WAITING IN CHART LOBBY...
               </Text>
-              {bettingOnScreen && !showWheelModal && (
-                <View className="w-full mt-3">
-                  <BettingStakePanel />
-                </View>
-              )}
             </View>
           </View>
         </View>
@@ -901,7 +895,6 @@ export default function ChartScreen() {
               {wheelHold && (
                 <WheelHoldNotice cardId={wheelHold.cardId} isDark={isDark} />
               )}
-              <BettingStakePanel wrapped />
               <View
                 className="justify-center items-center w-full"
                 style={{ minHeight: 112 }}
