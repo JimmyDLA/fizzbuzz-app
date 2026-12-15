@@ -21,7 +21,7 @@ import {
   readEarnedRounds,
   USABLE_NEXT_ROUND_HINT,
 } from "../utils/cardRound";
-import { canPlayRespin } from "../utils/respin";
+import { respinUseButton } from "../utils/respin";
 import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 import { playButtonClickSound } from "../utils/sound";
 import { RetroButton } from "./RetroButton";
@@ -117,15 +117,21 @@ export function CardDock() {
   // Hand Overflow Prompt (Max 2 cards) - only show when no pending card award popup is open
   const isOverflow = myCards.length > 2 && !pendingCardAward;
   const drinksToPass = holderDrinksToPass(myPlayer.id, drinkChains, lastLosers);
+  // Latest wheelLanded, so Use updates while the detail view is open.
+  const respinUse = respinUseButton({ wheelLanded, phase: gamePhase });
 
   const handleUseCard = (cardId: string, index: number) => {
+    const cardKey = cardId.toLowerCase().replace(/\s+/g, "_");
+    // Disabled Use sends nothing and leaves the card in hand.
+    if (cardKey === "respin" && !cardIsLocked(index) && !respinUse.sendsUse) {
+      return;
+    }
     playButtonClickSound();
     if (cardIsLocked(index)) {
       notifyEarnedThisRound(cardId);
       setSelectedCardIndex(null);
       return;
     }
-    const cardKey = cardId.toLowerCase().replace(/\s+/g, "_");
 
     if (cardKey === "wild_card" || cardKey === "wildcard") {
       if (isBettingRound) {
@@ -154,12 +160,8 @@ export function CardDock() {
       return;
     }
 
-    // Direct activation for TURBO and DOUBLE POINTS.
-    // Respin uses the same send, and only after this round's wheel has landed.
-    if (cardKey === "respin" && !canPlayRespin({ wheelLanded, phase: gamePhase })) {
-      setSelectedCardIndex(null);
-      return;
-    }
+    // Direct activation for TURBO, DOUBLE POINTS, and Respin.
+    // Respin only reaches this send when Use is enabled.
     colyseusService.useCard(cardId);
     setSelectedCardIndex(null);
   };
@@ -294,9 +296,10 @@ export function CardDock() {
     }
 
     if (norm === "respin") {
-      // Enabled only after the wheel lands, on chart or wheel. A missing
-      // wheelLanded keeps today's chart/wheel window (see canPlayRespin).
-      if (canPlayRespin({ wheelLanded, phase: gamePhase })) {
+      // Use sends only after the wheel lands, on chart or wheel. The chip
+      // still opens the detail view while this is false. A missing
+      // wheelLanded keeps today's chart/wheel window (see respinUseButton).
+      if (respinUse.sendsUse) {
         return { playable: true, locked: false };
       }
       return {
@@ -378,6 +381,15 @@ export function CardDock() {
     selectedCardId != null && selectedCardIndex != null
       ? checkCardStatus(selectedCardId, selectedCardIndex)
       : null;
+  const selectedIsRespin =
+    selectedCardId != null &&
+    selectedCardId.toLowerCase().replace(/\s+/g, "_") === "respin";
+  // Other cards still hide Use when they cannot be played. Respin keeps the
+  // button on screen and disables it until the wheel gate allows the send.
+  const showUseButton =
+    selectedStatus != null &&
+    (selectedIsRespin ? !selectedStatus.locked : selectedStatus.playable);
+  const respinUseDisabled = selectedIsRespin && respinUse.disabled;
 
   const availableCategories =
     selectedType === "2v2"
@@ -406,15 +418,6 @@ export function CardDock() {
               const config = getCardConfig(cardId);
               const status = checkCardStatus(cardId, index);
               const chipColor = `border-2 border-black ${config.colorClass}`;
-              const norm = cardId.toLowerCase().replace(/\s+/g, "_");
-              // Respin ignores the press until the wheel has landed, and
-              // outside chart/wheel. A missing wheelLanded keeps today's
-              // tappable chip. The earned-this-round lock still wins.
-              const respinHeld =
-                norm === "respin" &&
-                wheelLanded != null &&
-                !status.playable &&
-                !status.locked;
 
               if (status.locked) {
                 return (
@@ -429,21 +432,6 @@ export function CardDock() {
                     </Text>
                     <Text className="font-black text-black text-[8px] uppercase tracking-wide">
                       {USABLE_NEXT_ROUND_HINT}
-                    </Text>
-                  </View>
-                );
-              }
-
-              if (respinHeld) {
-                return (
-                  <View
-                    key={`${cardId}-${index}`}
-                    accessibilityState={{ disabled: true }}
-                    className={`flex-row items-center px-3 py-1.5 rounded-full ${chipColor}`}
-                    style={{ opacity: 0.6 }}
-                  >
-                    <Text className="font-black text-black text-xs uppercase tracking-wider">
-                      {config.name}
                     </Text>
                   </View>
                 );
@@ -574,15 +562,26 @@ export function CardDock() {
               )}
 
               <View className="w-full flex-row justify-center mt-4 gap-2">
-                {selectedStatus.playable && (
+                {showUseButton && (
                   <RetroButton
                     title="ACTIVATE"
                     variant="success"
                     size="md"
-                    onPress={() =>
-                      handleUseCard(selectedCardId, selectedCardIndex)
+                    disabled={respinUseDisabled}
+                    accessibilityState={
+                      selectedIsRespin
+                        ? { disabled: respinUse.accessibilityDisabled }
+                        : undefined
                     }
-                    style={{ flex: 1 }}
+                    onPress={() => {
+                      if (selectedIsRespin && !respinUse.sendsUse) return;
+                      handleUseCard(selectedCardId, selectedCardIndex);
+                    }}
+                    style={
+                      respinUseDisabled
+                        ? { flex: 1, opacity: respinUse.opacity }
+                        : { flex: 1 }
+                    }
                   />
                 )}
                 <RetroButton

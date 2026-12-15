@@ -1,4 +1,10 @@
-import { canPlayRespin, readWheelLanded } from "./respin";
+import {
+  RESPIN_USE_DISABLED_OPACITY,
+  canPlayRespin,
+  readWheelLanded,
+  respinUseButton,
+  type RespinPlayState,
+} from "./respin";
 
 function assertEqual(actual: unknown, expected: unknown, label: string): void {
   if (actual !== expected) {
@@ -134,6 +140,107 @@ export function runRespinTests(): void {
     canPlayRespin({ wheelLanded: readWheelLanded(false), phase: "wheel" }),
     false,
     "synced false on the wheel stays disabled",
+  );
+
+  // The detail view calls respinUseButton with the current lobby state on
+  // each render, so a wheelLanded change while it is open moves Use live.
+  assertUse(
+    { wheelLanded: false, phase: "wheel" },
+    false,
+    "open before the wheel lands",
+  );
+  assertUse(
+    { wheelLanded: false, phase: "chart" },
+    false,
+    "open on the chart before the wheel lands",
+  );
+  assertUse(
+    { wheelLanded: true, phase: "wheel" },
+    true,
+    "same view after the wheel lands",
+  );
+  assertUse(
+    { wheelLanded: true, phase: "chart" },
+    true,
+    "landed on the chart enables Use",
+  );
+  assertUse(
+    { wheelLanded: false, phase: "wheel" },
+    false,
+    "replacement spin disables Use again",
+  );
+  assertUse(
+    { wheelLanded: null, phase: "wheel" },
+    true,
+    "older server on the wheel leaves Use enabled",
+  );
+  assertUse(
+    { wheelLanded: undefined, phase: "chart" },
+    true,
+    "missing wheelLanded on the chart leaves Use enabled",
+  );
+  assertUse(
+    { wheelLanded: null, phase: "countdown" },
+    false,
+    "older server still disables Use during countdown",
+  );
+  assertUse(
+    { wheelLanded: true, phase: "countdown" },
+    false,
+    "landed during countdown keeps Use disabled",
+  );
+  assertUse(
+    { wheelLanded: true, phase: "playing" },
+    false,
+    "landed during playing keeps Use disabled",
+  );
+  assertUse(
+    { wheelLanded: true, phase: "resolution" },
+    false,
+    "landed during resolution keeps Use disabled",
+  );
+  assertUse(
+    { wheelLanded: false, phase: "resolution" },
+    false,
+    "not landed during resolution keeps Use disabled",
+  );
+
+  assertEqual(
+    RESPIN_USE_DISABLED_OPACITY < 1,
+    true,
+    "disabled Use is faded",
+  );
+  assertEqual(
+    RESPIN_USE_DISABLED_OPACITY,
+    0.5,
+    "disabled Use uses the dock's disabled-button fade",
+  );
+}
+
+function assertUse(
+  state: RespinPlayState,
+  sendsUse: boolean,
+  label: string,
+): void {
+  const button = respinUseButton(state);
+  const play = canPlayRespin(state);
+  assertEqual(button.sendsUse, sendsUse, `${label}: sends`);
+  assertEqual(button.sendsUse, play, `${label}: sends matches canPlayRespin`);
+  assertEqual(button.disabled, !sendsUse, `${label}: disabled`);
+  assertEqual(
+    button.accessibilityDisabled,
+    button.disabled,
+    `${label}: accessibilityState.disabled`,
+  );
+  assertEqual(
+    button.disabled && button.sendsUse,
+    false,
+    `${label}: disabled Use does not send`,
+  );
+  assertEqual(
+    button.opacity,
+    sendsUse ? 1 : RESPIN_USE_DISABLED_OPACITY,
+    `${label}: opacity`,
   );
 }
 
