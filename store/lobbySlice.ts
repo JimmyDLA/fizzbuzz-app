@@ -193,6 +193,13 @@ const initialState = {
   connectedCount: null as number | null,
   lobbyError: null as LobbyErrorNotice | null,
   wheelHold: null as WheelHold | null,
+  /**
+   * Server `LobbyState.wheelLanded`.
+   * True after this round's wheel has committed a result.
+   * Null when the server schema has no field (older server): Respin stays
+   * enabled the way it is today.
+   */
+  wheelLanded: null as boolean | null,
 };
 
 export const lobbySlice = createSlice({
@@ -405,6 +412,9 @@ export const lobbySlice = createSlice({
     clearWheelHold: (state) => {
       state.wheelHold = null;
     },
+    setWheelLanded: (state, action: PayloadAction<boolean | null>) => {
+      state.wheelLanded = action.payload;
+    },
     resetMatch: (state) => {
       state.roomId = "";
       state.players = [];
@@ -430,6 +440,7 @@ export const lobbySlice = createSlice({
       state.connectedCount = null;
       state.lobbyError = null;
       state.wheelHold = null;
+      state.wheelLanded = null;
       state.isBettingRound = null;
       state.bettingPot = 0;
       state.bettingRefunded = false;
@@ -484,6 +495,7 @@ export const {
   clearLobbyError,
   setWheelHold,
   clearWheelHold,
+  setWheelLanded,
   resetMatch,
 } = lobbySlice.actions;
 export default lobbySlice.reducer;
