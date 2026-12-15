@@ -27,7 +27,7 @@ function assertDeepEqual(actual: unknown, expected: unknown, label: string): voi
   }
 }
 
-/** Center cue and practice WATCH → GO → countdown. Run via `npm test`. */
+/** Center cue, tap gate, and practice WATCH → GO → countdown. Run via `npm test`. */
 export function runSimonSaysTests(): void {
   assertEqual(SIMON_GO_PHASE_MS, 800, "GO beat matches the server");
   assertEqual(SIMON_PRACTICE_INPUT_SECONDS, 10, "practice input window");
@@ -71,7 +71,14 @@ export function runSimonSaysTests(): void {
   assertEqual(simonAcceptsTap("watch"), false, "legacy watch ignores taps");
   assertDeepEqual(simonCenterCue("input", 7), { kind: "countdown", text: "7" }, "legacy input");
   assertEqual(simonAcceptsTap("input"), true, "legacy input accepts taps");
-  assertEqual(simonAcceptsTap("go"), false, "go ignores taps");
+
+  // Taps open when GO is showing and stay open through the countdown.
+  // Watch still sends nothing. The GO label itself does not change.
+  assertEqual(simonAcceptsTap("watch"), false, "watch blocks taps");
+  assertEqual(simonAcceptsTap("go"), true, "go accepts taps");
+  assertEqual(simonAcceptsTap("input"), true, "input accepts taps");
+  assertDeepEqual(simonCenterCue("go", 10), { kind: "label", text: "GO" }, "go label stays GO");
+  assertDeepEqual(simonCenterCue("input", 10), { kind: "countdown", text: "10" }, "input stays a countdown");
 
   const watchSize = simonLabelFontSize("WATCH");
   const goSize = simonLabelFontSize("GO");
@@ -84,16 +91,19 @@ export function runSimonSaysTests(): void {
   assertEqual(simonLabelFits("WATCH", SIMON_CENTER_LABEL_MIN_FONT), true, "floor still fits");
 
   // Practice: playback, then an 800ms GO, then the full 10s input window.
+  // The GO beat is added in front of that window. A tap during GO stays on
+  // the sequence when the countdown starts.
   const dealt: SimonPracticeClock = { phase: "watch", timerSeconds: 10 };
   assertDeepEqual(simonCenterCue(dealt.phase, dealt.timerSeconds), {
     kind: "label",
     text: "WATCH",
   }, "practice watch");
+  assertEqual(simonAcceptsTap(dealt.phase), false, "practice watch blocks taps");
 
   const go = advancePracticeAfterPlayback(dealt);
   assertDeepEqual(go, { phase: "go", timerSeconds: 10 }, "playback enters go without starting the timer");
   assertDeepEqual(simonCenterCue(go.phase, go.timerSeconds), { kind: "label", text: "GO" }, "practice go");
-  assertEqual(simonAcceptsTap(go.phase), false, "practice go ignores taps");
+  assertEqual(simonAcceptsTap(go.phase), true, "practice go accepts taps");
 
   const input = advancePracticeAfterGo(go);
   assertDeepEqual(input, { phase: "input", timerSeconds: 10 }, "go then full input window");
@@ -103,6 +113,18 @@ export function runSimonSaysTests(): void {
     text: "10",
   }, "practice countdown");
   assertEqual(simonAcceptsTap(input.phase), true, "practice input accepts taps");
+
+  const tappedDuringGo = advancePracticeAfterGo({ ...go, progress: 1 });
+  assertDeepEqual(tappedDuringGo, {
+    phase: "input",
+    timerSeconds: SIMON_PRACTICE_INPUT_SECONDS,
+    progress: 1,
+  }, "tap during GO carries into input");
+  assertEqual(
+    tappedDuringGo.timerSeconds,
+    SIMON_PRACTICE_INPUT_SECONDS,
+    "GO beat is not subtracted from the input window",
+  );
 
   // A timer that already ran down is replaced when the next input window opens.
   const recovered = advancePracticeAfterGo(
@@ -121,12 +143,24 @@ export function runSimonSaysTests(): void {
   assertDeepEqual(advancePracticeAfterGo(over), over, "game over stays put after go");
 
   const sequence: string[] = ["watch"];
-  let clock: SimonPracticeClock = { phase: "watch", timerSeconds: 10 };
+  let clock: SimonPracticeClock = { phase: "watch", timerSeconds: 10, progress: 0 };
+  assertEqual(simonAcceptsTap(clock.phase), false, "sequence blocks taps during watch");
   clock = advancePracticeAfterPlayback(clock);
   sequence.push(clock.phase);
+  assertEqual(simonAcceptsTap(clock.phase), true, "sequence allows taps during go");
+  assertDeepEqual(simonCenterCue(clock.phase, clock.timerSeconds), { kind: "label", text: "GO" }, "sequence still shows GO");
+  clock = { ...clock, progress: 2 };
   clock = advancePracticeAfterGo(clock);
   sequence.push(clock.phase);
   assertDeepEqual(sequence, ["watch", "go", "input"], "practice sequence");
+  assertEqual(clock.progress, 2, "sequence keeps GO progress");
+  assertEqual(clock.timerSeconds, SIMON_PRACTICE_INPUT_SECONDS, "sequence keeps the full window");
+  assertEqual(simonAcceptsTap(clock.phase), true, "sequence allows taps during input");
+  assertDeepEqual(
+    simonCenterCue(clock.phase, clock.timerSeconds),
+    { kind: "countdown", text: "10" },
+    "sequence countdown still starts at 10",
+  );
 }
 
 runSimonSaysTests();
