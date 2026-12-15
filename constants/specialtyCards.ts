@@ -98,7 +98,7 @@ export const SPECIALTY_CARDS: Record<SpecialtyCardType, SpecialtyCardConfig> = {
     description: "SKIP CURRENT WHEEL SELECTION AND FORCE A RESPIN",
     phaseText: "Wheel Selection Phase",
     activationHint:
-      "Activate during wheel spin to re-spin the wheel for a new minigame.",
+      "Play it after the wheel lands, before the countdown.",
   },
   wild_card: {
     id: "wild_card",

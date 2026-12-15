@@ -21,6 +21,7 @@ import {
   readEarnedRounds,
   USABLE_NEXT_ROUND_HINT,
 } from "../utils/cardRound";
+import { canPlayRespin } from "../utils/respin";
 import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 import { playButtonClickSound } from "../utils/sound";
 import { RetroButton } from "./RetroButton";
@@ -67,6 +68,7 @@ export function CardDock() {
     drinkChains,
     pendingCardAward,
     roundCount,
+    wheelLanded,
   } = useSelector((state: RootState) => state.lobby);
   const isBettingRound = useSelector(selectRoundIsBetting);
   const dispatch = useDispatch();
@@ -152,7 +154,12 @@ export function CardDock() {
       return;
     }
 
-    // Direct activation for TURBO, DOUBLE POINTS, RESPIN
+    // Direct activation for TURBO and DOUBLE POINTS.
+    // Respin uses the same send, and only after this round's wheel has landed.
+    if (cardKey === "respin" && !canPlayRespin({ wheelLanded, phase: gamePhase })) {
+      setSelectedCardIndex(null);
+      return;
+    }
     colyseusService.useCard(cardId);
     setSelectedCardIndex(null);
   };
@@ -286,7 +293,20 @@ export function CardDock() {
       };
     }
 
-    if (norm === "respin" || norm === "wild_card") {
+    if (norm === "respin") {
+      // Enabled only after the wheel lands, on chart or wheel. A missing
+      // wheelLanded keeps today's chart/wheel window (see canPlayRespin).
+      if (canPlayRespin({ wheelLanded, phase: gamePhase })) {
+        return { playable: true, locked: false };
+      }
+      return {
+        playable: false,
+        locked: false,
+        reason: "Play it on the chart or after the wheel lands, before the countdown",
+      };
+    }
+
+    if (norm === "wild_card") {
       if (gamePhase === "wheel" || gamePhase === "chart") {
         return { playable: true, locked: false };
       }
@@ -386,6 +406,15 @@ export function CardDock() {
               const config = getCardConfig(cardId);
               const status = checkCardStatus(cardId, index);
               const chipColor = `border-2 border-black ${config.colorClass}`;
+              const norm = cardId.toLowerCase().replace(/\s+/g, "_");
+              // Respin ignores the press until the wheel has landed, and
+              // outside chart/wheel. A missing wheelLanded keeps today's
+              // tappable chip. The earned-this-round lock still wins.
+              const respinHeld =
+                norm === "respin" &&
+                wheelLanded != null &&
+                !status.playable &&
+                !status.locked;
 
               if (status.locked) {
                 return (
@@ -400,6 +429,21 @@ export function CardDock() {
                     </Text>
                     <Text className="font-black text-black text-[8px] uppercase tracking-wide">
                       {USABLE_NEXT_ROUND_HINT}
+                    </Text>
+                  </View>
+                );
+              }
+
+              if (respinHeld) {
+                return (
+                  <View
+                    key={`${cardId}-${index}`}
+                    accessibilityState={{ disabled: true }}
+                    className={`flex-row items-center px-3 py-1.5 rounded-full ${chipColor}`}
+                    style={{ opacity: 0.6 }}
+                  >
+                    <Text className="font-black text-black text-xs uppercase tracking-wider">
+                      {config.name}
                     </Text>
                   </View>
                 );
