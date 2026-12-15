@@ -1,8 +1,11 @@
 import {
   NORMAL_WIN_POINTS,
   chartCoinCount,
+  chartCoinDropAction,
   chartCoinNetsFromPayout,
   coinDropSchedule,
+  planChartCoinDrop,
+  type ChartCoinDropInput,
 } from "./chartCoins";
 
 function assertEqual(actual: unknown, expected: unknown, label: string): void {
@@ -139,4 +142,145 @@ export function runChartCoinTests(): void {
   assertEqual(coinDropSchedule(4)[3].delayMs, 950, "the fourth coin keeps the same gap");
 }
 
+const SEATS = [{ playerId: "eva" }, { playerId: "max" }, { playerId: "jim" }];
+
+function dropInput(partial: Partial<ChartCoinDropInput>): ChartCoinDropInput {
+  return {
+    phase: "chart",
+    bettingOnScreen: false,
+    scorePopBlocked: false,
+    chartCoinNets: null,
+    lastWinners: ["eva"],
+    players: SEATS,
+    celebratedKey: "",
+    ...partial,
+  };
+}
+
+/**
+ * When the drop starts. Run with `npx tsx utils/chartCoins.test.ts`.
+ * Eva won the round that just finished. Max and Jim gained nothing.
+ */
+export function runChartCoinDropTriggerTests(): void {
+  const normal = planChartCoinDrop(dropInput({}));
+  assertEqual(normal.shouldPlay, true, "a normal round starts the drop once");
+  assertDeepEqual(
+    normal.coinsByPlayerId,
+    { eva: NORMAL_WIN_POINTS, max: 0, jim: 0 },
+    "a normal win is +3 and the other seats are +0",
+  );
+  assertEqual(normal.celebratedKey, "eva", "a normal drop is remembered by its winners");
+
+  // Round 10 is already flagged as betting when the chart for round 9's points appears.
+  const beforeBetting = planChartCoinDrop(dropInput({ bettingOnScreen: true }));
+  assertEqual(
+    beforeBetting.shouldPlay,
+    true,
+    "the chart before a betting round still starts the drop",
+  );
+  assertDeepEqual(
+    beforeBetting.coinsByPlayerId,
+    normal.coinsByPlayerId,
+    "the gain before a betting round matches a normal round",
+  );
+  assertEqual(
+    beforeBetting.celebratedKey,
+    normal.celebratedKey,
+    "the betting banner is not part of the drop signature",
+  );
+  assertEqual(beforeBetting.coinsByPlayerId.max, 0, "Max gained nothing and drops no coins");
+  assertEqual(beforeBetting.coinsByPlayerId.jim, 0, "Jim gained nothing and drops no coins");
+
+  const duplicate = planChartCoinDrop(
+    dropInput({
+      bettingOnScreen: true,
+      celebratedKey: beforeBetting.celebratedKey,
+      lastWinners: ["eva"],
+    }),
+  );
+  assertEqual(duplicate.shouldPlay, false, "a duplicate state patch does not start a second drop");
+  assertDeepEqual(
+    duplicate.coinsByPlayerId,
+    beforeBetting.coinsByPlayerId,
+    "a duplicate patch still describes the same gain",
+  );
+  assertEqual(
+    chartCoinDropAction("chart", duplicate.shouldPlay, true),
+    "keep",
+    "a duplicate patch leaves the in-flight drop running",
+  );
+  assertEqual(
+    chartCoinDropAction("chart", beforeBetting.shouldPlay, false),
+    "start",
+    "the first chart snapshot starts the drop",
+  );
+  assertEqual(
+    chartCoinDropAction("chart", true, true),
+    "keep",
+    "a second start is not stacked on a timer that is already running",
+  );
+
+  const bettingPatch = planChartCoinDrop(
+    dropInput({
+      bettingOnScreen: true,
+      celebratedKey: normal.celebratedKey,
+    }),
+  );
+  assertEqual(
+    bettingPatch.shouldPlay,
+    false,
+    "a betting-round state patch does not replay the drop",
+  );
+
+  const payout = planChartCoinDrop(
+    dropInput({
+      bettingOnScreen: false,
+      scorePopBlocked: true,
+      chartCoinNets: { eva: 1, max: 0, jim: -1 },
+      lastWinners: ["eva"],
+    }),
+  );
+  assertEqual(payout.shouldPlay, true, "a betting payout starts one drop");
+  assertDeepEqual(
+    payout.coinsByPlayerId,
+    { eva: 1, max: 0, jim: 0 },
+    "the payout drop is the net, not +3, and +0 or a loss drops nothing",
+  );
+  assertEqual(
+    payout.celebratedKey.startsWith("bet:"),
+    true,
+    "a payout is a different drop from the win that preceded the betting round",
+  );
+  const payoutAgain = planChartCoinDrop(
+    dropInput({
+      bettingOnScreen: false,
+      scorePopBlocked: true,
+      chartCoinNets: { eva: 1, max: 0, jim: -1 },
+      lastWinners: ["eva"],
+      celebratedKey: payout.celebratedKey,
+    }),
+  );
+  assertEqual(payoutAgain.shouldPlay, false, "the payout drop does not play twice");
+  assertEqual(
+    chartCoinDropAction("wheel", false, true),
+    "reset",
+    "leaving the chart cancels a drop that has not landed",
+  );
+
+  const left = planChartCoinDrop(
+    dropInput({ phase: "wheel", celebratedKey: normal.celebratedKey }),
+  );
+  assertEqual(left.shouldPlay, false, "the wheel does not start a chart drop");
+  assertEqual(left.celebratedKey, "", "leaving the chart forgets the drop");
+  const nextNormal = planChartCoinDrop(dropInput({ celebratedKey: left.celebratedKey }));
+  assertEqual(nextNormal.shouldPlay, true, "the next normal chart still plays once");
+
+  const blocked = planChartCoinDrop(
+    dropInput({ scorePopBlocked: true, chartCoinNets: null }),
+  );
+  assertEqual(blocked.shouldPlay, false, "a blocked chart does not fall back to +3");
+  assertEqual(blocked.coinsByPlayerId.eva, 0, "a blocked winner drops nothing without a payout net");
+}
+
 runChartCoinTests();
+runChartCoinDropTriggerTests();
