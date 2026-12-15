@@ -10,22 +10,28 @@
  * value can be -1 or -2 while `phase` is still `input`. The circle holds
  * at 0 until the phase changes.
  *
+ * Taps are sent while the phase is `go` or `input`, from the moment GO is
+ * shown through the countdown. `watch` and an unknown phase send nothing.
+ * The server counts a tap in either open phase. 1v1, 2v2, and BR share this gate.
+ *
  * A server that is not sending `phase` yet (or sends a value this client
  * does not know) keeps today's circle: the countdown was drawn only while
  * `phase === "input"`, and taps were ignored otherwise. An older server that
  * still sends `watch` and `input` but never `go` shows WATCH, then the
  * countdown, and still accepts taps during `input`.
  *
- * Practice is app-local. Playback ends in `go` for `SIMON_GO_PHASE_MS`, and
- * only then does `input` start, at the full local length.
+ * Practice is app-local. Playback ends in `go` for `SIMON_GO_PHASE_MS`.
+ * Taps count from that GO onward. The beat is added in front of the input
+ * window, which still opens at the full local length, and progress made
+ * during GO is kept when the countdown starts.
  */
 
 /** Matches the server `GO_PHASE_MS`. Practice holds GO for the same beat. */
 export const SIMON_GO_PHASE_MS = 800;
 
 /**
- * Practice input window, in whole seconds. The GO beat is inserted before
- * this starts, so the window stays this long.
+ * Practice input window, in whole seconds. The GO beat is added in front of
+ * this window, so the countdown still starts at this length.
  */
 export const SIMON_PRACTICE_INPUT_SECONDS = 10;
 
@@ -67,6 +73,11 @@ export interface SimonPracticeClock {
   phase: SimonPracticePhase;
   /** Local countdown. Meaningful only while `phase` is `input`. */
   timerSeconds: number;
+  /**
+   * Colors matched during GO or input. Omitted by callers that only advance
+   * the phase. When set, the GO → input step keeps it.
+   */
+  progress?: number;
 }
 
 /**
@@ -117,9 +128,9 @@ export function simonCenterCue(phase: unknown, timer: unknown): SimonCenterCue {
   return { kind: "empty" };
 }
 
-/** Taps are sent only during `input`. Watch, go, and a missing phase send nothing. */
+/** Taps count during `go` and `input`. `watch` and a missing phase send nothing. */
 export function simonAcceptsTap(phase: unknown): boolean {
-  return phase === "input";
+  return phase === "go" || phase === "input";
 }
 
 /** Font size for a center label, chosen so the word fits the circle. */
@@ -149,8 +160,15 @@ export function advancePracticeAfterPlayback(
 /**
  * The GO beat has finished. Start input at the full practice length.
  * A timer that was already counting, or held over from watch, is replaced.
+ * The beat is not subtracted from that window. Progress matched while GO
+ * was showing is kept, so those taps still count.
  */
 export function advancePracticeAfterGo(clock: SimonPracticeClock): SimonPracticeClock {
   if (clock.phase !== "go") return clock;
-  return { phase: "input", timerSeconds: SIMON_PRACTICE_INPUT_SECONDS };
+  const next: SimonPracticeClock = {
+    phase: "input",
+    timerSeconds: SIMON_PRACTICE_INPUT_SECONDS,
+  };
+  if (typeof clock.progress === "number") next.progress = clock.progress;
+  return next;
 }

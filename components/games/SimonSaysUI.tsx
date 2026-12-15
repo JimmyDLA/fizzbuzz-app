@@ -126,7 +126,8 @@ export function SimonSaysUI() {
 
   // Practice GO beat. Input, and its full local timer, start when this ends.
   // The timer is reset in this same turn as the phase change, so the countdown
-  // never paints a leftover value from the previous round.
+  // never paints a leftover value from the previous round. Taps already matched
+  // during GO stay on the sequence.
   useEffect(() => {
     if (!isPractice || localGameData.phase !== "go") return;
     const timeout = setTimeout(() => {
@@ -135,9 +136,19 @@ export function SimonSaysUI() {
         timerSeconds: SIMON_PRACTICE_INPUT_SECONDS,
       });
       setLocalTimer(next.timerSeconds);
-      setLocalGameData((prev) =>
-        prev.phase === "go" ? { ...prev, phase: next.phase, progress: 0 } : prev,
-      );
+      setLocalGameData((prev) => {
+        if (prev.phase !== "go") return prev;
+        const carried = advancePracticeAfterGo({
+          phase: prev.phase,
+          timerSeconds: next.timerSeconds,
+          progress: prev.progress,
+        });
+        return {
+          ...prev,
+          phase: carried.phase,
+          progress: carried.progress ?? prev.progress,
+        };
+      });
     }, SIMON_GO_PHASE_MS);
     return () => clearTimeout(timeout);
   }, [isPractice, localGameData.phase]);
