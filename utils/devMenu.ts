@@ -5,8 +5,16 @@
 
 export const DEV_START_WHEEL = "dev_start_wheel";
 export const DEV_AWARD_CARD = "dev_award_card";
+/** `room.send(DEV_FORCE_BETTING)` — the server takes no payload. */
+export const DEV_FORCE_BETTING = "dev_force_betting";
+export const DEV_FORCE_BETTING_RESULT = "dev_force_betting_result";
 
-export type DevCommandName = typeof DEV_START_WHEEL | typeof DEV_AWARD_CARD;
+export type DevCommandName =
+  | typeof DEV_START_WHEEL
+  | typeof DEV_AWARD_CARD
+  | typeof DEV_FORCE_BETTING;
+
+export type DevForceBettingStatus = "queued" | "already_betting";
 
 export interface DevCommandNotice {
   command: DevCommandName;
@@ -47,6 +55,27 @@ export function devCommandNotSentMessage(command: DevCommandName): string {
   return `${command} was not sent. This client is not in a room.`;
 }
 
+/** Reply payload `{ status: "queued" | "already_betting" }`, or null when it is not that. */
+export function readDevForceBettingStatus(payload: unknown): DevForceBettingStatus | null {
+  if (payload == null || typeof payload !== "object") return null;
+  const status = (payload as { status?: unknown }).status;
+  if (status === "queued" || status === "already_betting") return status;
+  return null;
+}
+
+export function devForceBettingResultMessage(status: DevForceBettingStatus): string {
+  if (status === "queued") return "Next round will be a betting round.";
+  return "Next round is already a betting round.";
+}
+
+export function devForceBettingNotice(status: DevForceBettingStatus): DevCommandNotice {
+  return {
+    command: DEV_FORCE_BETTING,
+    ok: true,
+    message: devForceBettingResultMessage(status),
+  };
+}
+
 /**
  * Shown when the room does not change and the server sent no error.
  * `npm start` leaves ALLOW_DEV_TOOLS and NODE_ENV unset, which does this.
@@ -55,7 +84,9 @@ export function devToolsIgnoredMessage(command: DevCommandName): string {
   const detail =
     command === DEV_AWARD_CARD
       ? "A hand that is already waiting to discard a card is skipped the same way."
-      : "dev_start_wheel also has to be sent during chart.";
+      : command === DEV_FORCE_BETTING
+        ? "A queued or already_betting reply is the only acknowledgement."
+        : "dev_start_wheel also has to be sent during chart.";
   return (
     `${command} did not change the room. ` +
     "The server sends no reply unless it was started with ALLOW_DEV_TOOLS=1 and NODE_ENV=development or NODE_ENV=test, " +
@@ -70,13 +101,21 @@ const WHEEL_APPLIED_PHASES = new Set(["wheel", "countdown", "playing"]);
 /**
  * Null when the room applied the command. Otherwise the text to show the host.
  * A server `LobbyError` wins over the "tools are off" copy.
+ * `dev_force_betting` applied when the reply status is queued or already_betting.
  */
 export function classifyDevCommandResult(input: {
   command: DevCommandName;
   phase: string;
   rejection: string | null;
   cardLanded: boolean;
+  forceBettingStatus?: DevForceBettingStatus | null;
 }): string | null {
+  if (input.command === DEV_FORCE_BETTING) {
+    if (readDevForceBettingStatus({ status: input.forceBettingStatus })) return null;
+    const rejection = input.rejection?.trim();
+    if (rejection) return rejection;
+    return devToolsIgnoredMessage(input.command);
+  }
   if (input.command === DEV_START_WHEEL) {
     if (WHEEL_APPLIED_PHASES.has(input.phase)) return null;
     const rejection = input.rejection?.trim();

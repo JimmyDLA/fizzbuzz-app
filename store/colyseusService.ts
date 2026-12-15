@@ -10,17 +10,22 @@ import { DEFAULT_TOTAL_ROUNDS, GameOverPayload, isRoundsErrorCode, mergeGameOver
 import { readDrinkChains } from '../utils/shieldPass';
 import {
   DEV_AWARD_CARD,
+  DEV_FORCE_BETTING,
+  DEV_FORCE_BETTING_RESULT,
   DEV_START_WHEEL,
   classifyDevCommandResult,
   devAwardCardMessage,
   devAwardLandedMessage,
   devCardLanded,
   devCommandNotSentMessage,
+  devForceBettingNotice,
   devStartWheelMessage,
   publishDevCommandNotice,
   readCardList,
+  readDevForceBettingStatus,
   type DevCommandName,
   type DevCommandNotice,
+  type DevForceBettingStatus,
 } from '../utils/devMenu';
 
 
@@ -111,6 +116,7 @@ type PendingDevAck = {
   cardsBefore: string[];
   playerName: string;
   rejection: string | null;
+  forceBettingStatus: DevForceBettingStatus | null;
   timer: ReturnType<typeof setTimeout>;
 };
 
@@ -156,6 +162,7 @@ function finishDevAck() {
     phase,
     rejection: pending.rejection,
     cardLanded,
+    forceBettingStatus: pending.forceBettingStatus,
   });
   if (!failure) {
     if (pending.command === DEV_AWARD_CARD && pending.cardId) {
@@ -164,6 +171,8 @@ function finishDevAck() {
         ok: true,
         message: devAwardLandedMessage(pending.cardId, pending.playerName),
       });
+    } else if (pending.command === DEV_FORCE_BETTING && pending.forceBettingStatus) {
+      publishDevCommandNotice(devForceBettingNotice(pending.forceBettingStatus));
     } else {
       publishDevCommandNotice(null);
     }
@@ -172,12 +181,21 @@ function finishDevAck() {
   publishDevNotice({ command: pending.command, ok: false, message: failure });
 }
 
-function armDevAck(next: Omit<PendingDevAck, "timer" | "rejection">) {
+function armDevAck(next: Omit<PendingDevAck, "timer" | "rejection" | "forceBettingStatus">) {
   if (!devMenuFeedbackEnabled()) return;
   clearDevAckTimer();
   publishDevCommandNotice(null);
   const timer = setTimeout(() => finishDevAck(), DEV_COMMAND_ACK_MS);
-  pendingDevAck = { ...next, rejection: null, timer };
+  pendingDevAck = { ...next, rejection: null, forceBettingStatus: null, timer };
+}
+
+function noteDevForceBettingResult(payload: unknown) {
+  if (!pendingDevAck || pendingDevAck.command !== DEV_FORCE_BETTING) return;
+  const status = readDevForceBettingStatus(payload);
+  if (!status) return;
+  clearTimeout(pendingDevAck.timer);
+  pendingDevAck.forceBettingStatus = status;
+  finishDevAck();
 }
 
 function noteDevRejection(message: string) {
@@ -374,6 +392,15 @@ export const colyseusService = {
     });
   },
 
+  sendDevForceBetting() {
+    if (!currentRoom) {
+      reportDevCommandNotSent(DEV_FORCE_BETTING);
+      return;
+    }
+    currentRoom.send(DEV_FORCE_BETTING);
+    armDevAck({ command: DEV_FORCE_BETTING, cardsBefore: [], playerName: "" });
+  },
+
   setupRoomListeners(room: any) {
     store.dispatch(setRoomId(room.id || room.roomId));
 
@@ -400,6 +427,10 @@ export const colyseusService = {
     room.onMessage("BettingRoundEvent", (event: any) => {
       console.log(`[Betting] BettingRoundEvent:`, event);
       store.dispatch(setBettingRound(readBettingRound(event)));
+    });
+
+    room.onMessage(DEV_FORCE_BETTING_RESULT, (payload: unknown) => {
+      noteDevForceBettingResult(payload);
     });
 
     room.onMessage("BettingPayoutEvent", (event: any) => {

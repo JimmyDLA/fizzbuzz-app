@@ -1,15 +1,20 @@
 import {
   DEV_AWARD_CARD,
+  DEV_FORCE_BETTING,
+  DEV_FORCE_BETTING_RESULT,
   DEV_START_WHEEL,
   classifyDevCommandResult,
   devAwardCardMessage,
   devAwardLandedMessage,
   devCardLanded,
   devCommandNotSentMessage,
+  devForceBettingNotice,
+  devForceBettingResultMessage,
   devStartWheelMessage,
   devToolsIgnoredMessage,
   publishDevCommandNotice,
   readCardList,
+  readDevForceBettingStatus,
   subscribeDevCommandNotice,
 } from "./devMenu";
 
@@ -41,6 +46,8 @@ export function runDevMenuTests(): void {
   );
   assertEqual(DEV_START_WHEEL, "dev_start_wheel", "wheel message name");
   assertEqual(DEV_AWARD_CARD, "dev_award_card", "card message name");
+  assertEqual(DEV_FORCE_BETTING, "dev_force_betting", "betting message name");
+  assertEqual(DEV_FORCE_BETTING_RESULT, "dev_force_betting_result", "betting result name");
 
   const ignored = devToolsIgnoredMessage(DEV_START_WHEEL);
   assertEqual(ignored.includes("ALLOW_DEV_TOOLS=1"), true, "names the flag");
@@ -94,6 +101,121 @@ export function runDevMenuTests(): void {
     }),
     devToolsIgnoredMessage(DEV_AWARD_CARD),
     "blank rejection still means the gate",
+  );
+
+  assertEqual(readDevForceBettingStatus({ status: "queued" }), "queued", "queued status");
+  assertEqual(
+    readDevForceBettingStatus({ status: "already_betting", extra: true }),
+    "already_betting",
+    "already_betting status",
+  );
+  assertEqual(readDevForceBettingStatus({ status: "nope" }), null, "unknown status");
+  assertEqual(readDevForceBettingStatus({ status: " queued " }), null, "status is exact");
+  assertEqual(readDevForceBettingStatus(null), null, "missing payload");
+  assertEqual(readDevForceBettingStatus("queued"), null, "a bare string is not the payload");
+  assertEqual(readDevForceBettingStatus({}), null, "empty payload");
+
+  assertEqual(
+    devForceBettingResultMessage("queued"),
+    "Next round will be a betting round.",
+    "queued copy",
+  );
+  assertEqual(
+    devForceBettingResultMessage("already_betting"),
+    "Next round is already a betting round.",
+    "already betting copy",
+  );
+  assertDeepEqual(
+    devForceBettingNotice("queued"),
+    {
+      command: DEV_FORCE_BETTING,
+      ok: true,
+      message: "Next round will be a betting round.",
+    },
+    "queued notice",
+  );
+  assertDeepEqual(
+    devForceBettingNotice("already_betting"),
+    {
+      command: DEV_FORCE_BETTING,
+      ok: true,
+      message: "Next round is already a betting round.",
+    },
+    "already betting notice",
+  );
+
+  const silentBetting = classifyDevCommandResult({
+    command: DEV_FORCE_BETTING,
+    phase: "chart",
+    rejection: null,
+    cardLanded: false,
+  });
+  assertEqual(
+    silentBetting,
+    devToolsIgnoredMessage(DEV_FORCE_BETTING),
+    "a silent force-betting is the gate",
+  );
+  assertEqual(silentBetting?.includes("ALLOW_DEV_TOOLS=1"), true, "betting gate names the flag");
+  assertEqual(silentBetting?.includes("NODE_ENV"), true, "betting gate names NODE_ENV");
+  assertEqual(silentBetting?.includes("npm start"), true, "betting gate names the default script");
+  assertEqual(silentBetting?.includes(DEV_FORCE_BETTING), true, "betting gate names the command");
+  assertEqual(
+    silentBetting?.includes("dev_start_wheel also has to be sent during chart."),
+    false,
+    "betting gate does not borrow the wheel rule",
+  );
+  assertEqual(
+    silentBetting?.includes("A queued or already_betting reply is the only acknowledgement."),
+    true,
+    "betting gate names the only reply",
+  );
+  assertEqual(
+    classifyDevCommandResult({
+      command: DEV_FORCE_BETTING,
+      phase: "playing",
+      rejection: "At least 2 players are required to start.",
+      cardLanded: true,
+    }),
+    "At least 2 players are required to start.",
+    "a server rejection still wins for betting",
+  );
+  assertEqual(
+    classifyDevCommandResult({
+      command: DEV_FORCE_BETTING,
+      phase: "chart",
+      rejection: "   ",
+      cardLanded: true,
+      forceBettingStatus: null,
+    }),
+    devToolsIgnoredMessage(DEV_FORCE_BETTING),
+    "a card landing is not a betting acknowledgement",
+  );
+  assertEqual(
+    classifyDevCommandResult({
+      command: DEV_FORCE_BETTING,
+      phase: "chart",
+      rejection: "ignored",
+      cardLanded: false,
+      forceBettingStatus: "queued",
+    }),
+    null,
+    "queued means the command landed",
+  );
+  assertEqual(
+    classifyDevCommandResult({
+      command: DEV_FORCE_BETTING,
+      phase: "wheel",
+      rejection: null,
+      cardLanded: false,
+      forceBettingStatus: "already_betting",
+    }),
+    null,
+    "already_betting means the command landed",
+  );
+  assertEqual(
+    devCommandNotSentMessage(DEV_FORCE_BETTING),
+    "dev_force_betting was not sent. This client is not in a room.",
+    "missing room copy for betting",
   );
 
   assertEqual(devCardLanded([], ["TURBO"], "TURBO"), true, "first card lands");

@@ -39,7 +39,11 @@ import {
 } from "../store/selectors";
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
-import { subscribeDevCommandNotice, type DevCommandNotice } from "../utils/devMenu";
+import {
+  DEV_FORCE_BETTING,
+  subscribeDevCommandNotice,
+  type DevCommandNotice,
+} from "../utils/devMenu";
 import { isExpoGo } from "../utils/environment";
 import {
   playButtonClickSound,
@@ -421,6 +425,10 @@ export default function ChartScreen() {
     }
     colyseusService.sendDevStart(devType, devCategory, finalPlayers);
     setShowDevModal(false);
+  };
+
+  const handleDevForceBetting = () => {
+    colyseusService.sendDevForceBetting();
   };
 
   const memphisShapes = [
@@ -1055,6 +1063,15 @@ export default function ChartScreen() {
                   onPress={handleDevStart}
                 />
                 <RetroButton
+                  title="NEXT ROUND: BETTING"
+                  variant="success"
+                  size="md"
+                  onPress={handleDevForceBetting}
+                />
+                {devNotice?.command === DEV_FORCE_BETTING ? (
+                  <DevCommandBanner notice={devNotice} />
+                ) : null}
+                <RetroButton
                   title="CANCEL"
                   variant="danger"
                   onPress={() => setShowDevModal(false)}
@@ -1127,7 +1144,9 @@ export default function ChartScreen() {
                   ))}
                 </View>
 
-                {devNotice ? <DevCommandBanner notice={devNotice} /> : null}
+                {devNotice && devNotice.command !== DEV_FORCE_BETTING ? (
+                  <DevCommandBanner notice={devNotice} />
+                ) : null}
               </View>
             </ScrollView>
           </View>
