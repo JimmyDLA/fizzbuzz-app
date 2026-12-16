@@ -257,7 +257,9 @@ export function CardDock() {
 
   const handleConfirmShield = (targetPlayerId: string) => {
     playButtonClickSound();
-    if (!hasUsableCopy(myCards, earnedRounds, "shield", gamePhase, roundCount)) {
+    if (
+      !hasUsableCopy(myCards, earnedRounds, "shield", gamePhase, roundCount)
+    ) {
       notifyEarnedThisRound("SHIELD");
       setShowShieldModal(false);
       return;
@@ -305,7 +307,8 @@ export function CardDock() {
       return {
         playable: false,
         locked: false,
-        reason: "Play it on the chart or after the wheel lands, before the countdown",
+        reason:
+          "Play it on the chart or after the wheel lands, before the countdown",
       };
     }
 
@@ -316,7 +319,8 @@ export function CardDock() {
       return {
         playable: false,
         locked: false,
-        reason: "Play it on the chart or after the wheel lands, before the countdown",
+        reason:
+          "Play it on the chart or after the wheel lands, before the countdown",
       };
     }
 
@@ -429,9 +433,6 @@ export function CardDock() {
                   >
                     <Text className="font-black text-black text-xs uppercase tracking-wider">
                       {config.name}
-                    </Text>
-                    <Text className="font-black text-black text-[8px] uppercase tracking-wide">
-                      {USABLE_NEXT_ROUND_HINT}
                     </Text>
                   </View>
                 );
@@ -629,7 +630,8 @@ export function CardDock() {
                   className="flex-row justify-between items-center px-4 py-3 bg-zinc-800"
                 >
                   <Text className="text-white font-black text-xs uppercase tracking-wider">
-                    1. GAME TYPE ({isBettingRound ? "BATTLE ROYALE" : selectedType})
+                    1. GAME TYPE (
+                    {isBettingRound ? "BATTLE ROYALE" : selectedType})
                   </Text>
                   <Ionicons
                     name={
@@ -732,7 +734,11 @@ export function CardDock() {
                     {isBettingRound
                       ? "EVERYONE"
                       : `${selectedWildPlayers.length}/${
-                          selectedType === "1v1" ? 2 : selectedType === "2v2" ? 4 : "min 2"
+                          selectedType === "1v1"
+                            ? 2
+                            : selectedType === "2v2"
+                              ? 4
+                              : "min 2"
                         }`}
                     )
                   </Text>
