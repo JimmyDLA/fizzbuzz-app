@@ -13,6 +13,19 @@ import { memphisShapes } from '../constants/theme';
 import { RetroPlayerCard } from '../components/RetroPlayerCard';
 import { SettingsDropdown } from '../components/SettingsDropdown';
 
+/**
+ * The HOST pill is translated up by half its height (`HOST_BADGE_STYLE`).
+ * This list clips overflow, so that half has to sit inside the scroll content
+ * or the first row's pill is cut off. 12 matches the Game Chart list inset
+ * and clears the pill, which lays out about 22px tall. Later rows already
+ * clear it with the card's bottom margin. The inset scrolls with the list.
+ */
+export const LOBBY_PLAYER_LIST_TOP_PADDING = 12;
+
+export const LOBBY_PLAYER_LIST_CONTENT_STYLE = {
+  paddingTop: LOBBY_PLAYER_LIST_TOP_PADDING,
+};
+
 export default function LobbyScreen() {
   const router = useRouter();
   const dispatch = useDispatch();
@@ -96,7 +109,12 @@ export default function LobbyScreen() {
         <RoundsPicker isHost={!!myPlayer?.isHost} />
       </View>
 
-      <ScrollView className="flex-1 mb-6 px-6" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        testID="lobby-player-list"
+        className="flex-1 mb-6 px-6"
+        contentContainerStyle={LOBBY_PLAYER_LIST_CONTENT_STYLE}
+        showsVerticalScrollIndicator={false}
+      >
         {players.map((p: any) => (
           <RetroPlayerCard
             key={p.id}
