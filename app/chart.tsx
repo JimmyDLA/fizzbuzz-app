@@ -36,7 +36,11 @@ import {
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
 import { wheelActionSlot } from "../utils/matchRoute";
-import { NORMAL_WIN_POINTS, chartCoinCount } from "../utils/chartCoins";
+import {
+  chartCoinCelebration,
+  chartCoinDropAction,
+  chartRoundCoinCount,
+} from "../utils/chartCoins";
 import {
   DEV_FORCE_BETTING,
   subscribeDevCommandNotice,
@@ -150,45 +154,56 @@ export default function ChartScreen() {
   const practiceOpenedAtRef = useRef<number>(0);
   const [animationKey, setAnimationKey] = useState(0);
   const celebratedWinnersRef = useRef<string>("");
+  const dropTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (gamePhase !== "chart") {
-      setAnimationKey(0);
+    const celebration = chartCoinCelebration({
+      phase: gamePhase,
+      bettingOnScreen,
+      scorePopBlocked,
+      chartCoinNets,
+      lastWinners: lastWinners ?? [],
+      celebratedKey: celebratedWinnersRef.current,
+    });
+    const action = chartCoinDropAction(
+      gamePhase,
+      celebration.shouldPlay,
+      dropTimerRef.current != null,
+    );
+
+    if (action === "reset") {
       celebratedWinnersRef.current = "";
+      if (dropTimerRef.current != null) {
+        clearTimeout(dropTimerRef.current);
+        dropTimerRef.current = null;
+      }
+      setAnimationKey(0);
       return;
     }
 
-    // A betting settlement plays from the remembered nets, including when
-    // nobody's score rose (no fallback to the +3 winner drop).
-    if (chartCoinNets != null) {
-      const bettingKey = `bet:${Object.keys(chartCoinNets)
-        .sort()
-        .map((id) => `${id}=${chartCoinNets[id]}`)
-        .join(",")}`;
-      const bettingHasCoins = Object.values(chartCoinNets).some(
-        (net) => typeof net === "number" && net >= 1,
-      );
-      if (bettingHasCoins && celebratedWinnersRef.current !== bettingKey) {
-        celebratedWinnersRef.current = bettingKey;
-        const timer = setTimeout(() => {
-          setAnimationKey((prev) => prev + 1);
-        }, 350);
-        return () => clearTimeout(timer);
-      }
-      return;
+    // Remember a new drop even when its timer is already running, so the
+    // same visit cannot start a second one after this timer lands.
+    if (celebration.shouldPlay) {
+      celebratedWinnersRef.current = celebration.celebratedKey;
     }
+    // A betting-state patch, or any other repeat of this visit, must not
+    // cancel the drop that is already waiting to start.
+    if (action === "keep") return;
 
-    if (gamePhase === "chart" && lastWinners && lastWinners.length > 0) {
-      const winnersKey = lastWinners.join(",");
-      if (celebratedWinnersRef.current !== winnersKey) {
-        celebratedWinnersRef.current = winnersKey;
-        const timer = setTimeout(() => {
-          setAnimationKey((prev) => prev + 1);
-        }, 350);
-        return () => clearTimeout(timer);
+    dropTimerRef.current = setTimeout(() => {
+      dropTimerRef.current = null;
+      setAnimationKey((prev) => prev + 1);
+    }, 350);
+  }, [gamePhase, bettingOnScreen, scorePopBlocked, chartCoinNets, lastWinners]);
+
+  useEffect(() => {
+    return () => {
+      if (dropTimerRef.current != null) {
+        clearTimeout(dropTimerRef.current);
+        dropTimerRef.current = null;
       }
-    }
-  }, [gamePhase, lastWinners, chartCoinNets]);
+    };
+  }, []);
 
   // Dev Modal State
   const [showDevModal, setShowDevModal] = useState(false);
@@ -614,15 +629,10 @@ export default function ChartScreen() {
               currentRank++;
             }
             const isWinner = (lastWinners as any[])?.includes(p.id);
-            const coinCount =
-              chartCoinNets != null
-                ? chartCoinCount(
-                    { playerId: p.id, isWinner: !!isWinner },
-                    chartCoinNets,
-                  )
-                : !bettingOnScreen && !scorePopBlocked && isWinner
-                  ? NORMAL_WIN_POINTS
-                  : 0;
+            const coinCount = chartRoundCoinCount(
+              { playerId: p.id, isWinner: !!isWinner },
+              { bettingOnScreen, scorePopBlocked, chartCoinNets },
+            );
             return (
               <RetroPlayerCard
                 key={p.id}
