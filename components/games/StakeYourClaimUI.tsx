@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { useReduceMotion } from "../../hooks/useReduceMotion";
 import { RootState } from "../../store/store";
@@ -18,105 +18,124 @@ import {
   layoutClaimMarkers,
   markerInitials,
   pickMessage,
+  cellLineInk,
   playerColor,
   revealFrame,
   scoreChips,
   sectionAnchor,
   sectionAtPoint,
+  sectionFill,
   sectionPointsLabel,
   sectionRankLabel,
   stakeViewForPlayer,
+  wallInk,
   type MarkerPlacement,
   type ScoreChip,
   type StakePayload,
 } from "../../utils/stakeYourClaim";
 import { useGameData } from "./useGameData";
 
-const FRAME = "#3c4454";
-const CELL = "#9aa0a8";
-const CLAIM = "#f3d27a";
-const WOOD = "#c9a36a";
-const INK = "#1a1208";
+const SHADOW = 4;
 
-function TimerPill({ value, live }: { value: number; live: boolean }) {
+function TimerPill({ value, live, isDark }: { value: number; live: boolean; isDark: boolean }) {
   return (
-    <View
-      style={{
-        minWidth: 68,
-        height: 36,
-        paddingHorizontal: 12,
-        borderRadius: 999,
-        backgroundColor: live ? "#f9a8d4" : "#fbcfe8",
-        borderWidth: 3,
-        borderColor: "#111",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "row",
-        gap: 4,
-      }}
-    >
-      <Ionicons name="time" size={15} color="#111" />
-      <Text style={{ fontWeight: "900", fontSize: 18, color: "#111" }}>
-        {Math.max(0, Math.floor(value))}
-      </Text>
+    <View style={{ width: 76, height: 40 }}>
+      <View
+        style={[StyleSheet.absoluteFillObject, { borderRadius: 999, top: SHADOW, left: SHADOW }]}
+        className={isDark ? "bg-white" : "bg-black"}
+      />
+      <View
+        style={{
+          height: "100%",
+          borderRadius: 999,
+          borderWidth: 3,
+          borderColor: isDark ? "#ffffff" : "#000000",
+          alignItems: "center",
+          justifyContent: "center",
+          flexDirection: "row",
+          gap: 4,
+          transform: [{ translateY: -2 }, { translateX: -2 }],
+        }}
+        className={live ? "bg-rose-400" : "bg-rose-300"}
+      >
+        <Ionicons name="time" size={14} color="#000" />
+        <Text className="text-black font-black text-lg font-mono">
+          {Math.max(0, Math.floor(value))}
+        </Text>
+      </View>
     </View>
   );
 }
 
-function ScoreChipView({ chip, wide }: { chip: ScoreChip; wide: boolean }) {
+function ScoreChipView({
+  chip,
+  wide,
+  isDark,
+}: {
+  chip: ScoreChip;
+  wide: boolean;
+  isDark: boolean;
+}) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        maxWidth: wide ? 150 : 78,
-        paddingRight: 2,
-      }}
-    >
+    <View style={{ maxWidth: wide ? 156 : 86, minWidth: wide ? 0 : 64 }}>
+      <View
+        style={[StyleSheet.absoluteFillObject, { borderRadius: 12, top: 3, left: 3 }]}
+        className={isDark ? "bg-white" : "bg-black"}
+      />
       <View
         style={{
-          width: 22,
-          height: 22,
-          borderRadius: 11,
-          backgroundColor: chip.color,
-          borderWidth: chip.isYou ? 2 : 1,
-          borderColor: chip.isYou ? "#111" : "#fff",
+          borderRadius: 12,
+          borderWidth: 3,
+          borderColor: isDark ? "#ffffff" : "#000000",
+          flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
+          gap: 4,
+          paddingLeft: 3,
+          paddingRight: 8,
+          paddingVertical: 3,
+          transform: [{ translateY: -2 }, { translateX: -2 }],
         }}
+        className={isDark ? "bg-zinc-800" : "bg-white"}
       >
-        <Text
+        <View
           style={{
-            color: "#111",
-            fontWeight: "900",
-            fontSize: chip.short.length > 2 ? 8 : chip.short.length > 1 ? 9 : 11,
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            backgroundColor: chip.color,
+            borderWidth: 2,
+            borderColor: isDark ? "#ffffff" : "#000000",
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          {chip.short.slice(0, 2)}
-        </Text>
-      </View>
-      <View style={{ flexShrink: 1 }}>
-        {wide && (
           <Text
-            numberOfLines={1}
-            style={{ color: INK, fontWeight: "800", fontSize: 10, letterSpacing: 0.2 }}
+            className="text-black font-black"
+            style={{ fontSize: chip.short.length > 1 ? 8 : 11 }}
           >
-            {chip.label}
+            {chip.short.slice(0, 2)}
           </Text>
-        )}
-        <Text
-          style={{
-            color: "#fff",
-            fontWeight: "900",
-            fontSize: wide ? 18 : 16,
-            textShadowColor: "#000",
-            textShadowOffset: { width: 1, height: 1 },
-            textShadowRadius: 0,
-          }}
-        >
-          {chip.score}
-        </Text>
+        </View>
+        <View style={{ flexShrink: 1 }}>
+          {wide && (
+            <Text
+              numberOfLines={1}
+              className={`font-black text-[10px] uppercase ${isDark ? "text-white" : "text-black"}`}
+            >
+              {chip.label}
+            </Text>
+          )}
+          <Text
+            className="text-yellow-400 font-black text-base"
+            style={{
+              textShadowColor: "#000000",
+              textShadowOffset: { width: 1, height: 1 },
+              textShadowRadius: 0,
+            }}
+          >
+            {chip.score}
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -126,27 +145,21 @@ function ScoreBar({
   chips,
   timer,
   live,
+  isDark,
 }: {
   chips: ScoreChip[];
   timer: number;
   live: boolean;
+  isDark: boolean;
 }) {
   const flank = chips.length === 2 || chips.length === 4;
   if (!flank) {
     return (
       <View style={{ alignItems: "center", gap: 6, paddingHorizontal: 4 }}>
-        <TimerPill value={timer} live={live} />
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: 6,
-            rowGap: 4,
-          }}
-        >
+        <TimerPill value={timer} live={live} isDark={isDark} />
+        <View className="flex-row flex-wrap justify-center gap-2">
           {chips.map((chip) => (
-            <ScoreChipView key={chip.key} chip={chip} wide={false} />
+            <ScoreChipView key={chip.key} chip={chip} wide={false} isDark={isDark} />
           ))}
         </View>
       </View>
@@ -159,13 +172,13 @@ function ScoreBar({
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 }}>
       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
         {left.map((chip) => (
-          <ScoreChipView key={chip.key} chip={chip} wide={chips.length <= 2} />
+          <ScoreChipView key={chip.key} chip={chip} wide={chips.length <= 2} isDark={isDark} />
         ))}
       </View>
-      <TimerPill value={timer} live={live} />
+      <TimerPill value={timer} live={live} isDark={isDark} />
       <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", gap: 8 }}>
         {right.map((chip) => (
-          <ScoreChipView key={chip.key} chip={chip} wide={chips.length <= 2} />
+          <ScoreChipView key={chip.key} chip={chip} wide={chips.length <= 2} isDark={isDark} />
         ))}
       </View>
     </View>
@@ -205,6 +218,7 @@ export function StakeYourClaimUI() {
   const { players, selectedPlayers, timer, myPlayer, sendAction, playerName, isPractice } =
     useGameData();
   const gameType = useSelector((state: RootState) => state.lobby.currentGameType);
+  const isDark = useSelector((state: RootState) => state.lobby.theme) === "dark";
   const reduceMotion = useReduceMotion() === true;
   const [area, setArea] = useState({ width: 0, height: 0 });
   const [lock, setLock] = useState<{ round: number; sectionId: number } | null>(null);
@@ -282,7 +296,7 @@ export function StakeYourClaimUI() {
   }, [payload?.phase, payload?.round, reduceMotion]);
 
   const metrics = useMemo(() => {
-    const framePad = 20;
+    const framePad = 8;
     if (area.width < framePad + 8 || area.height < framePad + 8) return null;
     return fitClaimBoard(
       area.width - framePad,
@@ -379,36 +393,31 @@ export function StakeYourClaimUI() {
       ? gridLines(payload.cells, metrics.cols, metrics.rows, metrics.wall, metrics.cellWidth)
       : [];
 
+  const ink = wallInk(isDark);
+  const showMarkers = !showReveal || frame?.showMarkers === true;
+
   return (
-    <View style={{ flex: 1, backgroundColor: WOOD, paddingTop: 2, paddingBottom: 6 }}>
+    <View className="flex-1 pt-1 pb-2">
       <Text
+        className={`text-center font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"} ${payload?.phase === "intro" ? "text-2xl" : "text-sm"}`}
         style={{
-          textAlign: "center",
-          fontWeight: "900",
-          letterSpacing: 1.2,
-          color: INK,
-          fontSize: payload?.phase === "intro" ? 22 : 14,
-          marginBottom: 2,
+          textShadowColor: isDark ? "#ec4899" : "#facc15",
+          textShadowOffset: { width: 2, height: 2 },
+          textShadowRadius: 0,
         }}
       >
         {payload ? `ROUND ${payload.round}/${payload.rounds}` : "ROUND"}
       </Text>
       {status !== "" && (
         <Text
-          style={{
-            textAlign: "center",
-            fontWeight: "800",
-            fontSize: 11,
-            letterSpacing: 1,
-            color: INK,
-            opacity: 0.75,
-            marginBottom: 2,
-          }}
+          className={`text-center font-black text-[11px] uppercase tracking-widest mt-0.5 ${isDark ? "text-zinc-300" : "text-black/70"}`}
         >
           {status}
         </Text>
       )}
-      <ScoreBar chips={chips} timer={timer} live={payload?.phase === "picking"} />
+      <View className="mt-2">
+        <ScoreBar chips={chips} timer={timer} live={payload?.phase === "picking"} isDark={isDark} />
+      </View>
       <View
         style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: 6 }}
         onLayout={(event) => {
@@ -422,17 +431,19 @@ export function StakeYourClaimUI() {
         }}
       >
         {!payload || !metrics || !pixels ? (
-          <Text style={{ color: INK, fontWeight: "800", letterSpacing: 1 }}>
+          <Text className={`font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"}`}>
             WAITING FOR THE BOARD
           </Text>
         ) : (
-          <View
-            style={{
-              backgroundColor: FRAME,
-              borderRadius: 22,
-              padding: 10,
-            }}
-          >
+          <View style={{ width: pixels.width + SHADOW, height: pixels.height + SHADOW }}>
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFillObject,
+                { borderRadius: 16, top: SHADOW, left: SHADOW },
+              ]}
+              className={isDark ? "bg-white" : "bg-black"}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Stake your claim board"
@@ -442,8 +453,8 @@ export function StakeYourClaimUI() {
               style={{
                 width: pixels.width,
                 height: pixels.height,
-                backgroundColor: "#000",
-                borderRadius: 4,
+                backgroundColor: ink,
+                borderRadius: 16,
                 overflow: "hidden",
               }}
             >
@@ -457,8 +468,10 @@ export function StakeYourClaimUI() {
                     top: face.y,
                     width: Math.max(0, face.width),
                     height: Math.max(0, face.height),
-                    backgroundColor:
-                      lockedSection !== null && face.sectionId === lockedSection ? CLAIM : CELL,
+                    backgroundColor: sectionFill(
+                      face.sectionId,
+                      lockedSection !== null && face.sectionId === lockedSection,
+                    ),
                   }}
                 />
               ))}
@@ -472,24 +485,25 @@ export function StakeYourClaimUI() {
                     top: line.top,
                     width: line.width,
                     height: line.height,
-                    backgroundColor: "#1f2937",
+                    backgroundColor: cellLineInk(isDark),
                   }}
                 />
               ))}
-              {markers.map((marker) => (
-                <ClaimMarker
-                  key={`${marker.playerId}-${marker.cellIndex}`}
-                  marker={marker}
-                  metricsWall={metrics.wall}
-                  cell={metrics.cellWidth}
-                  color={playerColor(Math.max(0, selectedPlayers.indexOf(marker.playerId)))}
-                  label={markerInitials([names.get(marker.playerId) ?? "?"])[0]}
-                  share={
-                    markers.filter((item) => item.cellIndex === marker.cellIndex).length
-                  }
-                />
-              ))}
+              {showMarkers &&
+                markers.map((marker) => (
+                  <ClaimMarker
+                    key={`${marker.playerId}-${marker.cellIndex}`}
+                    marker={marker}
+                    metricsWall={metrics.wall}
+                    cell={metrics.cellWidth}
+                    color={playerColor(Math.max(0, selectedPlayers.indexOf(marker.playerId)))}
+                    label={markerInitials([names.get(marker.playerId) ?? "?"])[0]}
+                    share={markers.filter((item) => item.cellIndex === marker.cellIndex).length}
+                    borderColor={ink}
+                  />
+                ))}
               {showReveal &&
+                frame?.showTally &&
                 payload.sections?.map((section) => {
                   const anchor = sectionAnchor(payload.cells, payload.cols, section.id);
                   if (!anchor || !frame) return null;
@@ -498,7 +512,7 @@ export function StakeYourClaimUI() {
                   const cy = metrics.wall + (anchor.row + 0.5) * metrics.cellHeight;
                   const badgeWidth = 58;
                   const left = Math.max(2, Math.min(pixels.width - badgeWidth - 2, cx - badgeWidth / 2));
-                  const top = Math.max(2, Math.min(pixels.height - 34, cy - 16));
+                  const top = Math.max(2, Math.min(pixels.height - 36, cy - 16));
                   return (
                     <View
                       key={`badge-${section.id}`}
@@ -508,22 +522,22 @@ export function StakeYourClaimUI() {
                         left,
                         top,
                         width: badgeWidth,
-                        minHeight: 28,
-                        borderRadius: 10,
-                        backgroundColor: "#111",
-                        borderWidth: 2,
-                        borderColor: "#fff",
+                        minHeight: 30,
+                        borderRadius: 12,
+                        borderWidth: 3,
+                        borderColor: ink,
                         alignItems: "center",
                         justifyContent: "center",
-                        paddingVertical: 2,
+                        paddingVertical: 1,
                         zIndex: 8,
                       }}
+                      className={frame.showLabels ? "bg-yellow-400" : "bg-white"}
                     >
-                      <Text style={{ color: "#fff", fontWeight: "900", fontSize: 13 }}>
+                      <Text className="text-black font-black text-sm">
                         {frame.showLabels ? sectionPointsLabel(section.points) : counted}
                       </Text>
                       {frame.showLabels && (
-                        <Text style={{ color: "#fde68a", fontWeight: "800", fontSize: 9 }}>
+                        <Text className="text-black font-black text-[9px] uppercase tracking-wider">
                           {sectionRankLabel(section.rank)}
                         </Text>
                       )}
@@ -545,6 +559,7 @@ function ClaimMarker({
   color,
   label,
   share,
+  borderColor,
 }: {
   marker: MarkerPlacement;
   metricsWall: number;
@@ -552,6 +567,7 @@ function ClaimMarker({
   color: string;
   label: string;
   share: number;
+  borderColor: string;
 }) {
   const diameter = Math.max(12, Math.min(share > 1 ? 16 : 24, Math.floor(cell * (share > 1 ? 0.36 : 0.58))));
   const cx = metricsWall + (marker.col + 0.5 + marker.dx) * cell;
@@ -568,16 +584,15 @@ function ClaimMarker({
         borderRadius: diameter / 2,
         backgroundColor: color,
         borderWidth: 2,
-        borderColor: "#fff",
+        borderColor,
         alignItems: "center",
         justifyContent: "center",
         zIndex: 4,
       }}
     >
       <Text
+        className="text-black font-black"
         style={{
-          color: "#111",
-          fontWeight: "900",
           fontSize: label.length > 1 ? Math.max(7, diameter * 0.32) : Math.max(9, diameter * 0.42),
         }}
       >

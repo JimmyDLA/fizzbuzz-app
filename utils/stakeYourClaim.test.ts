@@ -9,7 +9,13 @@ import {
 import {
   GRID_COLS,
   GRID_ROWS,
+  REVEAL_GRID_AT_MS,
+  REVEAL_LABELS_AT_MS,
+  REVEAL_MARKERS_AT_MS,
+  REVEAL_TALLY_END_MS,
+  REVEAL_TALLY_START_MS,
   REVEAL_WINDOW_MS,
+  SECTION_FILLS,
   SHARED_MARKER_SEPARATION,
   boardPixelSize,
   canClaimSection,
@@ -24,10 +30,13 @@ import {
   pickMessage,
   revealFrame,
   scoreChips,
+  cellLineInk,
   sectionAtPoint,
+  sectionFill,
   sectionPointsLabel,
   sectionRankLabel,
   stakeViewForPlayer,
+  wallInk,
   type BoardMetrics,
   type ClaimPlayer,
 } from "./stakeYourClaim";
@@ -318,19 +327,62 @@ export function runStakeYourClaimTests(): void {
     "a short 2v2 roster stays individual",
   );
 
-  assertEqual(revealFrame(0, false).tally, 0, "tally waits");
-  assertEqual(revealFrame(0, false).showLabels, false, "labels wait");
-  assertEqual(revealFrame(0, false).showGridLines, true, "grid lines lead the reveal");
-  const mid = revealFrame(1000, false);
-  assert(mid.tally > 0 && mid.tally < 1, "tally is in progress at 1s");
-  assertEqual(mid.showLabels, false, "labels stay hidden during the count");
-  const labeled = revealFrame(2400, false);
-  assertEqual(labeled.tally, 1, "count is finished before the window ends");
-  assertEqual(labeled.showLabels, true, "rank and points are up by 2400ms");
-  assert(2400 < REVEAL_WINDOW_MS, "labels finish inside the 3000ms reveal");
-  assertEqual(revealFrame(REVEAL_WINDOW_MS - 1, false).showLabels, true, "labels hold to the end");
-  assertEqual(revealFrame(0, true).showLabels, true, "reduce motion skips to the result");
-  assertEqual(revealFrame(0, true).tally, 1, "reduce motion shows the full count");
+  assertEqual(REVEAL_WINDOW_MS, 5000, "reveal window is 5 seconds");
+  assert(REVEAL_GRID_AT_MS < REVEAL_TALLY_START_MS, "squares appear before the count");
+  assert(REVEAL_TALLY_END_MS <= REVEAL_LABELS_AT_MS, "the count finishes before the badges");
+  assert(REVEAL_LABELS_AT_MS < REVEAL_MARKERS_AT_MS, "badges land before the claim markers");
+  assert(REVEAL_MARKERS_AT_MS < REVEAL_WINDOW_MS, "markers arrive inside the window");
+  assert(REVEAL_WINDOW_MS - REVEAL_MARKERS_AT_MS >= 1000, "markers stay up for at least a second");
+
+  const beforeGrid = revealFrame(REVEAL_GRID_AT_MS - 1, false);
+  assertEqual(beforeGrid.showGridLines, false, "territories lead the reveal");
+  assertEqual(beforeGrid.showTally, false, "the count waits for the squares");
+  assertEqual(beforeGrid.tally, 0, "tally is 0 before it starts");
+  assertEqual(beforeGrid.showLabels, false, "badges wait");
+  assertEqual(beforeGrid.showMarkers, false, "markers wait");
+
+  const gridOn = revealFrame(REVEAL_GRID_AT_MS, false);
+  assertEqual(gridOn.showGridLines, true, "square grid draws in");
+  assertEqual(gridOn.showTally, false, "count has not started with the grid");
+
+  const mid = revealFrame(REVEAL_TALLY_START_MS + 800, false);
+  assert(mid.tally > 0 && mid.tally < 1, "tally is in progress during the count");
+  assertEqual(mid.showTally, true, "the counting badge is up");
+  assertEqual(mid.showLabels, false, "badges stay hidden during the count");
+  assertEqual(mid.showMarkers, false, "markers stay hidden during the count");
+
+  const counted = revealFrame(REVEAL_TALLY_END_MS, false);
+  assertEqual(counted.tally, 1, "count is finished");
+  assertEqual(counted.showLabels, false, "badges wait until the count has settled");
+
+  const labeled = revealFrame(REVEAL_LABELS_AT_MS, false);
+  assertEqual(labeled.showLabels, true, "rank and points are up");
+  assertEqual(labeled.showMarkers, false, "markers follow the badges");
+
+  const marked = revealFrame(REVEAL_MARKERS_AT_MS, false);
+  assertEqual(marked.showMarkers, true, "claim markers arrive");
+  assertEqual(marked.showLabels, true, "badges stay with the markers");
+  const finale = revealFrame(REVEAL_WINDOW_MS - 1, false);
+  assertEqual(finale.showGridLines, true, "grid holds to the end");
+  assertEqual(finale.showLabels, true, "badges hold to the end");
+  assertEqual(finale.showMarkers, true, "markers hold to the end");
+  assertEqual(finale.tally, 1, "the full count holds to the end");
+
+  const skipped = revealFrame(0, true);
+  assertEqual(skipped.showGridLines, true, "reduce motion shows the squares");
+  assertEqual(skipped.showLabels, true, "reduce motion shows the badges");
+  assertEqual(skipped.showMarkers, true, "reduce motion shows the markers");
+  assertEqual(skipped.tally, 1, "reduce motion shows the full count");
+
+  assertEqual(new Set(SECTION_FILLS).size, SECTION_FILLS.length, "the four sections use different fills");
+  assertEqual(sectionFill(0, false), SECTION_FILLS[0], "section 0 fill");
+  assertEqual(sectionFill(3, false), SECTION_FILLS[3], "section 3 fill");
+  assert(sectionFill(1, true) !== sectionFill(1, false), "a claim lightens its section");
+  assertEqual(sectionFill(9, false), SECTION_FILLS[0], "an unknown section falls back");
+  assertEqual(wallInk(false), "#000000", "light walls match the black card border");
+  assertEqual(wallInk(true), "#ffffff", "dark walls match the white card border");
+  assert(cellLineInk(false) !== wallInk(false), "cell rules are not the section wall");
+  assert(cellLineInk(true) !== wallInk(true), "dark cell rules are not the section wall");
 
   const intro = {
     game: STAKE_YOUR_CLAIM,

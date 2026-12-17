@@ -596,16 +596,8 @@ export default function GameScreen() {
 
   return (
     <GameProvider isPractice={false}>
-      <SafeAreaView
-        className={`flex-1 relative ${screenBgClass}`}
-        style={
-          gamePhase === "playing" && currentCategory === STAKE_YOUR_CLAIM
-            ? { backgroundColor: "#c9a36a" }
-            : undefined
-        }
-      >
-        {!(gamePhase === "playing" && currentCategory === STAKE_YOUR_CLAIM) &&
-          renderBackgroundDebris()}
+      <SafeAreaView className={`flex-1 relative ${screenBgClass}`}>
+        {renderBackgroundDebris()}
         {gamePhase === "countdown" && renderCountdown()}
         {gamePhase === "playing" && renderPlaying()}
         {gamePhase === "resolution" && renderResolution()}

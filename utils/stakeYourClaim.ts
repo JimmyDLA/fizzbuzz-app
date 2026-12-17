@@ -21,12 +21,29 @@ export const GRID_ROWS = 12;
 export const SECTION_COUNT = 4;
 export const ROUND_COUNT = 4;
 export const PICK_SECONDS = 10;
-/** Reveal stays up for this long. The tally animation finishes inside it. */
-export const REVEAL_WINDOW_MS = 3000;
+/**
+ * Server reveal window. Grid lines, the cell count, rank badges, and claim
+ * markers are spaced across it so the last beat still has time to be read.
+ */
+export const REVEAL_WINDOW_MS = 5000;
+/** Territories sit as solid color, then the square grid draws in. */
+export const REVEAL_GRID_AT_MS = 400;
+/** Count-up starts after the squares are visible. */
+export const REVEAL_TALLY_START_MS = 900;
+/** Count finishes with room for the badges. */
+export const REVEAL_TALLY_END_MS = 2800;
+/** `#1 +5` … `#4 +1` after the count has settled. */
+export const REVEAL_LABELS_AT_MS = 3100;
+/** Every claim marker arrives last and holds for the rest of the window. */
+export const REVEAL_MARKERS_AT_MS = 3800;
 
-const TALLY_START_MS = 280;
-const TALLY_END_MS = 1500;
-const LABELS_AT_MS = 1650;
+/**
+ * Section fills from the same bright set as Simon Says and Trivia
+ * (rose, cyan, yellow, emerald). Claimed territory uses the lighter step.
+ * Walls stay black in light mode and white in dark mode, matching card borders.
+ */
+export const SECTION_FILLS = ["#fb7185", "#22d3ee", "#facc15", "#34d399"] as const;
+export const SECTION_CLAIM_FILLS = ["#fecdd3", "#cffafe", "#fef9c3", "#d1fae5"] as const;
 
 export const MARKER_COLORS = [
   "#f43f5e",
@@ -113,10 +130,21 @@ export interface ScoreChip {
 
 export interface RevealFrame {
   showGridLines: boolean;
+  /** The counting badge is up, including while the number is still 0. */
+  showTally: boolean;
   /** 0 before the count-up, 1 when every cell has been counted. */
   tally: number;
   showLabels: boolean;
+  showMarkers: boolean;
 }
+
+const REVEAL_DONE: RevealFrame = {
+  showGridLines: true,
+  showTally: true,
+  tally: 1,
+  showLabels: true,
+  showMarkers: true,
+};
 
 export interface ClaimPlayer {
   id: string;
@@ -598,6 +626,22 @@ export function scoreChips(input: {
   });
 }
 
+export function sectionFill(sectionId: number, claimed: boolean): string {
+  const palette = claimed ? SECTION_CLAIM_FILLS : SECTION_FILLS;
+  const index = sectionId >= 0 && sectionId < palette.length ? sectionId : 0;
+  return palette[index];
+}
+
+/** Card-border ink. Walls and the outer border use this so they stay readable. */
+export function wallInk(isDark: boolean): string {
+  return isDark ? "#ffffff" : "#000000";
+}
+
+/** Thin cell rules. Lighter than the section walls so the territories stay obvious. */
+export function cellLineInk(isDark: boolean): string {
+  return isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.4)";
+}
+
 export function sectionPointsLabel(points: number): string {
   return `+${points}`;
 }
@@ -607,19 +651,21 @@ export function sectionRankLabel(rank: number): string {
 }
 
 export function revealFrame(elapsedMs: number, reduceMotion: boolean): RevealFrame {
-  if (reduceMotion) return { showGridLines: true, tally: 1, showLabels: true };
+  if (reduceMotion) return REVEAL_DONE;
   const elapsed = Math.max(0, elapsedMs);
   const linear =
-    elapsed <= TALLY_START_MS
+    elapsed <= REVEAL_TALLY_START_MS
       ? 0
-      : elapsed >= TALLY_END_MS
+      : elapsed >= REVEAL_TALLY_END_MS
         ? 1
-        : (elapsed - TALLY_START_MS) / (TALLY_END_MS - TALLY_START_MS);
+        : (elapsed - REVEAL_TALLY_START_MS) / (REVEAL_TALLY_END_MS - REVEAL_TALLY_START_MS);
   const tally = 1 - (1 - linear) * (1 - linear);
   return {
-    showGridLines: true,
+    showGridLines: elapsed >= REVEAL_GRID_AT_MS,
+    showTally: elapsed >= REVEAL_TALLY_START_MS,
     tally,
-    showLabels: elapsed >= LABELS_AT_MS,
+    showLabels: elapsed >= REVEAL_LABELS_AT_MS,
+    showMarkers: elapsed >= REVEAL_MARKERS_AT_MS,
   };
 }
 
