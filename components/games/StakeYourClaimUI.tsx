@@ -14,20 +14,18 @@ import {
   claimBlockedAfterReconnect,
   claimLockAfterPayload,
   fitClaimBoard,
-  layoutAllClaimMarkers,
-  layoutClaimMarkers,
   markerInitials,
   pickMessage,
   cellLineInk,
   playerColor,
   revealFrame,
   scoreChips,
-  sectionAnchor,
   sectionAtPoint,
   sectionFill,
-  sectionPointsLabel,
-  sectionRankLabel,
+  revealBadgeCell,
+  revealBadgeCopy,
   stakeViewForPlayer,
+  visibleClaimMarkers,
   wallInk,
   type MarkerPlacement,
   type ScoreChip,
@@ -311,10 +309,17 @@ export function StakeYourClaimUI() {
     return cellFaces(payload.cells, metrics);
   }, [payload, metrics]);
 
-  const lockedSection =
-    payload?.phase === "picking"
-      ? (payload.yourPick ?? (lock?.round === payload.round ? lock.sectionId : null))
-      : null;
+  const viewerSection =
+    payload == null
+      ? null
+      : payload.phase === "picking" || payload.phase === "reveal" || payload.phase === "gameover"
+        ? typeof payload.yourPick === "number"
+          ? payload.yourPick
+          : lock?.round === payload.round
+            ? lock.sectionId
+            : null
+        : null;
+  const lockedSection = payload?.phase === "picking" ? viewerSection : null;
 
   const showReveal = payload?.phase === "reveal" || payload?.phase === "gameover";
   const frame = showReveal
@@ -323,14 +328,16 @@ export function StakeYourClaimUI() {
 
   const markers = useMemo(() => {
     if (!payload) return [];
-    if (payload.phase === "picking" && owned && lockedSection !== null && viewerId) {
-      return layoutClaimMarkers(payload.cells, payload.cols, lockedSection, [viewerId]);
-    }
-    if ((payload.phase === "reveal" || payload.phase === "gameover") && payload.picks) {
-      return layoutAllClaimMarkers(payload.cells, payload.cols, payload.picks, selectedPlayers);
-    }
-    return [];
-  }, [payload, owned, lockedSection, viewerId, selectedPlayers]);
+    return visibleClaimMarkers({
+      phase: payload.phase,
+      cells: payload.cells,
+      cols: payload.cols,
+      picks: payload.picks,
+      viewerId: owned ? viewerId : null,
+      viewerSection: owned ? viewerSection : null,
+      playerOrder: selectedPlayers,
+    });
+  }, [payload, owned, viewerId, viewerSection, selectedPlayers]);
 
   const chips = useMemo(
     () =>
@@ -394,7 +401,6 @@ export function StakeYourClaimUI() {
       : [];
 
   const ink = wallInk(isDark);
-  const showMarkers = !showReveal || frame?.showMarkers === true;
 
   return (
     <View className="flex-1 pt-1 pb-2">
@@ -470,7 +476,7 @@ export function StakeYourClaimUI() {
                     height: Math.max(0, face.height),
                     backgroundColor: sectionFill(
                       face.sectionId,
-                      lockedSection !== null && face.sectionId === lockedSection,
+                      viewerSection !== null && face.sectionId === viewerSection,
                     ),
                   }}
                 />
@@ -489,8 +495,7 @@ export function StakeYourClaimUI() {
                   }}
                 />
               ))}
-              {showMarkers &&
-                markers.map((marker) => (
+              {markers.map((marker) => (
                   <ClaimMarker
                     key={`${marker.playerId}-${marker.cellIndex}`}
                     marker={marker}
@@ -505,14 +510,26 @@ export function StakeYourClaimUI() {
               {showReveal &&
                 frame?.showTally &&
                 payload.sections?.map((section) => {
-                  const anchor = sectionAnchor(payload.cells, payload.cols, section.id);
-                  if (!anchor || !frame) return null;
-                  const counted = Math.round(section.cellCount * frame.tally);
-                  const cx = metrics.wall + (anchor.col + 0.5) * metrics.cellWidth;
-                  const cy = metrics.wall + (anchor.row + 0.5) * metrics.cellHeight;
-                  const badgeWidth = 58;
-                  const left = Math.max(2, Math.min(pixels.width - badgeWidth - 2, cx - badgeWidth / 2));
-                  const top = Math.max(2, Math.min(pixels.height - 36, cy - 16));
+                  if (!frame) return null;
+                  const markerHere = markers.find((marker) => marker.sectionId === section.id && marker.playerId === viewerId);
+                  const anchor = revealBadgeCell(
+                    payload.cells,
+                    payload.cols,
+                    section.id,
+                    markerHere?.cellIndex ?? null,
+                  );
+                  if (!anchor) return null;
+                  const copy = revealBadgeCopy({
+                    cellCount: section.cellCount,
+                    tally: frame.tally,
+                    showLabels: frame.showLabels,
+                    rank: section.rank,
+                    points: section.points,
+                  });
+                  const width = Math.max(18, metrics.cellWidth - 4);
+                  const height = Math.max(16, Math.min(metrics.cellHeight - 4, copy.detail ? 34 : 22));
+                  const left = metrics.wall + anchor.col * metrics.cellWidth + 2;
+                  const top = metrics.wall + anchor.row * metrics.cellHeight + 2;
                   return (
                     <View
                       key={`badge-${section.id}`}
@@ -521,24 +538,36 @@ export function StakeYourClaimUI() {
                         position: "absolute",
                         left,
                         top,
-                        width: badgeWidth,
-                        minHeight: 30,
-                        borderRadius: 12,
-                        borderWidth: 3,
+                        width,
+                        height,
+                        borderRadius: 8,
+                        borderWidth: 2,
                         borderColor: ink,
                         alignItems: "center",
                         justifyContent: "center",
-                        paddingVertical: 1,
                         zIndex: 8,
+                        paddingHorizontal: 1,
                       }}
-                      className={frame.showLabels ? "bg-yellow-400" : "bg-white"}
+                      className="bg-yellow-400"
                     >
-                      <Text className="text-black font-black text-sm">
-                        {frame.showLabels ? sectionPointsLabel(section.points) : counted}
+                      <Text
+                        className="text-black font-black"
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.6}
+                        style={{ fontSize: copy.detail ? 12 : 14, lineHeight: copy.detail ? 14 : 16 }}
+                      >
+                        {copy.count}
                       </Text>
-                      {frame.showLabels && (
-                        <Text className="text-black font-black text-[9px] uppercase tracking-wider">
-                          {sectionRankLabel(section.rank)}
+                      {copy.detail && (
+                        <Text
+                          className="text-black font-black"
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.55}
+                          style={{ fontSize: 9, lineHeight: 11 }}
+                        >
+                          {copy.detail}
                         </Text>
                       )}
                     </View>

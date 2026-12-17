@@ -32,10 +32,8 @@ export const REVEAL_GRID_AT_MS = 400;
 export const REVEAL_TALLY_START_MS = 900;
 /** Count finishes with room for the badges. */
 export const REVEAL_TALLY_END_MS = 2800;
-/** `#1 +5` … `#4 +1` after the count has settled. */
+/** `#1 +5` … `#4 +1` after the count has settled. The cell count stays with them. */
 export const REVEAL_LABELS_AT_MS = 3100;
-/** Every claim marker arrives last and holds for the rest of the window. */
-export const REVEAL_MARKERS_AT_MS = 3800;
 
 /**
  * Section fills from the same bright set as Simon Says and Trivia
@@ -135,6 +133,7 @@ export interface RevealFrame {
   /** 0 before the count-up, 1 when every cell has been counted. */
   tally: number;
   showLabels: boolean;
+  /** Every claim marker, including your own, for the whole reveal. */
   showMarkers: boolean;
 }
 
@@ -336,15 +335,18 @@ export function canClaimSection(input: {
 }
 
 /**
- * Keep an optimistic lock until the server echoes it. A confirmed pick that
- * comes back as null was forfeited (disconnect). Other phases clear the lock.
+ * Keep an optimistic lock until the server echoes it, and through reveal, so
+ * the local marker does not drop when the phase changes. A confirmed pick that
+ * comes back as null was forfeited. Intro starts the next round and clears it.
  */
 export function claimLockAfterPayload(
   lock: { round: number; sectionId: number } | null,
   payload: { phase: string; round: number; yourPick: number | null },
   previousYourPick: number | null | undefined,
 ): { round: number; sectionId: number } | null {
-  if (payload.phase !== "picking") return null;
+  const holdsClaim =
+    payload.phase === "picking" || payload.phase === "reveal" || payload.phase === "gameover";
+  if (!holdsClaim) return null;
   if (typeof payload.yourPick === "number" && Number.isInteger(payload.yourPick)) {
     return { round: payload.round, sectionId: payload.yourPick };
   }
@@ -440,6 +442,7 @@ export function layoutClaimMarkers(
   cols: number,
   sectionId: number,
   playerIds: readonly string[],
+  pinnedPlayerId?: string,
 ): MarkerPlacement[] {
   if (cols <= 0 || playerIds.length === 0) return [];
   const owned = ownedCells(cells, cols, sectionId);
@@ -458,13 +461,33 @@ export function layoutClaimMarkers(
   const spanCol = Math.max(1, maxCol - minCol);
   const spanRow = Math.max(1, maxRow - minRow);
 
-  const uniqueCount = Math.min(playerIds.length, owned.length);
-  const points = targetPoints(uniqueCount);
+  const pin =
+    pinnedPlayerId && playerIds.includes(pinnedPlayerId) ? pinnedPlayerId : undefined;
+  const orderedIds = pin ? [pin, ...playerIds.filter((id) => id !== pin)] : playerIds.slice();
+  const uniqueCount = Math.min(orderedIds.length, owned.length);
+  const points = targetPoints(Math.max(1, uniqueCount - (pin ? 1 : 0)));
   const used = new Set<number>();
   const assigned: { playerId: string; cellListIndex: number; slot: number }[] = [];
 
-  for (let k = 0; k < uniqueCount; k++) {
-    const point = points[k];
+  if (pin) {
+    let avgCol = 0;
+    let avgRow = 0;
+    for (const cell of owned) {
+      avgCol += cell.col;
+      avgRow += cell.row;
+    }
+    avgCol /= owned.length;
+    avgRow /= owned.length;
+    const centroid = nearestUnused(owned, used, avgCol, avgRow);
+    if (centroid >= 0) {
+      used.add(centroid);
+      assigned.push({ playerId: pin, cellListIndex: centroid, slot: 0 });
+    }
+  }
+
+  const wave = uniqueCount - assigned.length;
+  for (let k = 0; k < wave; k++) {
+    const point = points[Math.min(k, points.length - 1)];
     const cellListIndex = nearestUnused(
       owned,
       used,
@@ -473,19 +496,19 @@ export function layoutClaimMarkers(
     );
     if (cellListIndex < 0) break;
     used.add(cellListIndex);
-    assigned.push({ playerId: playerIds[k], cellListIndex, slot: 0 });
+    assigned.push({ playerId: orderedIds[assigned.length], cellListIndex, slot: 0 });
   }
 
-  if (playerIds.length > owned.length) {
-    const extras = spreadIndexes(playerIds.length - owned.length, owned.length);
-    for (let extra = 0; extra < extras.length; extra++) {
+  if (orderedIds.length > assigned.length) {
+    const extras = spreadIndexes(orderedIds.length - assigned.length, owned.length);
+    for (let extra = 0; extra < extras.length && assigned.length < orderedIds.length; extra++) {
       const cellListIndex = extras[extra];
       let slot = 0;
       for (let i = 0; i < assigned.length; i++) {
         if (assigned[i].cellListIndex === cellListIndex) slot++;
       }
       assigned.push({
-        playerId: playerIds[owned.length + extra],
+        playerId: orderedIds[assigned.length],
         cellListIndex,
         slot,
       });
@@ -500,7 +523,8 @@ export function layoutClaimMarkers(
   return assigned.map((item) => {
     const share = shareByCell.get(item.cellListIndex) ?? 1;
     const offsets = SLOT_OFFSETS[Math.min(share, SLOT_OFFSETS.length - 1)] ?? SLOT_OFFSETS[1];
-    const offset = offsets[item.slot] ?? { dx: 0, dy: 0 };
+    const offset =
+      item.playerId === pinnedPlayerId ? { dx: 0, dy: 0 } : (offsets[item.slot] ?? { dx: 0, dy: 0 });
     const cell = owned[item.cellListIndex];
     return {
       playerId: item.playerId,
@@ -519,6 +543,7 @@ export function layoutAllClaimMarkers(
   cols: number,
   picks: Record<string, number | null>,
   playerOrder: readonly string[],
+  pinnedPlayerId?: string,
 ): MarkerPlacement[] {
   const bySection = new Map<number, string[]>();
   const seen = new Set<string>();
@@ -537,9 +562,85 @@ export function layoutAllClaimMarkers(
   }
   const placements: MarkerPlacement[] = [];
   for (const [sectionId, playerIds] of bySection) {
-    placements.push(...layoutClaimMarkers(cells, cols, sectionId, playerIds));
+    const pin = pinnedPlayerId && playerIds.includes(pinnedPlayerId) ? pinnedPlayerId : undefined;
+    placements.push(...layoutClaimMarkers(cells, cols, sectionId, playerIds, pin));
   }
   return placements;
+}
+
+/**
+ * Who is on the board. The local claim stays from the tap through reveal.
+ * Everyone else's claim appears with the reveal payload and stays until intro.
+ */
+export function visibleClaimMarkers(input: {
+  phase: string;
+  cells: readonly number[];
+  cols: number;
+  picks?: Record<string, number | null>;
+  viewerId: string | null;
+  viewerSection: number | null;
+  playerOrder: readonly string[];
+}): MarkerPlacement[] {
+  if (input.phase === "picking") {
+    if (!input.viewerId || input.viewerSection === null) return [];
+    return layoutClaimMarkers(
+      input.cells,
+      input.cols,
+      input.viewerSection,
+      [input.viewerId],
+      input.viewerId,
+    );
+  }
+  if (input.phase !== "reveal" && input.phase !== "gameover") return [];
+  const picks: Record<string, number | null> = { ...(input.picks ?? {}) };
+  if (input.viewerId && input.viewerSection !== null && typeof picks[input.viewerId] !== "number") {
+    picks[input.viewerId] = input.viewerSection;
+  }
+  return layoutAllClaimMarkers(
+    input.cells,
+    input.cols,
+    picks,
+    input.playerOrder,
+    input.viewerId ?? undefined,
+  );
+}
+
+/** Top-left cell of a section, skipping the local marker when another cell exists. */
+export function revealBadgeCell(
+  cells: readonly number[],
+  cols: number,
+  sectionId: number,
+  avoidCellIndex: number | null,
+): OwnedCell | null {
+  const owned = ownedCells(cells, cols, sectionId);
+  if (owned.length === 0) return null;
+  const open = avoidCellIndex === null ? owned : owned.filter((cell) => cell.index !== avoidCellIndex);
+  const pool = open.length > 0 ? open : owned;
+  let best = pool[0];
+  for (let i = 1; i < pool.length; i++) {
+    const cell = pool[i];
+    if (cell.row < best.row || (cell.row === best.row && cell.col < best.col)) best = cell;
+  }
+  return best;
+}
+
+/** Counting shows the running total. Labels add rank and points without removing it. */
+export function revealBadgeCopy(input: {
+  cellCount: number;
+  tally: number;
+  showLabels: boolean;
+  rank: number;
+  points: number;
+}): { count: string; detail: string | null } {
+  const shown = input.showLabels
+    ? input.cellCount
+    : Math.max(0, Math.round(input.cellCount * input.tally));
+  return {
+    count: String(shown),
+    detail: input.showLabels
+      ? `${sectionRankLabel(input.rank)} ${sectionPointsLabel(input.points)}`
+      : null,
+  };
 }
 
 export function markerInitials(names: readonly string[]): string[] {
@@ -665,7 +766,7 @@ export function revealFrame(elapsedMs: number, reduceMotion: boolean): RevealFra
     showTally: elapsed >= REVEAL_TALLY_START_MS,
     tally,
     showLabels: elapsed >= REVEAL_LABELS_AT_MS,
-    showMarkers: elapsed >= REVEAL_MARKERS_AT_MS,
+    showMarkers: true,
   };
 }
 

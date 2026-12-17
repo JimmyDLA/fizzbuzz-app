@@ -11,7 +11,6 @@ import {
   GRID_ROWS,
   REVEAL_GRID_AT_MS,
   REVEAL_LABELS_AT_MS,
-  REVEAL_MARKERS_AT_MS,
   REVEAL_TALLY_END_MS,
   REVEAL_TALLY_START_MS,
   REVEAL_WINDOW_MS,
@@ -28,6 +27,8 @@ import {
   markerInitials,
   parseStakePayload,
   pickMessage,
+  revealBadgeCell,
+  revealBadgeCopy,
   revealFrame,
   scoreChips,
   cellLineInk,
@@ -36,6 +37,7 @@ import {
   sectionPointsLabel,
   sectionRankLabel,
   stakeViewForPlayer,
+  visibleClaimMarkers,
   wallInk,
   type BoardMetrics,
   type ClaimPlayer,
@@ -177,9 +179,14 @@ export function runStakeYourClaimTests(): void {
     "a cleared pick is a forfeit",
   );
   assertEqual(
-    claimLockAfterPayload(held, { phase: "reveal", round: 2, yourPick: 1 }, 1),
+    claimLockAfterPayload(held, { phase: "reveal", round: 2, yourPick: 1 }, 1)?.sectionId,
+    1,
+    "reveal keeps the local claim",
+  );
+  assertEqual(
+    claimLockAfterPayload(held, { phase: "intro", round: 3, yourPick: null }, null),
     null,
-    "reveal drops the local lock",
+    "the next round clears the claim",
   );
   assertEqual(
     claimBlockedAfterReconnect({
@@ -330,43 +337,59 @@ export function runStakeYourClaimTests(): void {
   assertEqual(REVEAL_WINDOW_MS, 5000, "reveal window is 5 seconds");
   assert(REVEAL_GRID_AT_MS < REVEAL_TALLY_START_MS, "squares appear before the count");
   assert(REVEAL_TALLY_END_MS <= REVEAL_LABELS_AT_MS, "the count finishes before the badges");
-  assert(REVEAL_LABELS_AT_MS < REVEAL_MARKERS_AT_MS, "badges land before the claim markers");
-  assert(REVEAL_MARKERS_AT_MS < REVEAL_WINDOW_MS, "markers arrive inside the window");
-  assert(REVEAL_WINDOW_MS - REVEAL_MARKERS_AT_MS >= 1000, "markers stay up for at least a second");
+  assert(REVEAL_LABELS_AT_MS < REVEAL_WINDOW_MS, "badges land inside the window");
 
-  const beforeGrid = revealFrame(REVEAL_GRID_AT_MS - 1, false);
+  const beforeGrid = revealFrame(0, false);
   assertEqual(beforeGrid.showGridLines, false, "territories lead the reveal");
   assertEqual(beforeGrid.showTally, false, "the count waits for the squares");
   assertEqual(beforeGrid.tally, 0, "tally is 0 before it starts");
   assertEqual(beforeGrid.showLabels, false, "badges wait");
-  assertEqual(beforeGrid.showMarkers, false, "markers wait");
+  assertEqual(beforeGrid.showMarkers, true, "claim markers are on screen when reveal starts");
 
   const gridOn = revealFrame(REVEAL_GRID_AT_MS, false);
   assertEqual(gridOn.showGridLines, true, "square grid draws in");
   assertEqual(gridOn.showTally, false, "count has not started with the grid");
+  assertEqual(gridOn.showMarkers, true, "markers stay up while the squares draw");
 
   const mid = revealFrame(REVEAL_TALLY_START_MS + 800, false);
   assert(mid.tally > 0 && mid.tally < 1, "tally is in progress during the count");
   assertEqual(mid.showTally, true, "the counting badge is up");
   assertEqual(mid.showLabels, false, "badges stay hidden during the count");
-  assertEqual(mid.showMarkers, false, "markers stay hidden during the count");
+  assertEqual(mid.showMarkers, true, "markers stay up during the count");
 
   const counted = revealFrame(REVEAL_TALLY_END_MS, false);
   assertEqual(counted.tally, 1, "count is finished");
   assertEqual(counted.showLabels, false, "badges wait until the count has settled");
+  assertEqual(counted.showTally, true, "the count stays after it finishes");
 
   const labeled = revealFrame(REVEAL_LABELS_AT_MS, false);
   assertEqual(labeled.showLabels, true, "rank and points are up");
-  assertEqual(labeled.showMarkers, false, "markers follow the badges");
-
-  const marked = revealFrame(REVEAL_MARKERS_AT_MS, false);
-  assertEqual(marked.showMarkers, true, "claim markers arrive");
-  assertEqual(marked.showLabels, true, "badges stay with the markers");
+  assertEqual(labeled.showTally, true, "the cell count stays with the rank");
+  assertEqual(labeled.showMarkers, true, "markers stay with the badges");
   const finale = revealFrame(REVEAL_WINDOW_MS - 1, false);
   assertEqual(finale.showGridLines, true, "grid holds to the end");
   assertEqual(finale.showLabels, true, "badges hold to the end");
+  assertEqual(finale.showTally, true, "the count holds to the end");
   assertEqual(finale.showMarkers, true, "markers hold to the end");
   assertEqual(finale.tally, 1, "the full count holds to the end");
+  const countingCopy = revealBadgeCopy({
+    cellCount: 40,
+    tally: 0.5,
+    showLabels: false,
+    rank: 1,
+    points: 5,
+  });
+  assertEqual(countingCopy.count, "20", "the count animates");
+  assertEqual(countingCopy.detail, null, "rank waits during the count");
+  const combinedCopy = revealBadgeCopy({
+    cellCount: 40,
+    tally: 1,
+    showLabels: true,
+    rank: 1,
+    points: 5,
+  });
+  assertEqual(combinedCopy.count, "40", "the final cell count stays on the badge");
+  assertEqual(combinedCopy.detail, "#1 +5", "rank and points share the badge");
 
   const skipped = revealFrame(0, true);
   assertEqual(skipped.showGridLines, true, "reduce motion shows the squares");
@@ -407,6 +430,57 @@ export function runStakeYourClaimTests(): void {
   assertEqual(introView?.payload.yourPick, null, "sit-out does not inherit a claim");
   assertEqual(introView?.payload.sections, undefined, "intro hides section scores");
   assertEqual(introView?.payload.cells.length, 96, "spectator still has the grid");
+
+  const block = new Array<number>(96).fill(1);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) block[row * 8 + col] = 0;
+  }
+  const soloMarker = visibleClaimMarkers({
+    phase: "picking",
+    cells: block,
+    cols: 8,
+    viewerId: "a",
+    viewerSection: 0,
+    playerOrder: ["a", "b", "c"],
+  });
+  assertEqual(soloMarker.length, 1, "picking shows only the local marker");
+  assertEqual(soloMarker[0].playerId, "a", "the local marker is the claim");
+  const revealedMarkers = visibleClaimMarkers({
+    phase: "reveal",
+    cells: block,
+    cols: 8,
+    viewerId: "a",
+    viewerSection: 0,
+    playerOrder: ["a", "b", "c"],
+    picks: { a: 0, b: 0, c: 1 },
+  });
+  assertEqual(revealedMarkers.length, 3, "reveal shows every claim immediately");
+  const selfMarker = revealedMarkers.find((marker) => marker.playerId === "a");
+  assertEqual(selfMarker?.cellIndex, soloMarker[0].cellIndex, "the local marker does not jump");
+  assertEqual(selfMarker?.dx, 0, "the local marker stays centered on its cell");
+  assertEqual(selfMarker?.dy, 0, "the local marker keeps its vertical place");
+  assertEqual(
+    revealedMarkers.filter((marker) => marker.playerId !== "a").length,
+    2,
+    "other claims are visible at reveal start",
+  );
+  assertEqual(
+    visibleClaimMarkers({
+      phase: "intro",
+      cells: block,
+      cols: 8,
+      viewerId: "a",
+      viewerSection: 0,
+      playerOrder: ["a"],
+    }).length,
+    0,
+    "the next round clears markers",
+  );
+  const badge = revealBadgeCell(block, 8, 0, selfMarker?.cellIndex ?? null);
+  assertEqual(block[badge?.index ?? -1], 0, "the badge sits on its section");
+  assert(badge?.index !== selfMarker?.cellIndex, "the badge does not cover the local marker");
+  const sharedBadge = revealBadgeCell(tight, 8, 0, tight.indexOf(0));
+  assertEqual(tight[sharedBadge?.index ?? -1], 0, "a crowded section still badges its own cells");
 
   const revealRaw = JSON.stringify({
     ...intro,

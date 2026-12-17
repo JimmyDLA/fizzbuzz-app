@@ -155,7 +155,7 @@ Each mini-game tests a distinct physical or mental skill.
 ### 13. Stake Your Claim
 - **Component**: [`StakeYourClaimUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/StakeYourClaimUI.tsx)
 - **Concept**: Claim one territory on a shared grid. Bigger territories pay more, and a shared claim pays in full.
-- **How to Play**: Four rounds. Each round shows an 8×12 grid split into four territories. Tap a territory to claim it before the timer ends. A 5-second reveal counts the cells, then shows rank, points, and every claim. The largest pays 5, then 3, 2, and 1. 1v1 and Battle Royale score each player. 2v2 adds the two teammates together. Works in all three modes.
+- **How to Play**: Four rounds. Each round shows an 8×12 grid split into four territories. Tap a territory to claim it before the timer ends. A 5-second reveal keeps every claim marked, counts the cells, then shows that count with its rank and points. The largest pays 5, then 3, 2, and 1. 1v1 and Battle Royale score each player. 2v2 adds the two teammates together. Works in all three modes.
 
 ---
 
