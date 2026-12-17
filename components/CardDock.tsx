@@ -21,33 +21,17 @@ import {
   readEarnedRounds,
   USABLE_NEXT_ROUND_HINT,
 } from "../utils/cardRound";
+import {
+  EXCLUDED_2V2_CATEGORIES,
+  MINI_GAME_CATEGORIES,
+} from "../utils/miniGameCatalog";
 import { respinUseButton } from "../utils/respin";
 import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 import { playButtonClickSound } from "../utils/sound";
 import { RetroButton } from "./RetroButton";
 import { SpecialtyCard } from "./SpecialtyCard";
 
-const ALL_CATEGORIES = [
-  "Tapping Race",
-  "Math Problem",
-  "Hot Potato",
-  "Lumber Cut",
-  "Trivia",
-  "Rock Paper Scissors",
-  "Cyclone",
-  "Balloon Inflate",
-  "Simon Says",
-  "Scrabble",
-  "Screen Painting",
-  "Perfection",
-];
-
-const EXCLUDED_2V2_CATEGORIES = [
-  "Rock Paper Scissors",
-  "Simon Says",
-  "Perfection",
-  "Hot Potato",
-];
+const ALL_CATEGORIES = MINI_GAME_CATEGORIES;
 
 const EXCLUDED_TURBO_GAMES = [
   "Hot Potato",
