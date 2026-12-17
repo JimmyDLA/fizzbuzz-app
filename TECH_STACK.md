@@ -42,11 +42,12 @@ FizzBuzz is architected around a client-server model optimized for low-latency, 
 |  |  - Specialty Card Distributions   |  +----------------------------+  |
 |  +-----------------------------------+                                  |
 |  +-------------------------------------------------------------------+  |
-|  |                      12 Mini-Game Engines                         |  |
+|  |                      13 Mini-Game Engines                         |  |
 |  |  - Hot Potato       - Balloon Inflate   - Tapping Race            |  |
 |  |  - Cyclone          - Lumber Cut        - Rock Paper Scissors     |  |
 |  |  - Trivia           - Math Problem      - Scrabble                |  |
 |  |  - Screen Painting  - Simon Says        - Perfection              |  |
+|  |  - Stake Your Claim                                               |  |
 |  +-------------------------------------------------------------------+  |
 +-------------------------------------------------------------------------+
 ```
@@ -173,6 +174,7 @@ Active mini-games include:
 10. **Scrabble**: Anagram and word assembly validated against `an-array-of-english-words` (`^2.0.0`).
 11. **Screen Painting**: Canvas coverage competition with real-time percentage thresholds.
 12. **Perfection**: Drag-and-drop geometric shape matching against board cutouts.
+13. **Stake Your Claim**: Four rounds on an 8×12 territory grid. Claim one section; larger sections pay 5, 3, 2, then 1, and a shared claim pays in full. 1v1, 2v2, and Battle Royale.
 
 ### 3.4 Specialty Card Engine
 

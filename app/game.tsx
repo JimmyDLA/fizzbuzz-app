@@ -34,6 +34,7 @@ import { RockPaperScissorsUI } from "../components/games/RockPaperScissorsUI";
 import { ScrabbleUI } from "../components/games/ScrabbleUI";
 import { ScreenPaintingUI } from "../components/games/ScreenPaintingUI";
 import { SimonSaysUI } from "../components/games/SimonSaysUI";
+import { StakeYourClaimUI } from "../components/games/StakeYourClaimUI";
 import { TappingRaceUI } from "../components/games/TappingRaceUI";
 import { TriviaUI } from "../components/games/TriviaUI";
 import { GameProvider } from "../components/games/useGameData";
@@ -44,6 +45,7 @@ import { useMatchRoute } from "../hooks/useMatchRoute";
 import { colyseusService } from "../store/colyseusService";
 import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
 import { hasUsableCopy, readEarnedRounds } from "../utils/cardRound";
+import { STAKE_YOUR_CLAIM } from "../utils/miniGameCatalog";
 import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 
 export default function GameScreen() {
@@ -374,6 +376,8 @@ export default function GameScreen() {
         );
       case "Perfection":
         return <PerfectionUI />;
+      case STAKE_YOUR_CLAIM:
+        return <StakeYourClaimUI />;
       default:
         return (
           <View className="flex-1 bg-red-500 justify-center items-center p-6">
@@ -440,7 +444,8 @@ export default function GameScreen() {
 
         {/* Global Timer Badge */}
         {currentCategory !== "Hot Potato" &&
-          currentCategory !== "Simon Says" && (
+          currentCategory !== "Simon Says" &&
+          currentCategory !== STAKE_YOUR_CLAIM && (
             <View style={styles.timerBadge}>
               {/* Shadow */}
               <View
@@ -591,8 +596,16 @@ export default function GameScreen() {
 
   return (
     <GameProvider isPractice={false}>
-      <SafeAreaView className={`flex-1 relative ${screenBgClass}`}>
-        {renderBackgroundDebris()}
+      <SafeAreaView
+        className={`flex-1 relative ${screenBgClass}`}
+        style={
+          gamePhase === "playing" && currentCategory === STAKE_YOUR_CLAIM
+            ? { backgroundColor: "#c9a36a" }
+            : undefined
+        }
+      >
+        {!(gamePhase === "playing" && currentCategory === STAKE_YOUR_CLAIM) &&
+          renderBackgroundDebris()}
         {gamePhase === "countdown" && renderCountdown()}
         {gamePhase === "playing" && renderPlaying()}
         {gamePhase === "resolution" && renderResolution()}

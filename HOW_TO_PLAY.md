@@ -64,7 +64,7 @@ Each round starts on the chart. Every connected player taps **Ready to Spin**. W
    - **1v1**: Two selected players go head-to-head.
    - **2v2**: Four players split into two co-op teams.
    - **Battle Royale (BR)**: All players in the room compete simultaneously.
-2. **Mini-Game Category**: One of the 12 mini-games is randomly drawn.
+2. **Mini-Game Category**: One of the 13 mini-games is randomly drawn.
 3. **Contestants**: The server selects which players must take the stage.
 
 ### Phase 2: Practice Mode or Play
@@ -151,6 +151,11 @@ Each mini-game tests a distinct physical or mental skill.
 - **Component**: [`PerfectionUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/PerfectionUI.tsx)
 - **Concept**: Shape recognition and manual dexterity.
 - **How to Play**: Drag randomized geometric shapes into their exact board cutouts before the mechanical pop timer springs all pieces into the air.
+
+### 13. Stake Your Claim
+- **Component**: [`StakeYourClaimUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/StakeYourClaimUI.tsx)
+- **Concept**: Claim one territory on a shared grid. Bigger territories pay more, and a shared claim pays in full.
+- **How to Play**: Four rounds. Each round shows an 8×12 grid split into four territories. Tap a territory to claim it before the timer ends. The largest pays 5, then 3, 2, and 1. 1v1 and Battle Royale score each player. 2v2 adds the two teammates together. Works in all three modes.
 
 ---
 

@@ -26,6 +26,7 @@ import {
   SpecialtyCard,
   SpecialtyCardModal,
 } from "../components/SpecialtyCardModal";
+import { StakeYourClaimUI } from "../components/games/StakeYourClaimUI";
 import { useMatchRoute } from "../hooks/useMatchRoute";
 import { colyseusService } from "../store/colyseusService";
 import { clearLobbyError } from "../store/lobbySlice";
@@ -47,6 +48,7 @@ import {
   type DevCommandNotice,
 } from "../utils/devMenu";
 import { isExpoGo } from "../utils/environment";
+import { STAKE_YOUR_CLAIM, wheelCategories } from "../utils/miniGameCatalog";
 import {
   playButtonClickSound,
   playSpinSound,
@@ -54,20 +56,7 @@ import {
 } from "../utils/sound";
 
 const TYPES = ["1v1", "2v2", "BR"];
-const CATS = [
-  "Tapping Race",
-  "Math Problem",
-  "Hot Potato",
-  "Lumber Cut",
-  "Trivia",
-  "Rock Paper Scissors",
-  "Cyclone",
-  "Balloon Inflate",
-  "Simon Says",
-  "Scrabble",
-  ...(isExpoGo ? [] : ["Screen Painting"]),
-  "Perfection",
-];
+const CATS = wheelCategories(isExpoGo);
 
 const DEV_SPECIALTY_CARDS = [
   { id: "TURBO", name: "TURBO", color: "bg-cyan-400" },
@@ -120,6 +109,8 @@ export default function ChartScreen() {
   const myPlayer = players.find((p: any) => p.name === playerName);
   const isReady = myPlayer?.isReady || false;
   const amISelected = selectedPlayersList.includes(myPlayer?.id) || false;
+  const spectatingClaim =
+    gamePhase === "playing" && !amISelected && currentCategory === STAKE_YOUR_CLAIM;
   const connectedPlayers = players.filter((p: any) => p.isConnected !== false);
   const displayReadyCount =
     typeof readyCount === "number"
@@ -616,7 +607,8 @@ export default function ChartScreen() {
       </View>
 
       <ScrollView
-        className="flex-1 mb-6 px-6 pt-3"
+        className="mb-6 px-6 pt-3"
+        style={spectatingClaim ? { maxHeight: 168, flexGrow: 0 } : { flex: 1 }}
         showsVerticalScrollIndicator={false}
       >
         <BettingRoundBanner />
@@ -736,7 +728,17 @@ export default function ChartScreen() {
         </View>
       )}
 
-      {gamePhase !== "chart" && !amISelected && (
+      {spectatingClaim && (
+        <View
+          key="stake-spectator"
+          className="w-full px-3 pb-6"
+          style={{ flex: 1, minHeight: Math.max(260, Math.round(windowHeight * 0.42)) }}
+        >
+          <StakeYourClaimUI />
+        </View>
+      )}
+
+      {gamePhase !== "chart" && !amISelected && !spectatingClaim && (
         <View key="sit-out-banner" className="pb-10 pt-4 w-full px-6">
           <View className="relative w-full mb-4">
             <View
