@@ -1,10 +1,10 @@
 import * as AppleAuthentication from "expo-apple-authentication";
-import * as Google from "expo-auth-session/providers/google";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, Text, View } from "react-native";
 import { AppleSignInButton, GoogleSignInButton } from "../../components/AuthProviderButton";
+import { GoogleAuthRequest } from "../../components/GoogleAuthRequest";
 import { InlineErrorBanner } from "../../components/InlineErrorBanner";
 import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
@@ -20,12 +20,11 @@ import {
   runProviderSignIn,
   signInCardModel,
   signInControls,
+  type GoogleAuthResponse,
   type SignInPhase,
 } from "../../utils/singlePlayerAuth";
 
 WebBrowser.maybeCompleteAuthSession();
-
-const PLACEHOLDER_CLIENT_ID = "000000000000-placeholder.apps.googleusercontent.com";
 
 export default function SingleSignInScreen() {
   const router = useRouter();
@@ -41,12 +40,17 @@ export default function SingleSignInScreen() {
     EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
     EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
   });
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    iosClientId: config.iosClientId ?? PLACEHOLDER_CLIENT_ID,
-    androidClientId: config.androidClientId ?? PLACEHOLDER_CLIENT_ID,
-    webClientId: config.webClientId ?? PLACEHOLDER_CLIENT_ID,
-    selectAccount: true,
-  });
+  const platformClientId =
+    Platform.OS === "android"
+      ? config.androidClientId
+      : Platform.OS === "web"
+        ? config.webClientId
+        : config.iosClientId;
+  const promptRef = useRef<(() => Promise<GoogleAuthResponse>) | null>(null);
+  const [googleResponse, setGoogleResponse] = useState<GoogleAuthResponse | null>(null);
+  const onGoogleResponse = useCallback((response: GoogleAuthResponse | null) => {
+    setGoogleResponse(response);
+  }, []);
   const [phase, setPhase] = useState<SignInPhase>({ status: "idle" });
   const attemptRef = useRef(0);
   const waitingRef = useRef(0);
@@ -77,26 +81,26 @@ export default function SingleSignInScreen() {
   useEffect(() => {
     if (phase.status !== "loading" || phase.provider !== "google") return;
     if (waitingRef.current !== attemptRef.current) return;
-    if (!response || response.type !== "success") return;
-    const token = response.authentication?.idToken || response.params?.id_token;
+    if (!googleResponse || googleResponse.type !== "success") return;
+    const token = googleResponse.authentication?.idToken || googleResponse.params?.id_token;
     if (!token) return;
     waitingRef.current = 0;
     void completeGoogle(token);
     // completeGoogle is recreated each render; the attempt ref gates a single exchange.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [response, phase]);
+  }, [googleResponse, phase]);
 
   const onGoogle = async () => {
     if (phase.status === "loading") return;
-    if (!googleSignInConfigured(config, Platform.OS) || !request) {
+    if (!googleSignInConfigured(config, Platform.OS) || !promptRef.current) {
       setPhase({ status: "error", message: OAUTH_ERROR_MESSAGE });
       return;
     }
     setPhase({ status: "loading", provider: "google" });
     const attempt = ++attemptRef.current;
-    let result: Awaited<ReturnType<typeof promptAsync>>;
+    let result: GoogleAuthResponse;
     try {
-      result = await promptAsync();
+      result = await promptRef.current();
     } catch {
       if (attempt === attemptRef.current) {
         setPhase({ status: "error", message: OAUTH_ERROR_MESSAGE });
@@ -176,6 +180,14 @@ export default function SingleSignInScreen() {
       >
         {model.subhead}
       </Text>
+      {platformClientId ? (
+        <GoogleAuthRequest
+          clientId={platformClientId}
+          platform={Platform.OS}
+          promptRef={promptRef}
+          onResponse={onGoogleResponse}
+        />
+      ) : null}
       {controls.banner ? <InlineErrorBanner message={controls.banner} /> : null}
       {model.providers.map((provider) =>
         provider === "google" ? (

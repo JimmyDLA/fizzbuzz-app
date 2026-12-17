@@ -109,7 +109,7 @@ export function readGoogleClientConfig(env: {
   };
 }
 
-/** A platform is ready when its own Google client id is set. The web id is still sent when present. */
+/** iOS needs the iOS client id. Android needs the Android client id. The web client id is not required for either. */
 export function googleSignInConfigured(config: GoogleClientConfig, platform: string): boolean {
   if (platform === "ios") return Boolean(config.iosClientId);
   if (platform === "android") return Boolean(config.androidClientId);
