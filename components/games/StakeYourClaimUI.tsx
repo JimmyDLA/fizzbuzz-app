@@ -11,12 +11,12 @@ import {
   boardPixelSize,
   canClaimSection,
   cellFaces,
+  cellLineInk,
   claimBlockedAfterReconnect,
   claimLockAfterPayload,
   fitClaimBoard,
   markerInitials,
   pickMessage,
-  cellLineInk,
   playerColor,
   revealFrame,
   scoreChips,
@@ -35,11 +35,22 @@ import { useGameData } from "./useGameData";
 
 const SHADOW = 4;
 
-function TimerPill({ value, live, isDark }: { value: number; live: boolean; isDark: boolean }) {
+function TimerPill({
+  value,
+  live,
+  isDark,
+}: {
+  value: number;
+  live: boolean;
+  isDark: boolean;
+}) {
   return (
     <View style={{ width: 76, height: 40 }}>
       <View
-        style={[StyleSheet.absoluteFillObject, { borderRadius: 999, top: SHADOW, left: SHADOW }]}
+        style={[
+          StyleSheet.absoluteFillObject,
+          { borderRadius: 999, top: SHADOW, left: SHADOW },
+        ]}
         className={isDark ? "bg-white" : "bg-black"}
       />
       <View
@@ -77,7 +88,10 @@ function ScoreChipView({
   return (
     <View style={{ maxWidth: wide ? 156 : 86, minWidth: wide ? 0 : 64 }}>
       <View
-        style={[StyleSheet.absoluteFillObject, { borderRadius: 12, top: 3, left: 3 }]}
+        style={[
+          StyleSheet.absoluteFillObject,
+          { borderRadius: 12, top: 3, left: 3 },
+        ]}
         className={isDark ? "bg-white" : "bg-black"}
       />
       <View
@@ -157,7 +171,12 @@ function ScoreBar({
         <TimerPill value={timer} live={live} isDark={isDark} />
         <View className="flex-row flex-wrap justify-center gap-2">
           {chips.map((chip) => (
-            <ScoreChipView key={chip.key} chip={chip} wide={false} isDark={isDark} />
+            <ScoreChipView
+              key={chip.key}
+              chip={chip}
+              wide={false}
+              isDark={isDark}
+            />
           ))}
         </View>
       </View>
@@ -167,24 +186,69 @@ function ScoreBar({
   const left = chips.slice(0, mid);
   const right = chips.slice(mid);
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 }}>
-      <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingHorizontal: 4,
+      }}
+    >
+      <View
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
         {left.map((chip) => (
-          <ScoreChipView key={chip.key} chip={chip} wide={chips.length <= 2} isDark={isDark} />
+          <ScoreChipView
+            key={chip.key}
+            chip={chip}
+            wide={chips.length <= 2}
+            isDark={isDark}
+          />
         ))}
       </View>
       <TimerPill value={timer} live={live} isDark={isDark} />
-      <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", gap: 8 }}>
+      <View
+        style={{
+          flex: 1,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          justifyContent: "flex-start",
+          gap: 8,
+        }}
+      >
         {right.map((chip) => (
-          <ScoreChipView key={chip.key} chip={chip} wide={chips.length <= 2} isDark={isDark} />
+          <ScoreChipView
+            key={chip.key}
+            chip={chip}
+            wide={chips.length <= 2}
+            isDark={isDark}
+          />
         ))}
       </View>
     </View>
   );
 }
 
-function gridLines(cells: readonly number[], cols: number, rows: number, wall: number, cell: number) {
-  const lines: { key: string; left: number; top: number; width: number; height: number }[] = [];
+function gridLines(
+  cells: readonly number[],
+  cols: number,
+  rows: number,
+  wall: number,
+  cell: number,
+) {
+  const lines: {
+    key: string;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  }[] = [];
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const index = row * cols + col;
@@ -213,18 +277,32 @@ function gridLines(cells: readonly number[], cols: number, rows: number, wall: n
 }
 
 export function StakeYourClaimUI() {
-  const { players, selectedPlayers, timer, myPlayer, sendAction, playerName, isPractice } =
-    useGameData();
-  const gameType = useSelector((state: RootState) => state.lobby.currentGameType);
-  const isDark = useSelector((state: RootState) => state.lobby.theme) === "dark";
+  const {
+    players,
+    selectedPlayers,
+    timer,
+    myPlayer,
+    sendAction,
+    playerName,
+    isPractice,
+  } = useGameData();
+  const gameType = useSelector(
+    (state: RootState) => state.lobby.currentGameType,
+  );
+  const isDark =
+    useSelector((state: RootState) => state.lobby.theme) === "dark";
   const reduceMotion = useReduceMotion() === true;
   const [area, setArea] = useState({ width: 0, height: 0 });
-  const [lock, setLock] = useState<{ round: number; sectionId: number } | null>(null);
+  const [lock, setLock] = useState<{ round: number; sectionId: number } | null>(
+    null,
+  );
   const [blockedRound, setBlockedRound] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const previousYourPick = useRef<number | null | undefined>(undefined);
   const lockRef = useRef<{ round: number; sectionId: number } | null>(null);
-  const namedViewer = players.find((player: { name?: string }) => player.name === playerName);
+  const namedViewer = players.find(
+    (player: { name?: string }) => player.name === playerName,
+  );
   // Practice can fall back when the sandbox name does not match. A live
   // spectator must not inherit another seat and send a claim for them.
   const viewer = namedViewer ?? (isPractice ? myPlayer : null);
@@ -252,11 +330,19 @@ export function StakeYourClaimUI() {
     setLock((current) => {
       const next = claimLockAfterPayload(
         current,
-        { phase: payload.phase, round: payload.round, yourPick: payload.yourPick },
+        {
+          phase: payload.phase,
+          round: payload.round,
+          yourPick: payload.yourPick,
+        },
         prior,
       );
       lockRef.current = next;
-      if (current?.round === next?.round && current?.sectionId === next?.sectionId) return current;
+      if (
+        current?.round === next?.round &&
+        current?.sectionId === next?.sectionId
+      )
+        return current;
       return next;
     });
   }, [owned, payload]);
@@ -271,7 +357,8 @@ export function StakeYourClaimUI() {
     });
     wasConnected.current = viewerConnected;
     setBlockedRound((current) => {
-      if (payload && current !== null && payload.round !== current) return blocked;
+      if (payload && current !== null && payload.round !== current)
+        return blocked;
       if (blocked !== null) return blocked;
       return current;
     });
@@ -312,7 +399,9 @@ export function StakeYourClaimUI() {
   const viewerSection =
     payload == null
       ? null
-      : payload.phase === "picking" || payload.phase === "reveal" || payload.phase === "gameover"
+      : payload.phase === "picking" ||
+          payload.phase === "reveal" ||
+          payload.phase === "gameover"
         ? typeof payload.yourPick === "number"
           ? payload.yourPick
           : lock?.round === payload.round
@@ -321,9 +410,13 @@ export function StakeYourClaimUI() {
         : null;
   const lockedSection = payload?.phase === "picking" ? viewerSection : null;
 
-  const showReveal = payload?.phase === "reveal" || payload?.phase === "gameover";
+  const showReveal =
+    payload?.phase === "reveal" || payload?.phase === "gameover";
   const frame = showReveal
-    ? revealFrame(payload?.phase === "gameover" ? REVEAL_WINDOW_MS : elapsed, reduceMotion || payload?.phase === "gameover")
+    ? revealFrame(
+        payload?.phase === "gameover" ? REVEAL_WINDOW_MS : elapsed,
+        reduceMotion || payload?.phase === "gameover",
+      )
     : null;
 
   const markers = useMemo(() => {
@@ -359,7 +452,12 @@ export function StakeYourClaimUI() {
 
   const onPressBoard = (locationX: number, locationY: number) => {
     if (!payload || !metrics || !owned) return;
-    const sectionId = sectionAtPoint(payload.cells, metrics, locationX, locationY);
+    const sectionId = sectionAtPoint(
+      payload.cells,
+      metrics,
+      locationX,
+      locationY,
+    );
     const message = pickMessage(sectionId);
     if (!message) return;
     if (lockRef.current?.round === payload.round) return;
@@ -381,23 +479,16 @@ export function StakeYourClaimUI() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   };
 
-  const sittingOutRound =
-    payload?.phase === "picking" &&
-    (blockedRound === payload.round || !viewerConnected);
-  const status = !viewerSelected
-    ? "SPECTATING"
-    : payload?.phase === "picking" && lockedSection !== null
-      ? "CLAIM LOCKED"
-      : sittingOutRound
-        ? "WATCHING"
-        : payload?.phase === "picking"
-          ? "TAP A TERRITORY"
-          : "";
-
   const pixels = metrics ? boardPixelSize(metrics) : null;
   const lines =
     frame?.showGridLines && payload && metrics
-      ? gridLines(payload.cells, metrics.cols, metrics.rows, metrics.wall, metrics.cellWidth)
+      ? gridLines(
+          payload.cells,
+          metrics.cols,
+          metrics.rows,
+          metrics.wall,
+          metrics.cellWidth,
+        )
       : [];
 
   const ink = wallInk(isDark);
@@ -405,7 +496,7 @@ export function StakeYourClaimUI() {
   return (
     <View className="flex-1 pt-1 pb-2">
       <Text
-        className={`text-center font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"} ${payload?.phase === "intro" ? "text-2xl" : "text-sm"}`}
+        className={`text-center font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"} text-2xl`}
         style={{
           textShadowColor: isDark ? "#ec4899" : "#facc15",
           textShadowOffset: { width: 2, height: 2 },
@@ -414,18 +505,21 @@ export function StakeYourClaimUI() {
       >
         {payload ? `ROUND ${payload.round}/${payload.rounds}` : "ROUND"}
       </Text>
-      {status !== "" && (
-        <Text
-          className={`text-center font-black text-[11px] uppercase tracking-widest mt-0.5 ${isDark ? "text-zinc-300" : "text-black/70"}`}
-        >
-          {status}
-        </Text>
-      )}
       <View className="mt-2">
-        <ScoreBar chips={chips} timer={timer} live={payload?.phase === "picking"} isDark={isDark} />
+        <ScoreBar
+          chips={chips}
+          timer={timer}
+          live={payload?.phase === "picking"}
+          isDark={isDark}
+        />
       </View>
       <View
-        style={{ flex: 1, alignItems: "center", justifyContent: "center", marginTop: 6 }}
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          marginTop: 6,
+        }}
         onLayout={(event) => {
           const nextWidth = Math.round(event.nativeEvent.layout.width);
           const nextHeight = Math.round(event.nativeEvent.layout.height);
@@ -437,11 +531,18 @@ export function StakeYourClaimUI() {
         }}
       >
         {!payload || !metrics || !pixels ? (
-          <Text className={`font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"}`}>
+          <Text
+            className={`font-black uppercase tracking-widest ${isDark ? "text-white" : "text-black"}`}
+          >
             WAITING FOR THE BOARD
           </Text>
         ) : (
-          <View style={{ width: pixels.width + SHADOW, height: pixels.height + SHADOW }}>
+          <View
+            style={{
+              width: pixels.width + SHADOW,
+              height: pixels.height + SHADOW,
+            }}
+          >
             <View
               pointerEvents="none"
               style={[
@@ -454,7 +555,10 @@ export function StakeYourClaimUI() {
               accessibilityRole="button"
               accessibilityLabel="Stake your claim board"
               onPress={(event) =>
-                onPressBoard(event.nativeEvent.locationX, event.nativeEvent.locationY)
+                onPressBoard(
+                  event.nativeEvent.locationX,
+                  event.nativeEvent.locationY,
+                )
               }
               style={{
                 width: pixels.width,
@@ -476,7 +580,8 @@ export function StakeYourClaimUI() {
                     height: Math.max(0, face.height),
                     backgroundColor: sectionFill(
                       face.sectionId,
-                      viewerSection !== null && face.sectionId === viewerSection,
+                      viewerSection !== null &&
+                        face.sectionId === viewerSection,
                     ),
                   }}
                 />
@@ -501,9 +606,17 @@ export function StakeYourClaimUI() {
                     marker={marker}
                     metricsWall={metrics.wall}
                     cell={metrics.cellWidth}
-                    color={playerColor(Math.max(0, selectedPlayers.indexOf(marker.playerId)))}
-                    label={markerInitials([names.get(marker.playerId) ?? "?"])[0]}
-                    share={markers.filter((item) => item.cellIndex === marker.cellIndex).length}
+                    color={playerColor(
+                      Math.max(0, selectedPlayers.indexOf(marker.playerId)),
+                    )}
+                    label={
+                      markerInitials([names.get(marker.playerId) ?? "?"])[0]
+                    }
+                    share={
+                      markers.filter(
+                        (item) => item.cellIndex === marker.cellIndex,
+                      ).length
+                    }
                     borderColor={ink}
                   />
                 ))}
@@ -511,7 +624,11 @@ export function StakeYourClaimUI() {
                 frame?.showTally &&
                 payload.sections?.map((section) => {
                   if (!frame) return null;
-                  const markerHere = markers.find((marker) => marker.sectionId === section.id && marker.playerId === viewerId);
+                  const markerHere = markers.find(
+                    (marker) =>
+                      marker.sectionId === section.id &&
+                      marker.playerId === viewerId,
+                  );
                   const anchor = revealBadgeCell(
                     payload.cells,
                     payload.cols,
@@ -527,9 +644,14 @@ export function StakeYourClaimUI() {
                     points: section.points,
                   });
                   const width = Math.max(18, metrics.cellWidth - 4);
-                  const height = Math.max(16, Math.min(metrics.cellHeight - 4, copy.detail ? 34 : 22));
-                  const left = metrics.wall + anchor.col * metrics.cellWidth + 2;
-                  const top = metrics.wall + anchor.row * metrics.cellHeight + 2;
+                  const height = Math.max(
+                    16,
+                    Math.min(metrics.cellHeight - 4, copy.detail ? 34 : 22),
+                  );
+                  const left =
+                    metrics.wall + anchor.col * metrics.cellWidth + 2;
+                  const top =
+                    metrics.wall + anchor.row * metrics.cellHeight + 2;
                   return (
                     <View
                       key={`badge-${section.id}`}
@@ -555,7 +677,10 @@ export function StakeYourClaimUI() {
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.6}
-                        style={{ fontSize: copy.detail ? 12 : 14, lineHeight: copy.detail ? 14 : 16 }}
+                        style={{
+                          fontSize: copy.detail ? 12 : 14,
+                          lineHeight: copy.detail ? 14 : 16,
+                        }}
                       >
                         {copy.count}
                       </Text>
@@ -598,7 +723,10 @@ function ClaimMarker({
   share: number;
   borderColor: string;
 }) {
-  const diameter = Math.max(12, Math.min(share > 1 ? 16 : 24, Math.floor(cell * (share > 1 ? 0.36 : 0.58))));
+  const diameter = Math.max(
+    12,
+    Math.min(share > 1 ? 16 : 24, Math.floor(cell * (share > 1 ? 0.36 : 0.58))),
+  );
   const cx = metricsWall + (marker.col + 0.5 + marker.dx) * cell;
   const cy = metricsWall + (marker.row + 0.5 + marker.dy) * cell;
   return (
@@ -622,7 +750,10 @@ function ClaimMarker({
       <Text
         className="text-black font-black"
         style={{
-          fontSize: label.length > 1 ? Math.max(7, diameter * 0.32) : Math.max(9, diameter * 0.42),
+          fontSize:
+            label.length > 1
+              ? Math.max(7, diameter * 0.32)
+              : Math.max(9, diameter * 0.42),
         }}
       >
         {label.slice(0, 2)}
