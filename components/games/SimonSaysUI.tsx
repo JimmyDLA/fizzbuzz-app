@@ -2,6 +2,20 @@ import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSelector } from "react-redux";
 import { RootState } from "../../store/store";
+import {
+  SIMON_CENTER_BORDER,
+  SIMON_CENTER_COUNTDOWN_FONT,
+  SIMON_CENTER_DIAMETER,
+  SIMON_CENTER_LABEL_MIN_FONT,
+  SIMON_CENTER_TEXT_WIDTH,
+  SIMON_GO_PHASE_MS,
+  SIMON_PRACTICE_INPUT_SECONDS,
+  advancePracticeAfterGo,
+  advancePracticeAfterPlayback,
+  simonAcceptsTap,
+  simonCenterCue,
+  simonLabelFontSize,
+} from "../../utils/simonSays";
 import { playSimonSound } from "../../utils/sound";
 import { useGameData } from "./useGameData";
 
@@ -25,7 +39,7 @@ export function SimonSaysUI() {
 
   // Local state for Practice Mode
   const [localGameData, setLocalGameData] = useState<{
-    phase: "watch" | "input" | "gameOver";
+    phase: "watch" | "go" | "input" | "gameOver";
     sequence: number[];
     currentRound: number;
     progress: number;
@@ -40,7 +54,7 @@ export function SimonSaysUI() {
     isEliminated: false,
   });
 
-  const [localTimer, setLocalTimer] = useState(10);
+  const [localTimer, setLocalTimer] = useState(SIMON_PRACTICE_INPUT_SECONDS);
 
   const startLocalGame = () => {
     const firstColor = Math.floor(Math.random() * 4);
@@ -52,7 +66,7 @@ export function SimonSaysUI() {
       isWinner: false,
       isEliminated: false,
     });
-    setLocalTimer(10);
+    setLocalTimer(SIMON_PRACTICE_INPUT_SECONDS);
   };
 
   // Initialize local practice game
@@ -91,8 +105,15 @@ export function SimonSaysUI() {
         }
 
         if (isCancelled) return;
-        setLocalGameData((prev) => ({ ...prev, phase: "input", progress: 0 }));
-        setLocalTimer(10); // Reset round timer
+        // GO sits between playback and input. The input timer starts after it.
+        setLocalGameData((prev) => {
+          const next = advancePracticeAfterPlayback({
+            phase: prev.phase,
+            timerSeconds: SIMON_PRACTICE_INPUT_SECONDS,
+          });
+          if (next.phase === prev.phase) return prev;
+          return { ...prev, phase: next.phase, progress: 0 };
+        });
       };
 
       playLocalSequence();
@@ -102,6 +123,35 @@ export function SimonSaysUI() {
       };
     }
   }, [isPractice, localGameData.phase, localGameData.sequence]);
+
+  // Practice GO beat. Input, and its full local timer, start when this ends.
+  // The timer is reset in this same turn as the phase change, so the countdown
+  // never paints a leftover value from the previous round. Taps already matched
+  // during GO stay on the sequence.
+  useEffect(() => {
+    if (!isPractice || localGameData.phase !== "go") return;
+    const timeout = setTimeout(() => {
+      const next = advancePracticeAfterGo({
+        phase: "go",
+        timerSeconds: SIMON_PRACTICE_INPUT_SECONDS,
+      });
+      setLocalTimer(next.timerSeconds);
+      setLocalGameData((prev) => {
+        if (prev.phase !== "go") return prev;
+        const carried = advancePracticeAfterGo({
+          phase: prev.phase,
+          timerSeconds: next.timerSeconds,
+          progress: prev.progress,
+        });
+        return {
+          ...prev,
+          phase: carried.phase,
+          progress: carried.progress ?? prev.progress,
+        };
+      });
+    }, SIMON_GO_PHASE_MS);
+    return () => clearTimeout(timeout);
+  }, [isPractice, localGameData.phase]);
 
   // Local timer countdown for input phase in practice mode
   useEffect(() => {
@@ -169,7 +219,7 @@ export function SimonSaysUI() {
   }, [gameData?.phase, gameData?.sequence, isPractice]);
 
   const handleTap = (color: number) => {
-    if (gameData?.phase !== "input") return;
+    if (!simonAcceptsTap(gameData?.phase)) return;
     if (!gameData.activePlayers.includes(myPlayer?.id)) return;
 
     setActiveColorIndex(color);
@@ -179,7 +229,7 @@ export function SimonSaysUI() {
   };
 
   const handleLocalTap = (color: number) => {
-    if (localGameData.phase !== "input") return;
+    if (!simonAcceptsTap(localGameData.phase)) return;
 
     setActiveColorIndex(color);
     setTimeout(() => setActiveColorIndex(null), 150);
@@ -396,7 +446,7 @@ export function SimonSaysUI() {
                 activeOpacity={0.85}
                 delayPressIn={0}
                 onPress={() => displayTap(c.idx)}
-                disabled={displayPhase !== "input" || displayIsEliminated}
+                disabled={!simonAcceptsTap(displayPhase) || displayIsEliminated}
                 style={[
                   {
                     width: "48%",
@@ -424,10 +474,10 @@ export function SimonSaysUI() {
         <View
           style={{
             position: "absolute",
-            width: 86,
-            height: 86,
-            borderRadius: 43,
-            borderWidth: 6,
+            width: SIMON_CENTER_DIAMETER,
+            height: SIMON_CENTER_DIAMETER,
+            borderRadius: SIMON_CENTER_DIAMETER / 2,
+            borderWidth: SIMON_CENTER_BORDER,
             borderColor: "#09090b", // zinc-950
             backgroundColor: "#18181b", // zinc-900
             alignItems: "center",
@@ -439,11 +489,32 @@ export function SimonSaysUI() {
             elevation: 10,
           }}
         >
-          {displayPhase === "input" && (
-            <Text className="text-white text-3xl font-black font-mono">
-              {displayTimer}
-            </Text>
-          )}
+          {(() => {
+            // Rejoin uses this same mapping: the synced phase is the cue.
+            const cue = simonCenterCue(displayPhase, displayTimer);
+            if (cue.kind === "empty") return null;
+            const fontSize =
+              cue.kind === "label"
+                ? simonLabelFontSize(cue.text)
+                : SIMON_CENTER_COUNTDOWN_FONT;
+            return (
+              <Text
+                className={
+                  cue.kind === "countdown"
+                    ? "text-white font-black text-center font-mono"
+                    : "text-white font-black text-center"
+                }
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={
+                  cue.kind === "label" ? SIMON_CENTER_LABEL_MIN_FONT / fontSize : 1
+                }
+                style={{ width: SIMON_CENTER_TEXT_WIDTH, fontSize }}
+              >
+                {cue.text}
+              </Text>
+            );
+          })()}
         </View>
       </View>
 

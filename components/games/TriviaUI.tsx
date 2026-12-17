@@ -1,11 +1,13 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
 import {
+  LayoutChangeEvent,
   Modal,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSelector } from "react-redux";
@@ -15,7 +17,111 @@ import {
   startTriviaMusic,
   stopTriviaMusic,
 } from "../../utils/sound";
+import {
+  resolveTriviaQuestionCard,
+  TRIVIA_ANSWER_AREA_MIN_HEIGHT,
+  TRIVIA_CARD_BORDER,
+  TRIVIA_CARD_PADDING,
+  TRIVIA_COLUMN_PADDING_TOP,
+  TRIVIA_QUESTION_MARGIN,
+  TRIVIA_SCREEN_PADDING_X,
+  TRIVIA_TEXT_PADDING_X,
+  TRIVIA_TITLE_MARGIN,
+  triviaQuestionMaxCardHeight,
+  triviaQuestionTextWidth,
+} from "../../utils/triviaQuestionLayout";
 import { useGameData } from "./useGameData";
+
+function TriviaQuestionCard({
+  question,
+  windowWidth,
+  maxCardHeight,
+  isDark,
+}: {
+  question: string;
+  windowWidth: number;
+  maxCardHeight: number;
+  isDark: boolean;
+}) {
+  const [measuredTextHeight, setMeasuredTextHeight] = useState(0);
+  const questionCard = resolveTriviaQuestionCard({
+    question,
+    textWidth: triviaQuestionTextWidth(windowWidth),
+    maxCardHeight,
+    measuredTextHeight,
+  });
+
+  const onQuestionTextLayout = (event: LayoutChangeEvent) => {
+    const next = Math.ceil(event.nativeEvent.layout.height);
+    setMeasuredTextHeight((prev) => (prev === next ? prev : next));
+  };
+
+  const questionText = (
+    <Text
+      className="text-black font-black text-center"
+      style={{
+        width: "100%",
+        paddingHorizontal: TRIVIA_TEXT_PADDING_X,
+        fontSize: questionCard.fontSize,
+        lineHeight: questionCard.lineHeight,
+      }}
+      onLayout={onQuestionTextLayout}
+    >
+      {question}
+    </Text>
+  );
+
+  return (
+    <View
+      style={{
+        width: "100%",
+        position: "relative",
+        marginBottom: TRIVIA_QUESTION_MARGIN,
+        minHeight: questionCard.cardHeight,
+        height: questionCard.questionScrolls ? questionCard.cardHeight : undefined,
+        maxHeight: Number.isFinite(maxCardHeight) ? maxCardHeight : undefined,
+      }}
+    >
+      <View
+        style={[StyleSheet.absoluteFillObject, { borderRadius: 28 }]}
+        className={isDark ? "bg-white" : "bg-black"}
+      />
+      <View
+        style={{
+          width: "100%",
+          minHeight: questionCard.questionScrolls ? undefined : questionCard.cardHeight,
+          height: questionCard.questionScrolls ? "100%" : undefined,
+          borderRadius: 28,
+          borderWidth: TRIVIA_CARD_BORDER,
+          borderColor: isDark ? "#ffffff" : "#000000",
+          padding: TRIVIA_CARD_PADDING,
+          justifyContent: "center",
+          alignItems: "stretch",
+          overflow: questionCard.questionScrolls ? "hidden" : "visible",
+          transform: [{ translateY: -6 }, { translateX: -6 }],
+        }}
+        className={isDark ? "bg-yellow-500" : "bg-yellow-300"}
+      >
+        {questionCard.questionScrolls ? (
+          <ScrollView
+            style={{ flex: 1, width: "100%" }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: "center",
+              width: "100%",
+            }}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
+            {questionText}
+          </ScrollView>
+        ) : (
+          questionText
+        )}
+      </View>
+    </View>
+  );
+}
 
 export function TriviaUI() {
   const { timer, myPlayer, sendAction } = useGameData();
@@ -23,6 +129,9 @@ export function TriviaUI() {
   const isDark = theme === "dark";
   const [pressedIdx, setPressedIdx] = useState<number | null>(null);
   const [localTransitioning, setLocalTransitioning] = useState(false);
+  const [columnHeight, setColumnHeight] = useState(0);
+  const [titleHeight, setTitleHeight] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
 
   let gameData: any = {};
   try {
@@ -76,11 +185,35 @@ export function TriviaUI() {
     { bg: "bg-emerald-400" },
   ];
 
+  const question = gameData.question || "Fetching next question...";
+  const maxCardHeight =
+    columnHeight > 0
+      ? triviaQuestionMaxCardHeight(columnHeight, titleHeight)
+      : Number.POSITIVE_INFINITY;
+
+  const onColumnLayout = (event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    setColumnHeight((prev) => (prev === next ? prev : next));
+  };
+  const onTitleLayout = (event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    setTitleHeight((prev) => (prev === next ? prev : next));
+  };
+
   return (
-    <View className="flex-1 items-center pt-2 w-full px-6">
+    <View
+      className="flex-1 items-center w-full"
+      style={{
+        paddingTop: TRIVIA_COLUMN_PADDING_TOP,
+        paddingHorizontal: TRIVIA_SCREEN_PADDING_X,
+      }}
+      onLayout={onColumnLayout}
+    >
       <Text
-        className={`text-2xl font-black mb-4 text-center uppercase tracking-widest ${isDark ? "text-white" : "text-black"}`}
+        onLayout={onTitleLayout}
+        className={`text-2xl font-black text-center uppercase tracking-widest ${isDark ? "text-white" : "text-black"}`}
         style={{
+          marginBottom: TRIVIA_TITLE_MARGIN,
           textShadowColor: isDark ? "#ec4899" : "#facc15",
           textShadowOffset: { width: 2, height: 2 },
           textShadowRadius: 0,
@@ -94,41 +227,18 @@ export function TriviaUI() {
             : `TRIVIA RACE! (${(gameData.index ?? 0) + 1}/${gameData.total || 5})`}
       </Text>
 
-      {/* Question Card */}
-      <View style={styles.questionWrapper} className="mb-6">
-        {/* Card Shadow */}
-        <View
-          style={[StyleSheet.absoluteFillObject, { borderRadius: 28 }]}
-          className={isDark ? "bg-white" : "bg-black"}
-        />
-        {/* Card Body */}
-        <View
-          style={{
-            width: "100%",
-            height: "100%",
-            borderRadius: 28,
-            borderWidth: 4,
-            borderColor: isDark ? "#ffffff" : "#000000",
-            padding: 16,
-            justifyContent: "center",
-            alignItems: "center",
-            transform: [{ translateY: -6 }, { translateX: -6 }],
-          }}
-          className={isDark ? "bg-yellow-500" : "bg-yellow-300"}
-        >
-          <Text
-            className="text-black text-2xl font-black text-center leading-tight px-2"
-            adjustsFontSizeToFit
-            numberOfLines={4}
-          >
-            {gameData.question || "Fetching next question..."}
-          </Text>
-        </View>
-      </View>
+      <TriviaQuestionCard
+        key={`${question}\u0000${Math.round(windowWidth)}`}
+        question={question}
+        windowWidth={windowWidth}
+        maxCardHeight={maxCardHeight}
+        isDark={isDark}
+      />
 
       {/* Answer Options list */}
       <ScrollView
         className="w-full flex-1"
+        style={{ minHeight: TRIVIA_ANSWER_AREA_MIN_HEIGHT }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 10 }}
       >
@@ -293,11 +403,6 @@ export function TriviaUI() {
 }
 
 const styles = StyleSheet.create({
-  questionWrapper: {
-    width: "100%",
-    height: 140,
-    position: "relative",
-  },
   optionWrapper: {
     width: "100%",
     position: "relative",

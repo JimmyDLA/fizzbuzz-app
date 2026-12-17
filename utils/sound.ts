@@ -243,12 +243,10 @@ let bgMusicPlayer: any = null;
 function getBgMusicPlayer() {
   if (!bgMusicPlayer) {
     try {
-      bgMusicPlayer = createAudioPlayer(
-        require("../assets/sounds/background_music.m4a"),
-      );
+      bgMusicPlayer = createAudioPlayer(require("../assets/sounds/trim4.m4a"));
       if (bgMusicPlayer) {
         bgMusicPlayer.loop = true;
-        bgMusicPlayer.volume = 0.1;
+        bgMusicPlayer.volume = 0.9;
       }
     } catch (e) {
       console.log("[sound] Failed to initialize bg music player:", e);
@@ -262,7 +260,7 @@ export function startBackgroundMusic() {
     const p = getBgMusicPlayer();
     if (p) {
       p.loop = true;
-      p.volume = 0.1;
+      p.volume = 0.9;
       p.play();
     }
   } catch (e) {
