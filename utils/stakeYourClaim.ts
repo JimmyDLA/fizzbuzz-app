@@ -87,8 +87,18 @@ export const REVEAL_LABELS_AT_MS = 3100;
  * (rose, cyan, yellow, emerald). Claimed territory uses the lighter step.
  * Walls stay black in light mode and white in dark mode, matching card borders.
  */
-export const SECTION_FILLS = ["#fb7185", "#22d3ee", "#facc15", "#34d399"] as const;
-export const SECTION_CLAIM_FILLS = ["#fecdd3", "#cffafe", "#fef9c3", "#d1fae5"] as const;
+export const SECTION_FILLS = [
+  "#fb7185",
+  "#22d3ee",
+  "#facc15",
+  "#34d399",
+] as const;
+export const SECTION_CLAIM_FILLS = [
+  "#fecdd3",
+  "#cffafe",
+  "#fef9c3",
+  "#d1fae5",
+] as const;
 
 export const MARKER_COLORS = [
   "#f43f5e",
@@ -231,7 +241,10 @@ export function wallForCell(cell: number): number {
   return Math.min(preferred, maxWall);
 }
 
-export function boardPixelSize(metrics: BoardMetrics): { width: number; height: number } {
+export function boardPixelSize(metrics: BoardMetrics): {
+  width: number;
+  height: number;
+} {
   return {
     width: metrics.wall * 2 + metrics.cols * metrics.cellWidth,
     height: metrics.wall * 2 + metrics.rows * metrics.cellHeight,
@@ -261,7 +274,8 @@ export function fitClaimBoard(
   cols = GRID_COLS,
   rows = GRID_ROWS,
 ): BoardMetrics | null {
-  if (!(maxWidth >= 8) || !(maxHeight >= 8) || cols < 1 || rows < 1) return null;
+  if (!(maxWidth >= 8) || !(maxHeight >= 8) || cols < 1 || rows < 1)
+    return null;
   const maxCell = Math.floor(Math.min(maxWidth / cols, maxHeight / rows));
   for (let cell = maxCell; cell >= 1; cell--) {
     const wall = wallForCell(cell);
@@ -292,7 +306,10 @@ function ownedCells(
 }
 
 /** Gray rect for each cell. Internal walls are the black gaps between rects. */
-export function cellFaces(cells: readonly number[], metrics: BoardMetrics): CellFace[] {
+export function cellFaces(
+  cells: readonly number[],
+  metrics: BoardMetrics,
+): CellFace[] {
   const { cols, rows, cellWidth, cellHeight, wall } = metrics;
   const half = wall / 2;
   const faces: CellFace[] = [];
@@ -343,14 +360,24 @@ export function sectionAtPoint(
   if (col < 0 || row < 0 || col >= cols || row >= rows) return null;
   const index = row * cols + col;
   const sectionId = cells[index];
-  if (typeof sectionId !== "number" || !Number.isInteger(sectionId)) return null;
+  if (typeof sectionId !== "number" || !Number.isInteger(sectionId))
+    return null;
   const lx = localX - col * cellWidth;
   const ly = localY - row * cellHeight;
   const half = wall / 2;
   if (col > 0 && cells[index - 1] !== sectionId && lx < half) return null;
-  if (col + 1 < cols && cells[index + 1] !== sectionId && lx >= cellWidth - half) return null;
+  if (
+    col + 1 < cols &&
+    cells[index + 1] !== sectionId &&
+    lx >= cellWidth - half
+  )
+    return null;
   if (row > 0 && cells[index - cols] !== sectionId && ly < half) return null;
-  if (row + 1 < rows && cells[index + cols] !== sectionId && ly >= cellHeight - half) {
+  if (
+    row + 1 < rows &&
+    cells[index + cols] !== sectionId &&
+    ly >= cellHeight - half
+  ) {
     return null;
   }
   return sectionId;
@@ -392,9 +419,14 @@ export function claimLockAfterPayload(
   previousYourPick: number | null | undefined,
 ): { round: number; sectionId: number } | null {
   const holdsClaim =
-    payload.phase === "picking" || payload.phase === "reveal" || payload.phase === "gameover";
+    payload.phase === "picking" ||
+    payload.phase === "reveal" ||
+    payload.phase === "gameover";
   if (!holdsClaim) return null;
-  if (typeof payload.yourPick === "number" && Number.isInteger(payload.yourPick)) {
+  if (
+    typeof payload.yourPick === "number" &&
+    Number.isInteger(payload.yourPick)
+  ) {
     return { round: payload.round, sectionId: payload.yourPick };
   }
   if (typeof previousYourPick === "number") return null;
@@ -476,7 +508,10 @@ function nearestUnused(
     const dCol = owned[i].col - goalCol;
     const dRow = owned[i].row - goalRow;
     const distance = dCol * dCol + dRow * dRow;
-    if (distance < bestDistance || (distance === bestDistance && (best === -1 || i < best))) {
+    if (
+      distance < bestDistance ||
+      (distance === bestDistance && (best === -1 || i < best))
+    ) {
       bestDistance = distance;
       best = i;
     }
@@ -509,12 +544,17 @@ export function layoutClaimMarkers(
   const spanRow = Math.max(1, maxRow - minRow);
 
   const pin =
-    pinnedPlayerId && playerIds.includes(pinnedPlayerId) ? pinnedPlayerId : undefined;
-  const orderedIds = pin ? [pin, ...playerIds.filter((id) => id !== pin)] : playerIds.slice();
+    pinnedPlayerId && playerIds.includes(pinnedPlayerId)
+      ? pinnedPlayerId
+      : undefined;
+  const orderedIds = pin
+    ? [pin, ...playerIds.filter((id) => id !== pin)]
+    : playerIds.slice();
   const uniqueCount = Math.min(orderedIds.length, owned.length);
   const points = targetPoints(Math.max(1, uniqueCount - (pin ? 1 : 0)));
   const used = new Set<number>();
-  const assigned: { playerId: string; cellListIndex: number; slot: number }[] = [];
+  const assigned: { playerId: string; cellListIndex: number; slot: number }[] =
+    [];
 
   if (pin) {
     let avgCol = 0;
@@ -543,12 +583,23 @@ export function layoutClaimMarkers(
     );
     if (cellListIndex < 0) break;
     used.add(cellListIndex);
-    assigned.push({ playerId: orderedIds[assigned.length], cellListIndex, slot: 0 });
+    assigned.push({
+      playerId: orderedIds[assigned.length],
+      cellListIndex,
+      slot: 0,
+    });
   }
 
   if (orderedIds.length > assigned.length) {
-    const extras = spreadIndexes(orderedIds.length - assigned.length, owned.length);
-    for (let extra = 0; extra < extras.length && assigned.length < orderedIds.length; extra++) {
+    const extras = spreadIndexes(
+      orderedIds.length - assigned.length,
+      owned.length,
+    );
+    for (
+      let extra = 0;
+      extra < extras.length && assigned.length < orderedIds.length;
+      extra++
+    ) {
       const cellListIndex = extras[extra];
       let slot = 0;
       for (let i = 0; i < assigned.length; i++) {
@@ -564,14 +615,20 @@ export function layoutClaimMarkers(
 
   const shareByCell = new Map<number, number>();
   for (const item of assigned) {
-    shareByCell.set(item.cellListIndex, (shareByCell.get(item.cellListIndex) ?? 0) + 1);
+    shareByCell.set(
+      item.cellListIndex,
+      (shareByCell.get(item.cellListIndex) ?? 0) + 1,
+    );
   }
 
   return assigned.map((item) => {
     const share = shareByCell.get(item.cellListIndex) ?? 1;
-    const offsets = SLOT_OFFSETS[Math.min(share, SLOT_OFFSETS.length - 1)] ?? SLOT_OFFSETS[1];
+    const offsets =
+      SLOT_OFFSETS[Math.min(share, SLOT_OFFSETS.length - 1)] ?? SLOT_OFFSETS[1];
     const offset =
-      item.playerId === pinnedPlayerId ? { dx: 0, dy: 0 } : (offsets[item.slot] ?? { dx: 0, dy: 0 });
+      item.playerId === pinnedPlayerId
+        ? { dx: 0, dy: 0 }
+        : (offsets[item.slot] ?? { dx: 0, dy: 0 });
     const cell = owned[item.cellListIndex];
     return {
       playerId: item.playerId,
@@ -609,8 +666,13 @@ export function layoutAllClaimMarkers(
   }
   const placements: MarkerPlacement[] = [];
   for (const [sectionId, playerIds] of bySection) {
-    const pin = pinnedPlayerId && playerIds.includes(pinnedPlayerId) ? pinnedPlayerId : undefined;
-    placements.push(...layoutClaimMarkers(cells, cols, sectionId, playerIds, pin));
+    const pin =
+      pinnedPlayerId && playerIds.includes(pinnedPlayerId)
+        ? pinnedPlayerId
+        : undefined;
+    placements.push(
+      ...layoutClaimMarkers(cells, cols, sectionId, playerIds, pin),
+    );
   }
   return placements;
 }
@@ -640,7 +702,11 @@ export function visibleClaimMarkers(input: {
   }
   if (input.phase !== "reveal" && input.phase !== "gameover") return [];
   const picks: Record<string, number | null> = { ...(input.picks ?? {}) };
-  if (input.viewerId && input.viewerSection !== null && typeof picks[input.viewerId] !== "number") {
+  if (
+    input.viewerId &&
+    input.viewerSection !== null &&
+    typeof picks[input.viewerId] !== "number"
+  ) {
     picks[input.viewerId] = input.viewerSection;
   }
   return layoutAllClaimMarkers(
@@ -661,12 +727,16 @@ export function revealBadgeCell(
 ): OwnedCell | null {
   const owned = ownedCells(cells, cols, sectionId);
   if (owned.length === 0) return null;
-  const open = avoidCellIndex === null ? owned : owned.filter((cell) => cell.index !== avoidCellIndex);
+  const open =
+    avoidCellIndex === null
+      ? owned
+      : owned.filter((cell) => cell.index !== avoidCellIndex);
   const pool = open.length > 0 ? open : owned;
   let best = pool[0];
   for (let i = 1; i < pool.length; i++) {
     const cell = pool[i];
-    if (cell.row < best.row || (cell.row === best.row && cell.col < best.col)) best = cell;
+    if (cell.row < best.row || (cell.row === best.row && cell.col < best.col))
+      best = cell;
   }
   return best;
 }
@@ -684,9 +754,7 @@ export function revealBadgeCopy(input: {
     : Math.max(0, Math.round(input.cellCount * input.tally));
   return {
     count: String(shown),
-    detail: input.showLabels
-      ? `${sectionRankLabel(input.rank)} ${sectionPointsLabel(input.points)}`
-      : null,
+    detail: input.showLabels ? `${sectionPointsLabel(input.points)}` : null,
   };
 }
 
@@ -696,7 +764,8 @@ export function markerInitials(names: readonly string[]): string[] {
     return (trimmed[0] || "?").toUpperCase();
   });
   const counts = new Map<string, number>();
-  for (const letter of firsts) counts.set(letter, (counts.get(letter) ?? 0) + 1);
+  for (const letter of firsts)
+    counts.set(letter, (counts.get(letter) ?? 0) + 1);
   return names.map((name, index) => {
     const letter = firsts[index];
     if ((counts.get(letter) ?? 0) < 2) return letter;
@@ -714,7 +783,10 @@ function scoreOf(
   scores: Record<string, number>,
   players: readonly ClaimPlayer[],
 ): number {
-  if (Object.prototype.hasOwnProperty.call(scores, id) && typeof scores[id] === "number") {
+  if (
+    Object.prototype.hasOwnProperty.call(scores, id) &&
+    typeof scores[id] === "number"
+  ) {
     return scores[id];
   }
   const player = players.find((entry) => entry.id === id);
@@ -745,7 +817,10 @@ export function scoreChips(input: {
       const members = ids.map(
         (id) => input.players.find((player) => player.id === id) as ClaimPlayer,
       );
-      const score = ids.reduce((sum, id) => sum + scoreOf(id, input.scores, input.players), 0);
+      const score = ids.reduce(
+        (sum, id) => sum + scoreOf(id, input.scores, input.players),
+        0,
+      );
       return {
         key: `team-${index}`,
         label: members.map((member) => member.name).join(" & "),
@@ -758,10 +833,14 @@ export function scoreChips(input: {
     });
   }
 
-  const names = selected.map((id) => input.players.find((player) => player.id === id)?.name ?? "");
+  const names = selected.map(
+    (id) => input.players.find((player) => player.id === id)?.name ?? "",
+  );
   const shorts = markerInitials(names);
   return selected.map((id, index) => {
-    const player = input.players.find((entry) => entry.id === id) as ClaimPlayer;
+    const player = input.players.find(
+      (entry) => entry.id === id,
+    ) as ClaimPlayer;
     return {
       key: id,
       label: player.name,
@@ -798,7 +877,10 @@ export function sectionRankLabel(rank: number): string {
   return `#${rank}`;
 }
 
-export function revealFrame(elapsedMs: number, reduceMotion: boolean): RevealFrame {
+export function revealFrame(
+  elapsedMs: number,
+  reduceMotion: boolean,
+): RevealFrame {
   if (reduceMotion) return REVEAL_DONE;
   const elapsed = Math.max(0, elapsedMs);
   const linear =
@@ -806,7 +888,8 @@ export function revealFrame(elapsedMs: number, reduceMotion: boolean): RevealFra
       ? 0
       : elapsed >= REVEAL_TALLY_END_MS
         ? 1
-        : (elapsed - REVEAL_TALLY_START_MS) / (REVEAL_TALLY_END_MS - REVEAL_TALLY_START_MS);
+        : (elapsed - REVEAL_TALLY_START_MS) /
+          (REVEAL_TALLY_END_MS - REVEAL_TALLY_START_MS);
   const tally = 1 - (1 - linear) * (1 - linear);
   return {
     showGridLines: elapsed >= REVEAL_GRID_AT_MS,
@@ -856,7 +939,12 @@ function isSection(value: unknown): value is StakeSection {
   );
 }
 
-const PHASES: readonly StakePhase[] = ["intro", "picking", "reveal", "gameover"];
+const PHASES: readonly StakePhase[] = [
+  "intro",
+  "picking",
+  "reveal",
+  "gameover",
+];
 
 export function parseStakePayload(raw: unknown): StakePayload | null {
   if (typeof raw !== "string" || raw.length === 0) return null;
@@ -869,13 +957,24 @@ export function parseStakePayload(raw: unknown): StakePayload | null {
   if (!data || typeof data !== "object") return null;
   const record = data as Record<string, unknown>;
   if (record.game !== STAKE_YOUR_CLAIM) return null;
-  if (typeof record.phase !== "string" || !PHASES.includes(record.phase as StakePhase)) return null;
+  if (
+    typeof record.phase !== "string" ||
+    !PHASES.includes(record.phase as StakePhase)
+  )
+    return null;
   const phase = record.phase as StakePhase;
   const cols = record.cols;
   const rows = record.rows;
-  if (typeof cols !== "number" || typeof rows !== "number" || cols <= 0 || rows <= 0) return null;
+  if (
+    typeof cols !== "number" ||
+    typeof rows !== "number" ||
+    cols <= 0 ||
+    rows <= 0
+  )
+    return null;
   if (!Number.isInteger(cols) || !Number.isInteger(rows)) return null;
-  if (!Array.isArray(record.cells) || record.cells.length !== cols * rows) return null;
+  if (!Array.isArray(record.cells) || record.cells.length !== cols * rows)
+    return null;
   const cells: number[] = [];
   for (const value of record.cells) {
     if (typeof value !== "number" || !Number.isInteger(value)) return null;
@@ -887,7 +986,9 @@ export function parseStakePayload(raw: unknown): StakePayload | null {
       : null;
   const scores: Record<string, number> = {};
   if (record.scores && typeof record.scores === "object") {
-    for (const [key, value] of Object.entries(record.scores as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(
+      record.scores as Record<string, unknown>,
+    )) {
       scores[key] = typeof value === "number" ? value : 0;
     }
   }
@@ -911,14 +1012,19 @@ export function parseStakePayload(raw: unknown): StakePayload | null {
     }
     if (record.picks && typeof record.picks === "object") {
       const picks: Record<string, number | null> = {};
-      for (const [key, value] of Object.entries(record.picks as Record<string, unknown>)) {
-        picks[key] = typeof value === "number" && Number.isInteger(value) ? value : null;
+      for (const [key, value] of Object.entries(
+        record.picks as Record<string, unknown>,
+      )) {
+        picks[key] =
+          typeof value === "number" && Number.isInteger(value) ? value : null;
       }
       payload.picks = picks;
     }
     if (record.roundPoints && typeof record.roundPoints === "object") {
       const roundPoints: Record<string, number> = {};
-      for (const [key, value] of Object.entries(record.roundPoints as Record<string, unknown>)) {
+      for (const [key, value] of Object.entries(
+        record.roundPoints as Record<string, unknown>,
+      )) {
         roundPoints[key] = typeof value === "number" ? value : 0;
       }
       payload.roundPoints = roundPoints;
