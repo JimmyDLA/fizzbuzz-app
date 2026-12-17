@@ -132,10 +132,6 @@ export default function LobbyScreen() {
         </Text>
       </View>
 
-      <View className="px-6">
-        <RoundsPicker isHost={!!myPlayer?.isHost} />
-      </View>
-
       <ScrollView
         testID="lobby-player-list"
         className="flex-1 mb-6 px-6"
