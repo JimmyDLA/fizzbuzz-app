@@ -20,6 +20,7 @@ import {
   type ReturnLobbyPatch,
 } from '../utils/returnToLobby';
 import { readDrinkChains } from '../utils/shieldPass';
+import { colyseusEndpointForHost, resolveServerHost } from '../utils/serverUrl';
 import {
   DEV_AWARD_CARD,
   DEV_FORCE_BETTING,
@@ -42,17 +43,13 @@ import {
 
 
 
-const getHostIp = () => {
-  const manifestHost = Constants.expoConfig?.hostUri?.split(':')[0];
-  const experienceHost = Constants.experienceUrl?.split('//')[1]?.split(':')[0];
-  const debuggerHost = (Constants as any).debuggerHost?.split(':')[0];
-  const fallbackHost = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
-
-  return manifestHost || experienceHost || debuggerHost || fallbackHost;
-};
-
-const hostIp = getHostIp();
-const ENDPOINT = `ws://${hostIp}:2567`;
+const hostIp = resolveServerHost({
+  hostUri: Constants.expoConfig?.hostUri,
+  experienceUrl: Constants.experienceUrl,
+  debuggerHost: (Constants as any).debuggerHost,
+  platform: Platform.OS,
+});
+const ENDPOINT = colyseusEndpointForHost(hostIp);
 
 console.log(`[Colyseus] Connecting to endpoint: ${ENDPOINT}`);
 console.log(`[Colyseus] Detection Info: manifest=${Constants.expoConfig?.hostUri}, experience=${Constants.experienceUrl}, debugger=${(Constants as any).debuggerHost}`);

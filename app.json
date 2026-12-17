@@ -5,10 +5,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "fizzbuzz",
+    "scheme": ["fizzbuzz", "com.jimmydla.fizzbuzz"],
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "bundleIdentifier": "com.jimmydla.fizzbuzz",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -55,9 +56,13 @@
           "showMenuAtLaunch": false
         }
       ],
-      ["./plugins/withDeferGestures"],
+      [
+        "./plugins/withDeferGestures"
+      ],
       "expo-build-properties",
-      "expo-audio"
+      "expo-audio",
+      "expo-secure-store",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,
