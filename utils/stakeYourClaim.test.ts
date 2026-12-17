@@ -25,8 +25,15 @@ import {
   layoutAllClaimMarkers,
   layoutClaimMarkers,
   markerInitials,
+  PICK_STAKE_FADE_MS,
+  PICK_STAKE_HOLD_MS,
+  PICK_STAKE_LABEL,
+  PICK_STAKE_REDUCE_HOLD_MS,
+  PICK_STAKE_TOTAL_MS,
   parseStakePayload,
   pickMessage,
+  pickStakeCue,
+  pickStakeCueKey,
   revealBadgeCell,
   revealBadgeCopy,
   revealFrame,
@@ -137,6 +144,56 @@ export function runStakeYourClaimTests(): void {
   assertEqual(pickMessage(1.5), null, "fractional section is ignored");
   assertEqual(pickMessage(4), null, "section 4 is ignored");
   assertEqual(pickMessage(0)?.action, "pick", "pick action name");
+
+  assert(PICK_STAKE_TOTAL_MS < 2000, "the pick cue finishes in under 2 seconds");
+  assertEqual(PICK_STAKE_TOTAL_MS, PICK_STAKE_HOLD_MS + PICK_STAKE_FADE_MS, "hold plus fade is the cue");
+  assert(PICK_STAKE_REDUCE_HOLD_MS < 2000, "reduce motion hides the cue in under 2 seconds");
+  const cueStart = pickStakeCue({ phase: "picking", elapsedMs: 0, reduceMotion: false });
+  assertEqual(cueStart.visible, true, "picking shows the cue");
+  assertEqual(cueStart.text, PICK_STAKE_LABEL, "cue copy");
+  assertEqual(cueStart.text, "Pick a Stake", "cue reads Pick a Stake");
+  assertEqual(cueStart.opacity, 1, "the cue holds fully opaque");
+  assertEqual(cueStart.pointerEvents, "none", "the cue does not block taps");
+  const cueFade = pickStakeCue({
+    phase: "picking",
+    elapsedMs: PICK_STAKE_HOLD_MS + PICK_STAKE_FADE_MS / 2,
+    reduceMotion: false,
+  });
+  assertEqual(cueFade.visible, true, "the cue is still up during the fade");
+  assert(cueFade.opacity > 0 && cueFade.opacity < 1, "the cue fades");
+  assertEqual(cueFade.pointerEvents, "none", "a fading cue still does not block taps");
+  const cueDone = pickStakeCue({
+    phase: "picking",
+    elapsedMs: PICK_STAKE_TOTAL_MS,
+    reduceMotion: false,
+  });
+  assertEqual(cueDone.visible, false, "the cue is gone by 1.5 seconds");
+  assertEqual(
+    pickStakeCue({ phase: "reveal", elapsedMs: 200, reduceMotion: false }).visible,
+    false,
+    "leaving pick dismisses the cue immediately",
+  );
+  assertEqual(
+    pickStakeCue({ phase: "intro", elapsedMs: 0, reduceMotion: false }).visible,
+    false,
+    "intro does not show the cue",
+  );
+  const still = pickStakeCue({ phase: "picking", elapsedMs: 400, reduceMotion: true });
+  assertEqual(still.visible, true, "reduce motion shows the cue");
+  assertEqual(still.opacity, 1, "reduce motion does not fade");
+  assertEqual(
+    pickStakeCue({
+      phase: "picking",
+      elapsedMs: PICK_STAKE_REDUCE_HOLD_MS,
+      reduceMotion: true,
+    }).visible,
+    false,
+    "reduce motion hides the cue cleanly",
+  );
+  assertEqual(pickStakeCueKey("picking", 1), "picking:1", "round 1 starts a cue");
+  assertEqual(pickStakeCueKey("picking", 2), "picking:2", "round 2 starts a new cue");
+  assert(pickStakeCueKey("picking", 1) !== pickStakeCueKey("picking", 2), "each pick round re-triggers");
+  assertEqual(pickStakeCueKey("reveal", 1), null, "reveal does not keep a cue clock");
   assertEqual(pickMessage(3)?.sectionId, 3, "section 3 is a claim");
 
   const openClaim = {

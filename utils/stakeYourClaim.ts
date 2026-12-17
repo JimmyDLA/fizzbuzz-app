@@ -21,6 +21,53 @@ export const GRID_ROWS = 12;
 export const SECTION_COUNT = 4;
 export const ROUND_COUNT = 4;
 export const PICK_SECONDS = 10;
+/** Cue shown at the start of every pick phase. */
+export const PICK_STAKE_LABEL = "Pick a Stake";
+/** Fully opaque beat before the fade. */
+export const PICK_STAKE_HOLD_MS = 650;
+/** Fade length. Hold plus fade stays under 2 seconds. */
+export const PICK_STAKE_FADE_MS = 850;
+export const PICK_STAKE_TOTAL_MS = PICK_STAKE_HOLD_MS + PICK_STAKE_FADE_MS;
+/** Reduce Motion holds the cue still, then hides it with no fade. */
+export const PICK_STAKE_REDUCE_HOLD_MS = 900;
+
+export interface PickStakeCue {
+  text: typeof PICK_STAKE_LABEL;
+  opacity: number;
+  pointerEvents: "none";
+  visible: boolean;
+}
+
+/**
+ * "Pick a Stake" at the start of picking. A phase change hides it immediately.
+ * `pickStakeCueKey` changes every round so the clock starts over.
+ */
+export function pickStakeCue(input: {
+  phase: string;
+  elapsedMs: number;
+  reduceMotion: boolean;
+}): PickStakeCue {
+  const cue: PickStakeCue = {
+    text: PICK_STAKE_LABEL,
+    opacity: 0,
+    pointerEvents: "none",
+    visible: false,
+  };
+  if (input.phase !== "picking") return cue;
+  const elapsed = Math.max(0, input.elapsedMs);
+  if (input.reduceMotion) {
+    const visible = elapsed < PICK_STAKE_REDUCE_HOLD_MS;
+    return { ...cue, opacity: visible ? 1 : 0, visible };
+  }
+  if (elapsed >= PICK_STAKE_TOTAL_MS) return cue;
+  if (elapsed <= PICK_STAKE_HOLD_MS) return { ...cue, opacity: 1, visible: true };
+  const fade = (elapsed - PICK_STAKE_HOLD_MS) / PICK_STAKE_FADE_MS;
+  return { ...cue, opacity: 1 - fade, visible: true };
+}
+
+export function pickStakeCueKey(phase: string, round: number): string | null {
+  return phase === "picking" ? `picking:${round}` : null;
+}
 /**
  * Server reveal window. Grid lines, the cell count, rank badges, and claim
  * markers are spaced across it so the last beat still has time to be read.

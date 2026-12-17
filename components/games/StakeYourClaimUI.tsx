@@ -14,8 +14,11 @@ import {
   cellLineInk,
   claimBlockedAfterReconnect,
   claimLockAfterPayload,
+  PICK_STAKE_TOTAL_MS,
   fitClaimBoard,
   markerInitials,
+  pickStakeCue,
+  pickStakeCueKey,
   pickMessage,
   playerColor,
   revealFrame,
@@ -298,6 +301,7 @@ export function StakeYourClaimUI() {
   );
   const [blockedRound, setBlockedRound] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [cueElapsed, setCueElapsed] = useState(0);
   const previousYourPick = useRef<number | null | undefined>(undefined);
   const lockRef = useRef<{ round: number; sectionId: number } | null>(null);
   const namedViewer = players.find(
@@ -379,6 +383,24 @@ export function StakeYourClaimUI() {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [payload?.phase, payload?.round, reduceMotion]);
+
+  const cueKey = pickStakeCueKey(payload?.phase ?? "", payload?.round ?? 0);
+  useEffect(() => {
+    if (!cueKey) {
+      setCueElapsed(0);
+      return;
+    }
+    const started = Date.now();
+    setCueElapsed(0);
+    let frame = 0;
+    const tick = () => {
+      const next = Date.now() - started;
+      setCueElapsed(next);
+      if (next < PICK_STAKE_TOTAL_MS) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [cueKey]);
 
   const metrics = useMemo(() => {
     const framePad = 8;
@@ -699,9 +721,82 @@ export function StakeYourClaimUI() {
                   );
                 })}
             </Pressable>
+            <PickStakeOverlay
+              cue={pickStakeCue({
+                phase: payload.phase,
+                elapsedMs: cueElapsed,
+                reduceMotion,
+              })}
+              width={pixels.width}
+              height={pixels.height}
+            />
           </View>
         )}
       </View>
+    </View>
+  );
+}
+
+const OUTLINE = [
+  [-3, 0],
+  [3, 0],
+  [0, -3],
+  [0, 3],
+  [-2, -2],
+  [2, -2],
+  [-2, 2],
+  [2, 2],
+] as const;
+
+function PickStakeOverlay({
+  cue,
+  width,
+  height,
+}: {
+  cue: { text: string; opacity: number; visible: boolean; pointerEvents: "none" };
+  width: number;
+  height: number;
+}) {
+  if (!cue.visible) return null;
+  const type = {
+    fontSize: Math.max(28, Math.min(42, width * 0.12)),
+    fontWeight: "900" as const,
+    letterSpacing: 0.5,
+    textAlign: "center" as const,
+    textTransform: "none" as const,
+  };
+  return (
+    <View
+      pointerEvents={cue.pointerEvents}
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        width,
+        height,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 12,
+        opacity: cue.opacity,
+      }}
+    >
+      {OUTLINE.map(([x, y]) => (
+        <Text
+          key={`${x}:${y}`}
+          pointerEvents="none"
+          style={{
+            ...type,
+            position: "absolute",
+            color: "#000000",
+            transform: [{ translateX: x }, { translateY: y }],
+          }}
+        >
+          {cue.text}
+        </Text>
+      ))}
+      <Text pointerEvents="none" className="font-black" style={{ ...type, color: "#ffffff" }}>
+        {cue.text}
+      </Text>
     </View>
   );
 }
