@@ -526,13 +526,6 @@ export function StakeYourClaimUI() {
       >
         {payload ? `ROUND ${payload.round}/${payload.rounds}` : "ROUND"}
       </Text>
-      {/* {status !== "" && (
-        <Text
-          className={`text-center font-black text-[11px] uppercase tracking-widest mt-0.5 ${isDark ? "text-zinc-300" : "text-black/70"}`}
-        >
-          {status}
-        </Text>
-      )} */}
       <View className="mt-2">
         <ScoreBar
           chips={chips}
