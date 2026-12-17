@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import { colyseusService } from "../store/colyseusService";
+import { STAKE_YOUR_CLAIM } from "../utils/miniGameCatalog";
 import { BalloonInflateUI } from "./games/BalloonInflateUI";
 import { CycloneUI } from "./games/CycloneUI";
 import { HotPotatoUI } from "./games/HotPotatoUI";
@@ -13,6 +14,7 @@ import { RockPaperScissorsUI } from "./games/RockPaperScissorsUI";
 import { ScrabbleUI } from "./games/ScrabbleUI";
 import { ScreenPaintingUI } from "./games/ScreenPaintingUI";
 import { SimonSaysUI } from "./games/SimonSaysUI";
+import { StakeYourClaimUI } from "./games/StakeYourClaimUI";
 import { TappingRaceUI } from "./games/TappingRaceUI";
 import { TriviaUI } from "./games/TriviaUI";
 import { GameProvider } from "./games/useGameData";
@@ -73,6 +75,8 @@ export function PracticeModal({
         return <ScreenPaintingUI />;
       case "Perfection":
         return <PerfectionUI />;
+      case STAKE_YOUR_CLAIM:
+        return <StakeYourClaimUI />;
       default:
         return null;
     }
