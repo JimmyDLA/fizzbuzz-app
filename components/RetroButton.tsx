@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -20,7 +21,19 @@ interface RetroButtonProps {
   shadowColorClass?: string;
   disabled?: boolean;
   accessibilityState?: { disabled?: boolean };
+  accessibilityLabel?: string;
   style?: ViewStyle;
+  /** Black (or another) label. Existing buttons keep today's white labels when this is omitted. */
+  labelColorClass?: string;
+  subtitle?: string;
+  /** Face height. The hard shadow adds `offset` below and to the right. */
+  faceHeight?: number;
+  titleFontSize?: number;
+  numberOfLines?: number;
+  letterSpacing?: number;
+  /** Dimmed while another action is in progress. */
+  dimmed?: boolean;
+  loading?: boolean;
 }
 
 export function RetroButton({
@@ -32,7 +45,16 @@ export function RetroButton({
   shadowColorClass = "bg-black",
   disabled = false,
   accessibilityState,
+  accessibilityLabel,
   style,
+  labelColorClass,
+  subtitle,
+  faceHeight,
+  titleFontSize,
+  numberOfLines = 1,
+  letterSpacing,
+  dimmed = false,
+  loading = false,
 }: RetroButtonProps) {
   const [isPressed, setIsPressed] = useState(false);
   const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
@@ -57,7 +79,7 @@ export function RetroButton({
       : shadowColorClass;
 
   const handlePressIn = () => {
-    if (disabled) return;
+    if (disabled || loading) return;
     setIsPressed(true);
     playClickSound();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -68,16 +90,18 @@ export function RetroButton({
   };
 
   // Determine text color based on theme and variant
-  const textColorClass = isDark
-    ? variant === "neutral"
-      ? "text-white"
-      : "text-black"
-    : variant === "neutral"
-      ? "text-black"
-      : "text-white";
+  const textColorClass = labelColorClass
+    ? labelColorClass
+    : isDark
+      ? variant === "neutral"
+        ? "text-white"
+        : "text-black"
+      : variant === "neutral"
+        ? "text-black"
+        : "text-white";
 
   const textShadowStyle =
-    variant === "neutral" || isDark ? {} : styles.textShadow;
+    labelColorClass || variant === "neutral" || isDark ? {} : styles.textShadow;
 
   const sizeConfig = {
     sm: {
@@ -112,18 +136,104 @@ export function RetroButton({
     },
   }[size];
 
+  const face = faceHeight ?? sizeConfig.height;
+  const fontSize = titleFontSize ?? sizeConfig.fontSize;
+  const spinnerColor = textColorClass === "text-white" ? "#ffffff" : "#000000";
+  const inactive = disabled || loading;
+
+  const label = loading ? (
+    <ActivityIndicator color={spinnerColor} />
+  ) : (
+    <>
+      <Text
+        className={`${textColorClass} ${subtitle ? "font-black text-center" : sizeConfig.textClass} text-center`}
+        style={[
+          { fontSize, fontWeight: "900", letterSpacing },
+          textShadowStyle,
+        ]}
+        numberOfLines={numberOfLines}
+      >
+        {title}
+      </Text>
+      {subtitle ? (
+        <Text
+          className={`${textColorClass} font-black uppercase text-center`}
+          style={{ fontSize: 12, marginTop: 7, letterSpacing: 0.7, fontWeight: "900" }}
+          numberOfLines={1}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+    </>
+  );
+
+  // Subtitle and custom face heights need to grow with Dynamic Type.
+  // The original absolute layout stays for every existing button.
+  if (subtitle || faceHeight) {
+    return (
+      <TouchableOpacity
+        activeOpacity={1}
+        delayPressIn={0}
+        disabled={inactive}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityState={accessibilityState ?? { disabled: inactive, busy: loading }}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={inactive ? undefined : onPress}
+        style={[{ width: "100%", marginBottom: sizeConfig.marginBottom, opacity: dimmed ? 0.5 : 1 }, style]}
+      >
+        <View style={{ minHeight: face }}>
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: sizeConfig.offset,
+              left: sizeConfig.offset,
+              right: -sizeConfig.offset,
+              bottom: -sizeConfig.offset,
+              borderRadius: sizeConfig.borderRadius,
+            }}
+            className={activeShadowColorClass}
+          />
+          <View
+            style={{
+              minHeight: face,
+              borderRadius: sizeConfig.borderRadius,
+              borderWidth: sizeConfig.borderWidth,
+              borderColor: isDark ? "#ffffff" : "#000000",
+              alignItems: "center",
+              justifyContent: "center",
+              paddingHorizontal: sizeConfig.paddingHorizontal,
+              paddingVertical: 8,
+              transform: [
+                { translateY: !isPressed ? -sizeConfig.offset : 0 },
+                { translateX: !isPressed ? -sizeConfig.offset : 0 },
+              ],
+            }}
+            className={selectedColorClass}
+          >
+            {label}
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+
   return (
     <TouchableOpacity
       activeOpacity={1}
       delayPressIn={0}
-      disabled={disabled}
-      accessibilityState={accessibilityState ?? { disabled }}
+      disabled={inactive}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState ?? { disabled: inactive, busy: loading }}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      onPress={disabled ? undefined : onPress}
-      style={[{ width: "100%", marginBottom: sizeConfig.marginBottom }, style]}
+      onPress={inactive ? undefined : onPress}
+      style={[{ width: "100%", marginBottom: sizeConfig.marginBottom, opacity: dimmed ? 0.5 : 1 }, style]}
     >
-      <View style={{ height: sizeConfig.height, position: "relative", width: "100%" }}>
+      <View style={{ height: face, position: "relative", width: "100%" }}>
         {/* Shadow block offset */}
         <View
           style={[StyleSheet.absoluteFillObject, { borderRadius: sizeConfig.borderRadius }]}
@@ -148,13 +258,7 @@ export function RetroButton({
           ]}
           className={selectedColorClass}
         >
-          <Text
-            className={`${textColorClass} ${sizeConfig.textClass} text-center`}
-            style={[{ fontSize: sizeConfig.fontSize, fontWeight: "900" }, textShadowStyle]}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
+          {label}
         </View>
       </View>
     </TouchableOpacity>
