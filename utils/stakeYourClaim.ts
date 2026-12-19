@@ -754,9 +754,7 @@ export function revealBadgeCopy(input: {
     : Math.max(0, Math.round(input.cellCount * input.tally));
   return {
     count: String(shown),
-    detail: input.showLabels
-      ? `${sectionRankLabel(input.rank)} ${sectionPointsLabel(input.points)}`
-      : null,
+    detail: input.showLabels ? `${sectionPointsLabel(input.points)}` : null,
   };
 }
 

@@ -151,6 +151,11 @@ export interface LobbyErrorNotice {
   message: string;
 }
 
+export interface ServerShutdownNotice {
+  message: string;
+  graceMs: number | null;
+}
+
 /** A Wild Card or Respin is in the server's private card lock. Ready must not be sent. */
 export interface WheelHold {
   cardId: string;
@@ -205,6 +210,11 @@ const initialState = {
   readyCount: null as number | null,
   connectedCount: null as number | null,
   lobbyError: null as LobbyErrorNotice | null,
+  /**
+   * Set when the server broadcasts `server_shutting_down`.
+   * Kept after `resetMatch` so the disconnect is explained on the home screen.
+   */
+  serverShutdownNotice: null as ServerShutdownNotice | null,
   wheelHold: null as WheelHold | null,
   /**
    * Server `LobbyState.wheelLanded`.
@@ -457,6 +467,12 @@ export const lobbySlice = createSlice({
     clearLobbyError: (state) => {
       state.lobbyError = null;
     },
+    setServerShutdownNotice: (state, action: PayloadAction<ServerShutdownNotice>) => {
+      state.serverShutdownNotice = action.payload;
+    },
+    clearServerShutdownNotice: (state) => {
+      state.serverShutdownNotice = null;
+    },
     setWheelHold: (state, action) => {
       state.wheelHold = action.payload;
     },
@@ -557,6 +573,8 @@ export const {
   setConnectedCount,
   setLobbyError,
   clearLobbyError,
+  setServerShutdownNotice,
+  clearServerShutdownNotice,
   setWheelHold,
   clearWheelHold,
   setWheelLanded,
