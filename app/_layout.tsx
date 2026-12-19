@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { Provider } from "react-redux";
 import { CardErrorToast } from "../components/CardErrorToast";
+import { ServerShutdownBanner } from "../components/ServerShutdownBanner";
 import "../global.css";
 import { useReduceMotion } from "../hooks/useReduceMotion";
 import { authSession } from "../store/authSession";
@@ -54,6 +55,7 @@ export default function RootLayout() {
           <Stack.Screen name="podium" />
         </Stack>
         <CardErrorToast />
+        <ServerShutdownBanner />
         <StatusBar style="auto" />
       </Provider>
     </GestureHandlerRootView>

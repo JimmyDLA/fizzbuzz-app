@@ -1,8 +1,7 @@
 import type { Room } from '@colyseus/sdk';
 import * as Colyseus from '@colyseus/sdk';
 import Constants from 'expo-constants';
-import { Platform } from 'react-native';
-import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, setSessionId, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout, acceptReturnToLobby } from './lobbySlice';
+import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, setSessionId, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setServerShutdownNotice, clearServerShutdownNotice, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout, acceptReturnToLobby } from './lobbySlice';
 import type { BettingPayoutEvent, BettingPayoutReason, BettingRoundEvent, CardUsedEvent } from './lobbySlice';
 import { store } from './store';
 import { readServerBettingFlag } from '../utils/betting';
@@ -20,7 +19,11 @@ import {
   type ReturnLobbyPatch,
 } from '../utils/returnToLobby';
 import { readDrinkChains } from '../utils/shieldPass';
-import { colyseusEndpointForHost, resolveServerHost } from '../utils/serverUrl';
+import { resolveAppServerUrls } from '../utils/appServerUrl';
+import {
+  SERVER_SHUTTING_DOWN,
+  readServerShuttingDown,
+} from '../utils/serverShutdown';
 import {
   DEV_AWARD_CARD,
   DEV_FORCE_BETTING,
@@ -43,16 +46,27 @@ import {
 
 
 
-const hostIp = resolveServerHost({
-  hostUri: Constants.expoConfig?.hostUri,
-  experienceUrl: Constants.experienceUrl,
-  debuggerHost: (Constants as any).debuggerHost,
-  platform: Platform.OS,
-});
-const ENDPOINT = colyseusEndpointForHost(hostIp);
+let client: Colyseus.Client | null = null;
+/** True after `server_shutting_down` until the matching `onLeave` finishes. */
+let serverShutdownActive = false;
 
-console.log(`[Colyseus] Connecting to endpoint: ${ENDPOINT}`);
-console.log(`[Colyseus] Detection Info: manifest=${Constants.expoConfig?.hostUri}, experience=${Constants.experienceUrl}, debugger=${(Constants as any).debuggerHost}`);
+function getClient(): Colyseus.Client {
+  if (client) return client;
+  const urls = resolveAppServerUrls();
+  console.log(`[Colyseus] Connecting to endpoint: ${urls.socketUrl}`);
+  console.log(`[Colyseus] Detection Info: manifest=${Constants.expoConfig?.hostUri}, experience=${Constants.experienceUrl}, debugger=${(Constants as any).debuggerHost}`);
+  client = new Colyseus.Client(urls.socketUrl);
+  return client;
+}
+
+function noteServerShuttingDown(room: { reconnection?: { enabled: boolean } }, payload: unknown) {
+  const notice = readServerShuttingDown(payload);
+  serverShutdownActive = true;
+  if (room.reconnection) {
+    room.reconnection.enabled = false;
+  }
+  store.dispatch(setServerShutdownNotice(notice));
+}
 
 const BETTING_PAYOUT_REASONS: BettingPayoutReason[] = ["payout", "no-action", "aborted", "unresolved"];
 
@@ -94,7 +108,6 @@ const readBettingPayout = (event: any): BettingPayoutEvent => {
   };
 };
 
-const client = new Colyseus.Client(ENDPOINT);
 let currentRoom: Room | null = null;
 let practiceRoom: Room | null = null;
 /**
@@ -447,7 +460,8 @@ export const colyseusService = {
   async connectAsHost(playerName: string) {
     try {
       clearGameOverHandoff();
-      currentRoom = await client.create("lobby", { name: playerName });
+      store.dispatch(clearServerShutdownNotice());
+      currentRoom = await getClient().create("lobby", { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
     } catch (e: any) {
@@ -459,7 +473,8 @@ export const colyseusService = {
   async connectAsJoin(roomId: string, playerName: string) {
     try {
       clearGameOverHandoff();
-      currentRoom = await client.joinById(roomId, { name: playerName });
+      store.dispatch(clearServerShutdownNotice());
+      currentRoom = await getClient().joinById(roomId, { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
     } catch (e: any) {
@@ -709,6 +724,11 @@ export const colyseusService = {
       noteDevWheelStarted();
     });
 
+    room.onMessage(SERVER_SHUTTING_DOWN, (payload: unknown) => {
+      console.log(`[Colyseus] ${SERVER_SHUTTING_DOWN}:`, payload);
+      noteServerShuttingDown(room, payload);
+    });
+
     room.onMessage("LobbyError", (event: { code?: string; message?: string }) => {
       const code = typeof event?.code === "string" ? event.code : "";
       if (!code) return;
@@ -834,7 +854,9 @@ export const colyseusService = {
       currentRoom = null;
       clearDevAckTimer();
       endWheelHold();
-      if (gameOverActive) {
+      const shuttingDown = serverShutdownActive;
+      serverShutdownActive = false;
+      if (gameOverActive && !shuttingDown) {
         // openPodium already opened the podium. Replacing it again remounts the screen.
         if (gameOverPayload) {
           store.dispatch(setGameOver(gameOverPayload));
@@ -846,7 +868,8 @@ export const colyseusService = {
 
       store.dispatch(resetMatch());
 
-      // Imperative routing to home screen when connection dies
+      // Imperative routing to home screen when connection dies.
+      // A shutdown notice stays in the store so home can still explain the drop.
       import('expo-router').then(({ router }) => {
         if (router.canGoBack() || true) {
           router.replace('/');
@@ -877,7 +900,7 @@ export const colyseusService = {
 
   async joinPractice(category: string, playerName: string) {
     try {
-      practiceRoom = await client.create("practice_room", { category, name: playerName });
+      practiceRoom = await getClient().create("practice_room", { category, name: playerName });
       this.setupPracticeRoomListeners(practiceRoom);
       return practiceRoom?.roomId;
     } catch (e: any) {
@@ -925,6 +948,11 @@ export const colyseusService = {
 
     room.onStateChange((state: any) => {
       updatePracticeState(state);
+    });
+
+    room.onMessage(SERVER_SHUTTING_DOWN, (payload: unknown) => {
+      console.log(`[Colyseus] practice ${SERVER_SHUTTING_DOWN}:`, payload);
+      noteServerShuttingDown(room, payload);
     });
 
     room.onLeave(() => {
