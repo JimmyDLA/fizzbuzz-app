@@ -437,7 +437,7 @@ export function runStakeYourClaimTests(): void {
     points: 5,
   });
   assertEqual(countingCopy.count, "20", "the count animates");
-  assertEqual(countingCopy.detail, null, "rank waits during the count");
+  assertEqual(countingCopy.detail, null, "points wait during the count");
   const combinedCopy = revealBadgeCopy({
     cellCount: 40,
     tally: 1,
@@ -446,7 +446,40 @@ export function runStakeYourClaimTests(): void {
     points: 5,
   });
   assertEqual(combinedCopy.count, "40", "the final cell count stays on the badge");
-  assertEqual(combinedCopy.detail, "#1 +5", "rank and points share the badge");
+  assertEqual(combinedCopy.detail, "+5", "the badge shows the points");
+  assertEqual(
+    revealBadgeCopy({
+      cellCount: 24,
+      tally: 1,
+      showLabels: true,
+      rank: 2,
+      points: 3,
+    }).detail,
+    "+3",
+    "rank 2 badge is points only",
+  );
+  assertEqual(
+    revealBadgeCopy({
+      cellCount: 18,
+      tally: 1,
+      showLabels: true,
+      rank: 3,
+      points: 2,
+    }).detail,
+    "+2",
+    "rank 3 badge is points only",
+  );
+  assertEqual(
+    revealBadgeCopy({
+      cellCount: 14,
+      tally: 1,
+      showLabels: true,
+      rank: 4,
+      points: 1,
+    }).detail,
+    "+1",
+    "rank 4 badge is points only",
+  );
 
   const skipped = revealFrame(0, true);
   assertEqual(skipped.showGridLines, true, "reduce motion shows the squares");
