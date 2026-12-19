@@ -1,19 +1,36 @@
 import * as SecureStore from "expo-secure-store";
-import Constants from "expo-constants";
 import { Platform } from "react-native";
-import { createAuthClient } from "../utils/authApi";
+import { AuthRequestError, createAuthClient, type AuthClient } from "../utils/authApi";
 import { createAuthSessionController, type AuthSessionController } from "../utils/authSession";
 import { createKeyValueSessionStorage, memorySessionStorage } from "../utils/sessionStorage";
-import { colyseusEndpointForHost, httpBaseFromSocketUrl, resolveServerHost } from "../utils/serverUrl";
+import { resolveAppServerUrls } from "../utils/appServerUrl";
 
-function httpBaseUrl(): string {
-  const host = resolveServerHost({
-    hostUri: Constants.expoConfig?.hostUri,
-    experienceUrl: Constants.experienceUrl,
-    debuggerHost: (Constants as { debuggerHost?: string }).debuggerHost,
-    platform: Platform.OS,
-  });
-  return httpBaseFromSocketUrl(colyseusEndpointForHost(host));
+function missingServerAuthClient(message: string): AuthClient {
+  const fail = async (): Promise<never> => {
+    throw new AuthRequestError("NETWORK", message, 0);
+  };
+  return {
+    signup: fail,
+    login: fail,
+    google: fail,
+    apple: fail,
+    forgotPassword: fail,
+    resetPassword: fail,
+    me: fail,
+    logout: fail,
+  };
+}
+
+function createConfiguredAuthClient(): AuthClient {
+  try {
+    return createAuthClient({ baseUrl: resolveAppServerUrls().httpUrl });
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "This build has no server URL. Set EXPO_PUBLIC_SERVER_URL and rebuild.";
+    return missingServerAuthClient(message);
+  }
 }
 
 function deviceStorage() {
@@ -39,7 +56,7 @@ function deviceStorage() {
   });
 }
 
-export const authClient = createAuthClient({ baseUrl: httpBaseUrl() });
+export const authClient = createConfiguredAuthClient();
 
 export const authSession: AuthSessionController = createAuthSessionController({
   storage: deviceStorage(),
