@@ -1,15 +1,18 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
-import { AuthRequestError, createAuthClient, type AuthClient } from "../utils/authApi";
+import { AuthRequestError, type AuthClient } from "../utils/authApi";
 import { createAuthSessionController, type AuthSessionController } from "../utils/authSession";
 import { createKeyValueSessionStorage, memorySessionStorage } from "../utils/sessionStorage";
-import { resolveAppServerUrls } from "../utils/appServerUrl";
 import { createSupabaseSessionBridge, type SupabaseSessionBridge } from "../utils/supabaseSession";
 
-function missingServerAuthClient(message: string): AuthClient {
+function removedServerAuthClient(): AuthClient {
   const fail = async (): Promise<never> => {
-    throw new AuthRequestError("NETWORK", message, 0);
+    throw new AuthRequestError(
+      "NETWORK",
+      "Single Player sign-in uses Supabase Auth.",
+      0,
+    );
   };
   return {
     signup: fail,
@@ -19,20 +22,8 @@ function missingServerAuthClient(message: string): AuthClient {
     forgotPassword: fail,
     resetPassword: fail,
     me: fail,
-    logout: fail,
+    logout: async () => {},
   };
-}
-
-function createConfiguredAuthClient(): AuthClient {
-  try {
-    return createAuthClient({ baseUrl: resolveAppServerUrls().httpUrl });
-  } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "This build has no server URL. Set EXPO_PUBLIC_SERVER_URL and rebuild.";
-    return missingServerAuthClient(message);
-  }
 }
 
 function deviceStorage() {
@@ -58,11 +49,9 @@ function deviceStorage() {
   });
 }
 
-export const authClient = createConfiguredAuthClient();
-
 const localSession: AuthSessionController = createAuthSessionController({
   storage: deviceStorage(),
-  client: authClient,
+  client: removedServerAuthClient(),
 });
 
 function createConfiguredSupabaseBridge(): SupabaseSessionBridge | null {
@@ -90,12 +79,15 @@ export const authSession: AuthSessionController = {
   },
   async hydrate() {
     if (supabaseBridge) {
-      const restored = await supabaseBridge.restore();
-      if (restored) return restored;
+      return supabaseBridge.restore();
     }
     return localSession.hydrate();
   },
   async adopt(session) {
+    if (supabaseBridge) {
+      const restored = await supabaseBridge.restore();
+      if (restored) return restored;
+    }
     return localSession.adopt(session);
   },
   async signOut() {

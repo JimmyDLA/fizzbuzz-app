@@ -45,6 +45,8 @@ export const EMAIL_EXISTS_LINK = "Log in";
 export const EMAIL_EXISTS_TAIL = "instead.";
 export const INVALID_CREDENTIALS_MESSAGE = "Email or password is incorrect.";
 export const FORGOT_PASSWORD_MESSAGE = "Check your email for a reset link.";
+export const CONFIRM_EMAIL_MESSAGE = "Check your email to confirm your account.";
+export const EMAIL_NOT_CONFIRMED_MESSAGE = "Confirm your email before logging in.";
 export const PASSWORD_UPDATED_MESSAGE = "Password updated.";
 export const RESET_LINK_INVALID_MESSAGE = "This reset link is invalid or has expired.";
 export const OAUTH_ERROR_MESSAGE = "COULDN'T SIGN IN. CHECK YOUR CONNECTION AND TRY AGAIN.";
@@ -245,6 +247,7 @@ export type EmailExistsError = {
 
 export type FormSubmitResult =
   | { type: "success"; token: string; user: AuthUser; next: typeof SINGLE_HOME_ROUTE }
+  | { type: "confirm"; message: typeof CONFIRM_EMAIL_MESSAGE }
   | { type: "fields"; errors: FieldErrors; emailExists?: EmailExistsError }
   | { type: "message"; message: string }
   | { type: "banner"; message: string };
@@ -278,6 +281,9 @@ export function presentAuthError(error: unknown): FormSubmitResult {
     if (error.code === "INVALID_CREDENTIALS") {
       return { type: "message", message: error.message || INVALID_CREDENTIALS_MESSAGE };
     }
+    if (error.code === "EMAIL_NOT_CONFIRMED") {
+      return { type: "message", message: error.message || EMAIL_NOT_CONFIRMED_MESSAGE };
+    }
     const fields = fieldErrorForCode(error.code, error.message);
     if (fields) return { type: "fields", errors: fields };
     if (error.code === "INVALID_OR_EXPIRED_TOKEN") {
@@ -298,7 +304,9 @@ export function presentAuthError(error: unknown): FormSubmitResult {
 export async function runEmailSignup(input: {
   email: string;
   password: string;
-  signup: (body: { email: string; password: string }) => Promise<{ token: string; user: AuthUser }>;
+  signup: (
+    body: { email: string; password: string },
+  ) => Promise<{ token: string; user: AuthUser } | { confirm: true }>;
 }): Promise<FormSubmitResult> {
   const errors = validateSignup(input.email, input.password);
   if (errors.email || errors.password) return { type: "fields", errors };
@@ -307,6 +315,7 @@ export async function runEmailSignup(input: {
       email: normalizeEmail(input.email),
       password: input.password,
     });
+    if ("confirm" in session) return { type: "confirm", message: CONFIRM_EMAIL_MESSAGE };
     return { type: "success", ...session, next: SINGLE_HOME_ROUTE };
   } catch (error) {
     return presentAuthError(error);
