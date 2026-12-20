@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { AppState, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { Provider } from "react-redux";
@@ -9,7 +9,8 @@ import { CardErrorToast } from "../components/CardErrorToast";
 import { ServerShutdownBanner } from "../components/ServerShutdownBanner";
 import "../global.css";
 import { useReduceMotion } from "../hooks/useReduceMotion";
-import { authSession } from "../store/authSession";
+import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
+import { authSession, startSupabaseAutoRefresh } from "../store/authSession";
 import { store } from "../store/store";
 import { stackAnimation } from "../utils/modeSelect";
 
@@ -22,6 +23,21 @@ export default function RootLayout() {
 
   useEffect(() => {
     void authSession.hydrate();
+    const stopRefresh = startSupabaseAutoRefresh();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (!isSupabaseConfigured()) return;
+      try {
+        const client = getSupabaseClient();
+        if (state === "active") void client.auth.startAutoRefresh();
+        else void client.auth.stopAutoRefresh();
+      } catch {
+        // Missing Supabase env must not crash startup.
+      }
+    });
+    return () => {
+      stopRefresh();
+      subscription.remove();
+    };
   }, []);
 
   return (
