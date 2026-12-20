@@ -3,7 +3,9 @@ import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
 import { colyseusService } from "../store/colyseusService";
 import { store } from "../store/store";
 import {
+  DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE,
   SIGN_IN_AGAIN_MESSAGE,
+  isDisplayNameNotAllowedJoinError,
   onlineJoinErrorMessage,
   resolveOnlineAccessToken,
 } from "../utils/matchmaking";
@@ -14,6 +16,7 @@ export type MatchmakingJoinState =
   | { status: "joined" }
   | { status: "auth"; message: typeof SIGN_IN_AGAIN_MESSAGE }
   | { status: "cooldown"; message: string; remainingMs: number; cooldownUntil: number }
+  | { status: "display_name"; message: typeof DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE }
   | { status: "error"; message: string };
 
 export function useOnlineMatchmaking() {
@@ -58,6 +61,13 @@ export function useOnlineMatchmaking() {
           message: onlineJoinErrorMessage(error),
           remainingMs: cooldown.remainingMs,
           cooldownUntil: cooldown.cooldownUntil,
+        });
+        return;
+      }
+      if (isDisplayNameNotAllowedJoinError(error)) {
+        setJoinState({
+          status: "display_name",
+          message: DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE,
         });
         return;
       }

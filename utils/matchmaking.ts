@@ -7,6 +7,11 @@ export const ONLINE_ROOM_NAME = "online";
 export const ONLINE_MIN_PLAYERS = 3;
 export const ONLINE_MAX_PLAYERS = 12;
 export const SIGN_IN_AGAIN_MESSAGE = "Please sign in again";
+export const DISPLAY_NAME_NOT_ALLOWED_CODE = "DISPLAY_NAME_NOT_ALLOWED";
+/** Shown when OnlineRoom.onAuth rejects the saved profile name. Never repeats the word. */
+export const DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE =
+  "Your display name isn't allowed. Please update it in your Profile.";
+export const SINGLE_HOME_RENAME_ROUTE = "/single/home?rename=1";
 export const TOKEN_REFRESH_SKEW_MS = 60_000;
 export const COUNTDOWN_TICK_MS = 100;
 export const COUNTDOWN_CANCELLED_EVENT = "countdown_cancelled";
@@ -162,14 +167,40 @@ export function countdownCancelledCopy(reason: string | null | undefined): strin
   return `Countdown cancelled: ${trimmed}`;
 }
 
+function joinErrorText(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return "";
+}
+
+function joinErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+  const record = error as { code?: unknown; data?: unknown };
+  if (typeof record.code === "string" && record.code.trim()) return record.code.trim();
+  if (record.data && typeof record.data === "object") {
+    const nested = (record.data as { code?: unknown }).code;
+    if (typeof nested === "string" && nested.trim()) return nested.trim();
+  }
+  return null;
+}
+
+/** True when OnlineRoom.onAuth rejected the saved display name. */
+export function isDisplayNameNotAllowedJoinError(error: unknown): boolean {
+  const code = joinErrorCode(error);
+  if (code === DISPLAY_NAME_NOT_ALLOWED_CODE) return true;
+  const message = joinErrorText(error);
+  return /DISPLAY_NAME_NOT_ALLOWED/i.test(message) || /display name isn't allowed/i.test(message);
+}
+
 export function onlineJoinErrorMessage(error: unknown): string {
-  const raw =
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-        ? error
-        : "";
-  const message = raw.trim();
+  if (isDisplayNameNotAllowedJoinError(error)) {
+    return DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE;
+  }
+  const message = joinErrorText(error).trim();
   if (!message) return "Could not join a match. Try again.";
   if (/please sign in again/i.test(message) || /AUTH_(REQUIRED|EXPIRED|INVALID)/i.test(message)) {
     return SIGN_IN_AGAIN_MESSAGE;

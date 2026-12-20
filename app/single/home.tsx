@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,10 +19,12 @@ import { useOnlineHub } from "../../hooks/useOnlineHub";
 
 export default function SinglePlayerHomeScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ rename?: string }>();
   const onBack = useScreenBack(MODE_SELECT_ROUTE, "replace");
   const hub = useOnlineHub();
   const [addOpen, setAddOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [autoEditName, setAutoEditName] = useState(false);
   const [selectedFriend, setSelectedFriend] = useState<FriendListItem | null>(null);
   const [friendStats, setFriendStats] = useState<StatsRow | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -32,6 +34,18 @@ export default function SinglePlayerHomeScreen() {
     if (!hub.ready) return;
     if (!hub.session) router.replace("/single" as never);
   }, [hub.ready, hub.session, router]);
+
+  useEffect(() => {
+    if (params.rename !== "1") return;
+    if (!hub.profile) return;
+    if (needsDisplayNameOnboarding(hub.profile)) {
+      router.setParams({ rename: "" });
+      return;
+    }
+    setProfileOpen(true);
+    setAutoEditName(true);
+    router.setParams({ rename: "" });
+  }, [hub.profile, params.rename, router]);
 
   useEffect(() => {
     if (!selectedFriend) {
@@ -115,10 +129,15 @@ export default function SinglePlayerHomeScreen() {
         visible={profileOpen}
         displayName={displayName}
         displayNameUpdatedAt={hub.profile?.display_name_updated_at}
+        displayNameConfirmed={hub.profile?.display_name_confirmed}
+        autoEditName={autoEditName}
         avatarColor={avatarColor}
         stats={stats}
         busy={signingOut || savingName}
-        onClose={() => setProfileOpen(false)}
+        onClose={() => {
+          setProfileOpen(false);
+          setAutoEditName(false);
+        }}
         onSignOut={() => {
           void signOut();
         }}

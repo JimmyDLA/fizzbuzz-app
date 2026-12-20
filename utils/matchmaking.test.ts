@@ -3,13 +3,17 @@ import {
   COUNTDOWN_TICK_MS,
   ONLINE_MAX_PLAYERS,
   ONLINE_MIN_PLAYERS,
+  DISPLAY_NAME_NOT_ALLOWED_CODE,
+  DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE,
   ONLINE_ROOM_NAME,
   SIGN_IN_AGAIN_MESSAGE,
+  SINGLE_HOME_RENAME_ROUTE,
   TOKEN_REFRESH_SKEW_MS,
   buildOnlineJoinOptions,
   countdownCancelledCopy,
   countdownSecondsRemaining,
   deriveMatchmakingStatus,
+  isDisplayNameNotAllowedJoinError,
   matchExitRoute,
   matchLobbyRoute,
   needMorePlayersLabel,
@@ -139,6 +143,42 @@ export async function runMatchmakingTests(): Promise<void> {
     onlineJoinErrorMessage(new Error("USER_BANNED: You are banned.")),
     "You are banned.",
     "ban message is shown",
+  );
+
+  const blockedJoin = new Error(
+    `${DISPLAY_NAME_NOT_ALLOWED_CODE}: That display name isn't allowed. Please pick a new display name.`,
+  );
+  assertEqual(isDisplayNameNotAllowedJoinError(blockedJoin), true, "coded join rejection is detected");
+  assertEqual(
+    onlineJoinErrorMessage(blockedJoin),
+    DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE,
+    "join rejection uses the friendly profile prompt",
+  );
+  assertEqual(
+    onlineJoinErrorMessage(blockedJoin).toLowerCase().includes("fuck"),
+    false,
+    "join rejection copy never repeats a blocked word",
+  );
+  assertEqual(
+    isDisplayNameNotAllowedJoinError({ code: DISPLAY_NAME_NOT_ALLOWED_CODE, message: "nope" }),
+    true,
+    "error.code DISPLAY_NAME_NOT_ALLOWED is detected",
+  );
+  assertEqual(
+    isDisplayNameNotAllowedJoinError(new Error(DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE)),
+    true,
+    "friendly join copy without a code is still detected",
+  );
+  assertEqual(
+    isDisplayNameNotAllowedJoinError(new Error("USER_BANNED: You are banned.")),
+    false,
+    "other join errors are not display-name rejections",
+  );
+  assertEqual(SINGLE_HOME_RENAME_ROUTE, "/single/home?rename=1", "rename route opens home profile");
+  assertEqual(
+    DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE,
+    "Your display name isn't allowed. Please update it in your Profile.",
+    "join copy matches the ON-15 contract",
   );
 
   const connecting = deriveMatchmakingStatus({
