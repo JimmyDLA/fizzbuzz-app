@@ -9,6 +9,7 @@ import {
   reportPlayer,
   type ReportReason,
 } from "../../utils/moderation";
+import { noteOnlineReportSent } from "../../utils/onlineAnalytics";
 import { HubSheet, SheetAction } from "../online-hub/HubSheet";
 
 export function ReportPlayerSheet({
@@ -53,6 +54,7 @@ export function ReportPlayerSheet({
         reason,
         note,
       });
+      noteOnlineReportSent();
       setSuccess(true);
     } catch (caught) {
       setError(reportErrorMessage(caught));

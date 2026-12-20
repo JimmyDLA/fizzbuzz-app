@@ -12,6 +12,7 @@ import {
 } from "./authApi";
 import { storedSessionFromSupabase } from "./supabaseSession";
 import type { StoredSession } from "./sessionStorage";
+import { noteOnlineSignIn } from "./onlineAnalytics";
 
 export const CONFIRM_EMAIL_MESSAGE = "Check your email to confirm your account.";
 export const EMAIL_NOT_CONFIRMED_MESSAGE = "Confirm your email before logging in.";
@@ -319,9 +320,11 @@ export async function signUpWithEmail(
     });
     throwIfError(error);
     if (data.session) {
+      const session = await afterSession(data.session, data.user, display_name, supabase);
+      noteOnlineSignIn("email");
       return {
         kind: "session",
-        session: await afterSession(data.session, data.user, display_name, supabase),
+        session,
       };
     }
     if (data.user) {
@@ -344,7 +347,9 @@ export async function signInWithEmail(
       password: input.password,
     });
     throwIfError(error);
-    return afterSession(data.session, data.user, null, supabase);
+    const session = await afterSession(data.session, data.user, null, supabase);
+    noteOnlineSignIn("email");
+    return session;
   } catch (error) {
     throw mapSupabaseAuthError(error);
   }
@@ -361,7 +366,9 @@ export async function signInWithGoogleIdToken(
       token: idToken,
     });
     throwIfError(error);
-    return afterSession(data.session, data.user, null, supabase);
+    const session = await afterSession(data.session, data.user, null, supabase);
+    noteOnlineSignIn("google");
+    return session;
   } catch (error) {
     throw mapSupabaseAuthError(error);
   }
@@ -384,12 +391,14 @@ export async function signInWithAppleIdToken(
       nonce: input.nonce,
     });
     throwIfError(error);
-    return afterSession(
+    const session = await afterSession(
       data.session,
       data.user,
       displayNameFromApple(input.fullName) ?? input.email ?? null,
       supabase,
     );
+    noteOnlineSignIn("apple");
+    return session;
   } catch (error) {
     throw mapSupabaseAuthError(error);
   }
