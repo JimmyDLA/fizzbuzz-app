@@ -1,9 +1,11 @@
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
 import { AuthRequestError, createAuthClient, type AuthClient } from "../utils/authApi";
 import { createAuthSessionController, type AuthSessionController } from "../utils/authSession";
 import { createKeyValueSessionStorage, memorySessionStorage } from "../utils/sessionStorage";
 import { resolveAppServerUrls } from "../utils/appServerUrl";
+import { createSupabaseSessionBridge, type SupabaseSessionBridge } from "../utils/supabaseSession";
 
 function missingServerAuthClient(message: string): AuthClient {
   const fail = async (): Promise<never> => {
@@ -58,7 +60,61 @@ function deviceStorage() {
 
 export const authClient = createConfiguredAuthClient();
 
-export const authSession: AuthSessionController = createAuthSessionController({
+const localSession: AuthSessionController = createAuthSessionController({
   storage: deviceStorage(),
   client: authClient,
 });
+
+function createConfiguredSupabaseBridge(): SupabaseSessionBridge | null {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    return createSupabaseSessionBridge(getSupabaseClient().auth);
+  } catch {
+    return null;
+  }
+}
+
+const supabaseBridge = createConfiguredSupabaseBridge();
+
+export const authSession: AuthSessionController = {
+  getSnapshot() {
+    return supabaseBridge?.getSnapshot() ?? localSession.getSnapshot();
+  },
+  subscribe(listener) {
+    const unsubscribeLocal = localSession.subscribe(listener);
+    const unsubscribeSupabase = supabaseBridge?.subscribe(listener);
+    return () => {
+      unsubscribeLocal();
+      unsubscribeSupabase?.();
+    };
+  },
+  async hydrate() {
+    if (supabaseBridge) {
+      const restored = await supabaseBridge.restore();
+      if (restored) return restored;
+    }
+    return localSession.hydrate();
+  },
+  async adopt(session) {
+    return localSession.adopt(session);
+  },
+  async signOut() {
+    if (supabaseBridge) {
+      await supabaseBridge.signOut();
+    }
+    return localSession.signOut();
+  },
+};
+
+export function startSupabaseAutoRefresh(): () => void {
+  if (!isSupabaseConfigured()) return () => {};
+  try {
+    const client = getSupabaseClient();
+    void client.auth.startAutoRefresh();
+    return () => {
+      void client.auth.stopAutoRefresh();
+    };
+  } catch {
+    return () => {};
+  }
+}
