@@ -42,6 +42,7 @@ import { RetroButton } from "../components/RetroButton";
 import { RoundBadge } from "../components/RoundBadge";
 import { memphisShapes } from "../constants/theme";
 import { useMatchRoute } from "../hooks/useMatchRoute";
+import { useOnlineNameMask } from "../hooks/useOnlineNameMask";
 import { colyseusService } from "../store/colyseusService";
 import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
 import { hasUsableCopy, readEarnedRounds } from "../utils/cardRound";
@@ -75,6 +76,7 @@ export default function GameScreen() {
 
   const players: any[] = reduxPlayers || [];
   const myPlayer = findLocalPlayer(players, sessionId, playerName);
+  const { visibleName } = useOnlineNameMask();
   const isReady = myPlayer?.isReady || false;
   const selectedPlayersList: any[] = selectedPlayers || [];
   const amISelected = selectedPlayersList.includes(myPlayer?.id) || false;
@@ -323,14 +325,14 @@ export default function GameScreen() {
                     {fx.turbo && (
                       <View className="bg-cyan-400 border border-black px-2.5 py-1 rounded-full">
                         <Text className="text-black font-black text-[10px] uppercase">
-                          {p.name} (TURBO)
+                          {visibleName(p)} (TURBO)
                         </Text>
                       </View>
                     )}
                     {fx.doublePoints && (
                       <View className="bg-amber-400 border border-black px-2.5 py-1 rounded-full">
                         <Text className="text-black font-black text-[10px] uppercase">
-                          {p.name} (DOUBLE POINTS)
+                          {visibleName(p)} (DOUBLE POINTS)
                         </Text>
                       </View>
                     )}
@@ -725,7 +727,7 @@ export default function GameScreen() {
                             activeOpacity={0.8}
                           >
                             <Text className="text-white font-black text-sm uppercase">
-                              PASS {passDrinkPhrase(drinksToPass)} TO {p.name}
+                              PASS {passDrinkPhrase(drinksToPass)} TO {visibleName(p)}
                             </Text>
                           </TouchableOpacity>
                         ))}
@@ -786,7 +788,7 @@ export default function GameScreen() {
                               className="bg-red-500 border-2 border-black px-3.5 py-1 rounded-full shadow-[2px_2px_0px_0px_#000] flex-row items-center gap-1.5"
                             >
                               <Text className="text-white font-black text-xs uppercase tracking-wider">
-                                {p.name}
+                                {visibleName(p)}
                               </Text>
                               {pDrinks > 1 && (
                                 <View className="bg-yellow-400 px-1.5 py-0.5 rounded-md border border-black">

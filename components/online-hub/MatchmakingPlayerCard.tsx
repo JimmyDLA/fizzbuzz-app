@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { Text, View } from "react-native";
 import { displayInitial } from "../../utils/friends";
 import { HardShadow, HUB_CYAN, HUB_EMERALD, HUB_YELLOW } from "./chrome";
@@ -11,12 +12,14 @@ export function MatchmakingPlayerCard({
   isReady,
   deadlineLabel,
   deadlineUrgent,
+  actions,
 }: {
   name: string;
   isMe: boolean;
   isReady: boolean;
   deadlineLabel?: string | null;
   deadlineUrgent?: boolean;
+  actions?: ReactNode;
 }) {
   const timerCopy = deadlineLabel ? `, ${deadlineLabel} left to ready` : "";
   return (
@@ -77,6 +80,7 @@ export function MatchmakingPlayerCard({
               </View>
             ) : null}
           </View>
+          {actions ? <View style={{ marginLeft: 8 }}>{actions}</View> : null}
           <View style={{ marginLeft: 8, alignItems: "flex-end", gap: 4 }}>
             <View
               style={{

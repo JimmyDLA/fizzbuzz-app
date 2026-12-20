@@ -12,6 +12,10 @@ export const ONLINE_IDLE_KICK_CODE = 4011;
 export const ONLINE_IDLE_KICK_REASON = "idle";
 export const IDLE_KICK_EVENT = "idle_kick";
 export const REQUEUE_COOLDOWN_CODE = "REQUEUE_COOLDOWN";
+export const REPORT_COOLDOWN_CODE = "REPORT_COOLDOWN";
+export const REPORT_COOLDOWN_TITLE = "You're on a short cooldown";
+export const REPORT_COOLDOWN_MESSAGE =
+  "This account is on a short cooldown after several reports. Try again later.";
 export const FAILED_TO_RECONNECT_CODE = 4003;
 export const CONSENTED_LEAVE_CODE = 4000;
 export const ONLINE_STARTING_SCORE = 5;
@@ -139,18 +143,21 @@ function errorText(error: unknown): string {
   return "";
 }
 
-/** Parse `REQUEUE_COOLDOWN` from a join rejection, including remainingMs / cooldownUntil. */
-export function parseRequeueCooldown(error: unknown, nowMs = Date.now()): RequeueCooldown | null {
+function errorHasCode(error: unknown, code: string): boolean {
   const message = errorText(error);
-  if (!/REQUEUE_COOLDOWN/i.test(message) && !(error && typeof error === "object" && (error as { code?: unknown }).code === REQUEUE_COOLDOWN_CODE)) {
-    const data = error && typeof error === "object" ? (error as { data?: unknown }).data : null;
-    if (!data || typeof data !== "object" || (data as { code?: unknown }).code !== REQUEUE_COOLDOWN_CODE) {
-      return null;
-    }
-  }
+  if (new RegExp(code, "i").test(message)) return true;
+  if (error && typeof error === "object" && (error as { code?: unknown }).code === code) return true;
+  const data = error && typeof error === "object" ? (error as { data?: unknown }).data : null;
+  return Boolean(data && typeof data === "object" && (data as { code?: unknown }).code === code);
+}
 
+function parseJoinCooldown(error: unknown, code: string, nowMs: number): RequeueCooldown | null {
+  if (!errorHasCode(error, code)) return null;
+
+  const message = errorText(error);
   const remainingMatch = message.match(/remainingMs\s*=\s*(\d+)/i);
   const untilMatch = message.match(/cooldownUntil\s*=\s*(\d+)/i);
+  const retryMatch = message.match(/retryAfterSec\s*=\s*(\d+)/i);
   let remainingMs = remainingMatch ? Number(remainingMatch[1]) : NaN;
   let cooldownUntil = untilMatch ? Number(untilMatch[1]) : NaN;
 
@@ -161,6 +168,13 @@ export function parseRequeueCooldown(error: unknown, nowMs = Date.now()): Requeu
   if (!Number.isFinite(cooldownUntil) && extras) {
     cooldownUntil = readFiniteNumber(extras.cooldownUntil) ?? NaN;
   }
+  if (!Number.isFinite(remainingMs) && retryMatch) {
+    remainingMs = Number(retryMatch[1]) * 1000;
+  }
+  if (!Number.isFinite(remainingMs) && extras) {
+    const retryAfterSec = readFiniteNumber(extras.retryAfterSec);
+    if (retryAfterSec != null) remainingMs = retryAfterSec * 1000;
+  }
 
   if (!Number.isFinite(remainingMs) || remainingMs < 0) {
     remainingMs = Number.isFinite(cooldownUntil) ? Math.max(0, cooldownUntil - nowMs) : 0;
@@ -170,6 +184,16 @@ export function parseRequeueCooldown(error: unknown, nowMs = Date.now()): Requeu
   }
   remainingMs = Math.max(0, Math.min(remainingMs, Math.max(0, cooldownUntil - nowMs)));
   return { remainingMs, cooldownUntil };
+}
+
+/** Parse `REQUEUE_COOLDOWN` from a join rejection, including remainingMs / cooldownUntil. */
+export function parseRequeueCooldown(error: unknown, nowMs = Date.now()): RequeueCooldown | null {
+  return parseJoinCooldown(error, REQUEUE_COOLDOWN_CODE, nowMs);
+}
+
+/** Parse `REPORT_COOLDOWN` from OnlineRoom.onAuth, including remainingMs / cooldownUntil / retryAfterSec. */
+export function parseReportCooldown(error: unknown, nowMs = Date.now()): RequeueCooldown | null {
+  return parseJoinCooldown(error, REPORT_COOLDOWN_CODE, nowMs);
 }
 
 export function cooldownRemainingMs(

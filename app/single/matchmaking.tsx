@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import { HubBackdrop } from "../../components/online-hub/HubBackdrop";
 import { MatchmakingPlayerCard } from "../../components/online-hub/MatchmakingPlayerCard";
+import { PlayerModerationActions } from "../../components/moderation/PlayerModerationActions";
 import { MatchmakingStatusCard } from "../../components/online-hub/MatchmakingStatusCard";
 import { MatchmakingTopBar } from "../../components/online-hub/MatchmakingTopBar";
 import { HardShadow, HUB_CYAN, HUB_EMERALD, HUB_YELLOW } from "../../components/online-hub/chrome";
@@ -12,6 +13,7 @@ import { RetroButton } from "../../components/RetroButton";
 import { useOnlineMatchmaking } from "../../hooks/useOnlineMatchmaking";
 import { colyseusService } from "../../store/colyseusService";
 import { RootState } from "../../store/store";
+import { useOnlineNameMask } from "../../hooks/useOnlineNameMask";
 import { findLocalPlayer } from "../../utils/localPlayer";
 import {
   COUNTDOWN_TICK_MS,
@@ -24,6 +26,7 @@ import {
   deriveMatchmakingStatus,
 } from "../../utils/matchmaking";
 import {
+  REPORT_COOLDOWN_TITLE,
   SINGLE_PRACTICE_ROUTE,
   cooldownRemainingMs,
   formatCooldownCountdown,
@@ -48,6 +51,7 @@ export default function MatchmakingScreen() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [waitingSinceMs, setWaitingSinceMs] = useState<number | null>(null);
   const myPlayer = findLocalPlayer(players, sessionId, playerName);
+  const { visibleName } = useOnlineNameMask();
   const isReady = !!myPlayer?.isReady;
   const connecting = joinState.status === "connecting";
 
@@ -86,13 +90,22 @@ export default function MatchmakingScreen() {
       readyDeadlineAt: player.readyDeadlineAt ?? 0,
     }),
   );
-  const cooldownLeft = cooldownRemainingMs(requeueCooldownUntil, nowMs);
+  const cooldownUntil =
+    joinState.status === "cooldown" ? joinState.cooldownUntil : requeueCooldownUntil;
+  const cooldownLeft = cooldownRemainingMs(cooldownUntil, nowMs);
 
   useEffect(() => {
-    if (startsAt <= 0 && !anyDeadline && cooldownLeft <= 0 && waitingSinceMs == null) return;
+    if (
+      startsAt <= 0 &&
+      !anyDeadline &&
+      cooldownLeft <= 0 &&
+      waitingSinceMs == null &&
+      joinState.status !== "cooldown"
+    )
+      return;
     const timer = setInterval(() => setNowMs(Date.now()), COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
-  }, [startsAt, anyDeadline, cooldownLeft, waitingSinceMs]);
+  }, [startsAt, anyDeadline, cooldownLeft, waitingSinceMs, joinState.status]);
 
   useEffect(() => {
     if (joinState.status !== "joined") return;
@@ -162,7 +175,7 @@ export default function MatchmakingScreen() {
               }}
             >
               <Text className="text-black font-black uppercase text-center" style={{ fontSize: 22 }}>
-                You were removed for not readying up
+                {joinState.kind === "report" ? REPORT_COOLDOWN_TITLE : "You were removed for not readying up"}
               </Text>
               <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 10 }}>
                 {joinState.message}
@@ -360,11 +373,19 @@ export default function MatchmakingScreen() {
                     return (
                       <MatchmakingPlayerCard
                         key={player.id}
-                        name={player.name}
+                        name={visibleName(player)}
                         isMe={player.id === myPlayer?.id}
                         isReady={!!player.isReady}
                         deadlineLabel={showDeadline ? formatReadyDeadline(remaining) : null}
                         deadlineUrgent={showDeadline && isReadyDeadlineUrgent(remaining)}
+                        actions={
+                          <PlayerModerationActions
+                            userId={player.userId}
+                            displayName={player.name}
+                            isSelf={player.id === myPlayer?.id}
+                            compact
+                          />
+                        }
                       />
                     );
                   })

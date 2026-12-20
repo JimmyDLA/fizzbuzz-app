@@ -178,6 +178,7 @@ export default function PodiumScreen() {
           sessionId={sessionId}
           isDark={isDark}
           reduceMotion={reduceMotion}
+          players={players}
         />
 
         <View className="pt-2" style={{ paddingBottom: 24 }}>

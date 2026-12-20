@@ -177,6 +177,8 @@ export function decideNonHostLeave(input: {
 export interface SeatSnapshot {
   id: string;
   name: string;
+  /** Verified online account id when the server sends it. Empty in Party Mode. */
+  userId?: string;
   isReady: boolean;
   isHost: boolean;
   isConnected: boolean;
@@ -197,6 +199,7 @@ export interface SeatSnapshot {
 export interface SeatSource {
   id?: unknown;
   name?: unknown;
+  userId?: unknown;
   isReady?: unknown;
   isHost?: unknown;
   isConnected?: unknown;
@@ -249,9 +252,11 @@ function readCards(cards: unknown): string[] {
  */
 export function readSeatSnapshot(player: SeatSource, fallbackId = ""): SeatSnapshot {
   const id = typeof player.id === "string" && player.id ? player.id : fallbackId;
+  const userId = typeof player.userId === "string" ? player.userId.trim() : "";
   return {
     id,
     name: typeof player.name === "string" ? player.name : "",
+    ...(userId ? { userId } : {}),
     isReady: !!player.isReady,
     isHost: !!player.isHost,
     isConnected: player.isConnected !== false,

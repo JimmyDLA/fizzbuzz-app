@@ -28,6 +28,7 @@ import {
 } from "../components/SpecialtyCardModal";
 import { StakeYourClaimUI } from "../components/games/StakeYourClaimUI";
 import { useMatchRoute } from "../hooks/useMatchRoute";
+import { useOnlineNameMask } from "../hooks/useOnlineNameMask";
 import { colyseusService } from "../store/colyseusService";
 import { clearLobbyError } from "../store/lobbySlice";
 import {
@@ -112,6 +113,7 @@ export default function ChartScreen() {
 
   const myPlayer = findLocalPlayer(players, sessionId, playerName);
   const onlineMatch = matchKind === "online";
+  const { visibleName } = useOnlineNameMask();
   const isReady = myPlayer?.isReady || false;
   const amISelected = selectedPlayersList.includes(myPlayer?.id) || false;
   const spectatingClaim =
@@ -633,7 +635,7 @@ export default function ChartScreen() {
             return (
               <RetroPlayerCard
                 key={p.id}
-                name={p.name}
+                name={visibleName(p)}
                 isMe={p.id === myPlayer?.id}
                 isHost={onlineMatch ? false : p.isHost}
                 rank={currentRank}
@@ -863,7 +865,7 @@ export default function ChartScreen() {
                           className={`bg-cyan-300 px-5 py-2.5 rounded-xl border-3 ${isDark ? "shadow-[3px_3px_0px_0px_#fff]" : "shadow-[3px_3px_0px_0px_#000]"}`}
                         >
                           <Text className="text-black font-black text-lg">
-                            {selectedPs[0].name} & {selectedPs[1].name}
+                            {visibleName(selectedPs[0])} & {visibleName(selectedPs[1])}
                           </Text>
                         </View>
                         <Text
@@ -883,7 +885,7 @@ export default function ChartScreen() {
                           className={`bg-yellow-300 px-5 py-2.5 rounded-xl border-3 ${isDark ? "shadow-[3px_3px_0px_0px_#fff]" : "shadow-[3px_3px_0px_0px_#000]"}`}
                         >
                           <Text className="text-black font-black text-lg">
-                            {selectedPs[2].name} & {selectedPs[3].name}
+                            {visibleName(selectedPs[2])} & {visibleName(selectedPs[3])}
                           </Text>
                         </View>
                       </View>
@@ -899,7 +901,7 @@ export default function ChartScreen() {
                       <Text
                         className={`font-black text-lg ${isDark ? "text-white" : "text-black"}`}
                       >
-                        {p.name}
+                        {visibleName(p)}
                       </Text>
                     </View>
                   ));

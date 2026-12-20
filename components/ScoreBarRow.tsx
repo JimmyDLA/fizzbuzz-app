@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { ReactNode, useLayoutEffect } from "react";
 import { Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -53,6 +53,8 @@ export function ScoreBarRow({
   isYou,
   isDark,
   reduceMotion,
+  displayName,
+  actions,
 }: {
   row: StandingEntry;
   index: number;
@@ -63,6 +65,8 @@ export function ScoreBarRow({
   isYou: boolean;
   isDark: boolean;
   reduceMotion: boolean;
+  displayName?: string;
+  actions?: ReactNode;
 }) {
   const width = useSharedValue(0);
   const rowOpacity = useSharedValue(0);
@@ -126,12 +130,13 @@ export function ScoreBarRow({
   const pointsSize = metrics.barHeight >= 36 ? 13 : 11;
   const pointsColor = pointsInk(row.place, isDark, inside);
   const label = placeLabel(row.place, row.tied);
+  const shownName = displayName ?? row.name;
 
   return (
     <Animated.View
       accessible
       accessibilityRole="text"
-      accessibilityLabel={rowAccessibilityLabel(row, isYou)}
+      accessibilityLabel={rowAccessibilityLabel({ ...row, name: shownName }, isYou)}
       style={rowStyle}
     >
       <Animated.View
@@ -175,7 +180,7 @@ export function ScoreBarRow({
             color: isYou ? "#ec4899" : ink,
           }}
         >
-          {row.name}
+          {shownName}
         </Text>
         {isYou ? (
           <View
@@ -203,6 +208,7 @@ export function ScoreBarRow({
             </Text>
           </View>
         ) : null}
+        {actions ? <View style={{ marginLeft: 8, flexShrink: 0 }}>{actions}</View> : null}
       </Animated.View>
 
       <View style={{ height: metrics.barHeight }}>

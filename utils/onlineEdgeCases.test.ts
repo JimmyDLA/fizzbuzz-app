@@ -18,7 +18,10 @@ import {
   isReadyDeadlineUrgent,
   isSeatExpiredLeave,
   onlineMatchHasScores,
+  parseReportCooldown,
   parseRequeueCooldown,
+  REPORT_COOLDOWN_CODE,
+  REPORT_COOLDOWN_MESSAGE,
   playerJoinedToast,
   playerLeftToast,
   podiumFromStandings,
@@ -100,6 +103,21 @@ export function runOnlineEdgeCaseTests(): void {
   assertEqual(parsed?.remainingMs, 272_000, "join rejection remainingMs");
   assertEqual(parsed?.cooldownUntil, 1_700_000_272_000, "join rejection cooldownUntil");
   assertEqual(parseRequeueCooldown(new Error("USER_BANNED: nope"), now), null, "other join errors are not cooldowns");
+  const reportCooldown = parseReportCooldown(
+    new Error(
+      `${REPORT_COOLDOWN_CODE}: ${REPORT_COOLDOWN_MESSAGE} remainingMs=3600000 cooldownUntil=1700003600000 retryAfterSec=3600`,
+    ),
+    now,
+  );
+  assertEqual(reportCooldown?.remainingMs, 3_600_000, "report cooldown remainingMs");
+  assertEqual(reportCooldown?.cooldownUntil, 1_700_003_600_000, "report cooldown cooldownUntil");
+  assertEqual(
+    parseReportCooldown({ code: REPORT_COOLDOWN_CODE, remainingMs: 120_000, retryAfterSec: 120 }, now)?.remainingMs,
+    120_000,
+    "report cooldown from error fields",
+  );
+  assertEqual(parseReportCooldown(new Error("REQUEUE_COOLDOWN: wait"), now), null, "requeue is not a report cooldown");
+  assertEqual(parseRequeueCooldown(new Error(`${REPORT_COOLDOWN_CODE}: wait remainingMs=1000`), now), null, "report cooldown is not a requeue cooldown");
   assertEqual(cooldownRemainingMs(now + 272_000, now), 272_000, "cooldown remaining from until");
   assertEqual(cooldownRemainingMs(now - 1, now), 0, "expired cooldown is zero");
   assertEqual(formatCooldownClock(272_000), "4:32", "cooldown clock matches the ticket example");

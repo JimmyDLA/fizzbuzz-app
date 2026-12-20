@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
+import { useOnlineNameMask } from "../hooks/useOnlineNameMask";
+import { userIdForSession } from "../utils/moderation";
+import { PlayerModerationActions } from "./moderation/PlayerModerationActions";
 import { ScoreBarRow } from "./ScoreBarRow";
 import {
   BAR_STUB,
@@ -23,14 +26,17 @@ export function StandingsBars({
   sessionId,
   isDark,
   reduceMotion,
+  players,
 }: {
   standings: readonly StandingEntry[];
   podium: readonly PodiumEntry[];
   sessionId: string;
   isDark: boolean;
   reduceMotion: boolean | null;
+  players?: readonly { id?: string; userId?: string | null; name?: string }[];
 }) {
   const rows = rowsForBars(standings, podium);
+  const { visibleNameFor } = useOnlineNameMask();
   const metrics = barRowMetrics(rows.length);
   const [track, setTrack] = useState<number | null>(null);
 
@@ -76,6 +82,15 @@ export function StandingsBars({
               isYou={rowIsViewer(row, sessionId)}
               isDark={isDark}
               reduceMotion={reduceMotion === true}
+              displayName={visibleNameFor(userIdForSession(players, row.sessionId), row.name)}
+              actions={
+                <PlayerModerationActions
+                  userId={userIdForSession(players, row.sessionId)}
+                  displayName={row.name}
+                  isSelf={rowIsViewer(row, sessionId)}
+                  compact
+                />
+              }
             />
           ))}
         </View>

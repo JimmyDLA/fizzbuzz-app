@@ -2,9 +2,13 @@ import React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSelector } from "react-redux";
+import { useOnlineNameMask } from "../hooks/useOnlineNameMask";
 import { selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
 import { resultPayoutLabel, type ResultPayoutSource } from "../utils/betting";
+import { findLocalPlayer } from "../utils/localPlayer";
+import { userIdForSession } from "../utils/moderation";
+import { PlayerModerationActions } from "./moderation/PlayerModerationActions";
 
 export function DynamicGameResults({ rawData }: { rawData: string }) {
   const lobby = useSelector((state: RootState) => state.lobby);
@@ -24,6 +28,10 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
       { playerId: item?.playerId, playerName: item?.playerName },
       payoutSource,
     );
+  const { visibleNameFor } = useOnlineNameMask();
+  const me = findLocalPlayer(lobby.players, lobby.sessionId, lobby.playerName);
+  const visibleResultName = (item: { playerId?: string; playerName?: string } | null | undefined) =>
+    visibleNameFor(userIdForSession(lobby.players, item?.playerId), item?.playerName ?? "");
 
   if (!rawData) return null;
 
@@ -100,7 +108,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                         ellipsizeMode="tail"
                         style={{ flexShrink: 1, minWidth: 0 }}
                       >
-                        {item.playerName}
+                        {visibleResultName(item)}
                       </Text>
                       <Text
                         className={`font-black text-lg shrink-0 ml-1.5 ${nameClass}`}
@@ -115,10 +123,16 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                       className={`font-black text-lg uppercase flex-1 ${nameClass}`}
                       numberOfLines={1}
                     >
-                      {item.playerName}
+                      {visibleResultName(item)}
                     </Text>
                   )}
                 </View>
+                <PlayerModerationActions
+                  userId={userIdForSession(lobby.players, item.playerId)}
+                  displayName={item.playerName ?? ""}
+                  isSelf={item.playerId === me?.id}
+                  compact
+                />
                 <View className="items-end justify-center max-w-[50%] shrink-0">
                   <Text
                     className={`font-black text-xs tracking-wider text-right ${labelClass}`}
@@ -180,7 +194,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                         ellipsizeMode="tail"
                         style={{ flexShrink: 1, minWidth: 0 }}
                       >
-                        {item.playerName}
+                        {visibleResultName(item)}
                       </Text>
                       <Text
                         className={`font-black text-sm shrink-0 ml-1.5 ${nameClass}`}
@@ -195,9 +209,15 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                       className={`font-black text-sm uppercase w-24 mb-2 ${nameClass}`}
                       numberOfLines={1}
                     >
-                      {item.playerName}
+                      {visibleResultName(item)}
                     </Text>
                   )}
+                  <PlayerModerationActions
+                    userId={userIdForSession(lobby.players, item.playerId)}
+                    displayName={item.playerName ?? ""}
+                    isSelf={item.playerId === me?.id}
+                    compact
+                  />
                   <View className="flex-row gap-2">
                     {item.events.map((ev: any, eIdx: number) => (
                       <View
