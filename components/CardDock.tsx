@@ -27,7 +27,13 @@ import {
   MINI_GAME_CATEGORIES,
 } from "../utils/miniGameCatalog";
 import { respinUseButton } from "../utils/respin";
-import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
+import { holderDrinksToPass } from "../utils/shieldPass";
+import {
+  passPenaltyPhrase,
+  shieldActivationHint,
+  shieldTargetPrompt,
+  shieldUnavailableReason,
+} from "../utils/penaltyCopy";
 import { playButtonClickSound } from "../utils/sound";
 import { RetroButton } from "./RetroButton";
 import { SpecialtyCard } from "./SpecialtyCard";
@@ -55,6 +61,7 @@ export function CardDock() {
     pendingCardAward,
     roundCount,
     wheelLanded,
+    matchKind,
   } = useSelector((state: RootState) => state.lobby);
   const isBettingRound = useSelector(selectRoundIsBetting);
   const dispatch = useDispatch();
@@ -360,7 +367,7 @@ export function CardDock() {
       return {
         playable: false,
         locked: false,
-        reason: "Only playable when receiving a drink penalty",
+        reason: shieldUnavailableReason(matchKind),
       };
     }
 
@@ -536,7 +543,9 @@ export function CardDock() {
                   WHEN TO USE
                 </Text>
                 <Text className="text-zinc-300 font-bold text-xs text-center uppercase">
-                  {getCardConfig(selectedCardId).activationHint}
+                  {getCardConfig(selectedCardId).id === "shield"
+                    ? shieldActivationHint(matchKind)
+                    : getCardConfig(selectedCardId).activationHint}
                 </Text>
               </View>
 
@@ -809,7 +818,7 @@ export function CardDock() {
               SHIELD ACTIVATED
             </Text>
             <Text className="text-zinc-400 font-bold text-xs uppercase text-center mb-4">
-              Select a player to receive your drink penalty:
+              {shieldTargetPrompt(matchKind)}
             </Text>
 
             <View className="w-full gap-2 mb-6">
@@ -822,7 +831,7 @@ export function CardDock() {
                     className="w-full bg-pink-500/20 border-2 border-pink-500 py-3 rounded-2xl items-center"
                   >
                     <Text className="text-pink-300 font-black text-sm uppercase">
-                      PASS {passDrinkPhrase(drinksToPass)} TO {p.name}
+                      PASS {passPenaltyPhrase(drinksToPass, matchKind)} TO {p.name}
                     </Text>
                   </TouchableOpacity>
                 ))}

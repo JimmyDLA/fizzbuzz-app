@@ -48,7 +48,14 @@ import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selector
 import { hasUsableCopy, readEarnedRounds } from "../utils/cardRound";
 import { findLocalPlayer } from "../utils/localPlayer";
 import { STAKE_YOUR_CLAIM } from "../utils/miniGameCatalog";
-import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
+import { holderDrinksToPass } from "../utils/shieldPass";
+import {
+  passPenaltyPhrase,
+  resolutionHeadline,
+  shieldTargetPrompt,
+  showsAlcoholPenaltyArt,
+  stackedPenaltyLabel,
+} from "../utils/penaltyCopy";
 
 export default function GameScreen() {
   const theme = useSelector((state: any) => state.lobby.theme) || "light";
@@ -70,7 +77,9 @@ export default function GameScreen() {
     totalRounds,
     matchLengthSupported,
     clientMatchGeneration,
+    matchKind,
   } = useSelector((state: any) => state.lobby);
+  const alcoholPenaltyArt = showsAlcoholPenaltyArt(matchKind);
   const modeLabel = useSelector(selectDisplayedGameType);
   const bettingOnScreen = useSelector(selectRoundIsBetting);
 
@@ -157,9 +166,11 @@ export default function GameScreen() {
   useEffect(() => {
     let soundTimer: any;
     if (showBeerModal && losers.length > 0) {
-      soundTimer = setTimeout(() => {
-        playBeerOpeningSound();
-      }, 1000);
+      soundTimer = alcoholPenaltyArt
+        ? setTimeout(() => {
+            playBeerOpeningSound();
+          }, 1000)
+        : undefined;
 
       Animated.loop(
         Animated.sequence([
@@ -197,7 +208,7 @@ export default function GameScreen() {
     return () => {
       if (soundTimer) clearTimeout(soundTimer);
     };
-  }, [showBeerModal, losers.length]);
+  }, [showBeerModal, losers.length, alcoholPenaltyArt]);
 
   useEffect(() => {
     let showTimer: any;
@@ -705,7 +716,7 @@ export default function GameScreen() {
                       SHIELD TARGET
                     </Text>
                     <Text className="text-zinc-500 font-bold text-xs uppercase text-center mb-4">
-                      Select a player to receive your drink penalty:
+                      {shieldTargetPrompt(matchKind)}
                     </Text>
 
                     <View className="w-full gap-2 mb-4">
@@ -727,7 +738,7 @@ export default function GameScreen() {
                             activeOpacity={0.8}
                           >
                             <Text className="text-white font-black text-sm uppercase">
-                              PASS {passDrinkPhrase(drinksToPass)} TO {visibleName(p)}
+                              PASS {passPenaltyPhrase(drinksToPass, matchKind)} TO {visibleName(p)}
                             </Text>
                           </TouchableOpacity>
                         ))}
@@ -746,7 +757,7 @@ export default function GameScreen() {
                   </View>
                 ) : (
                   <>
-                    {/* Animated "DRINK UP!" Header */}
+                    {/* Animated resolution header */}
                     <Animated.View
                       pointerEvents="none"
                       style={{
@@ -759,12 +770,12 @@ export default function GameScreen() {
                       <Text
                         className={`font-black text-3xl uppercase tracking-widest text-center ${isDark ? "text-rose-400" : "text-black"}`}
                       >
-                        DRINK UP!
+                        {resolutionHeadline(matchKind)}
                       </Text>
                       {myDrinkCount > 1 && (
                         <View className="bg-amber-400 border-2 border-black px-3 py-0.5 rounded-full mt-1.5 shadow-[2px_2px_0px_0px_#000]">
                           <Text className="text-black font-black text-xs uppercase tracking-wider text-center">
-                            {myDrinkCount}X DRINKS PENALTY
+                            {stackedPenaltyLabel(myDrinkCount, matchKind)}
                           </Text>
                         </View>
                       )}
@@ -810,15 +821,17 @@ export default function GameScreen() {
                       </View>
                     </View>
 
-                    {/* Lottie Beer Can Animation */}
-                    <View pointerEvents="none">
-                      <LottieView
-                        source={require("../assets/images/beer_can.json")}
-                        autoPlay
-                        loop
-                        style={{ width: 150, height: 150, marginBottom: 0 }}
-                      />
-                    </View>
+                    {/* Lottie Beer Can Animation — party / drinking only */}
+                    {alcoholPenaltyArt ? (
+                      <View pointerEvents="none">
+                        <LottieView
+                          source={require("../assets/images/beer_can.json")}
+                          autoPlay
+                          loop
+                          style={{ width: 150, height: 150, marginBottom: 0 }}
+                        />
+                      </View>
+                    ) : null}
 
                     {/* Shield Card Trigger inside Beer Modal */}
                     {amILoser && hasUsableShield && (
