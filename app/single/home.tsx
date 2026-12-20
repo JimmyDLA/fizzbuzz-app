@@ -8,20 +8,25 @@ import { FriendDetailSheet } from "../../components/online-hub/FriendDetailSheet
 import { FriendsCard } from "../../components/online-hub/FriendsCard";
 import { HubBackdrop } from "../../components/online-hub/HubBackdrop";
 import { HubTopBar } from "../../components/online-hub/HubTopBar";
+import { LowCountPrompt } from "../../components/online-hub/LowCountPrompt";
 import { MatchmakeButton } from "../../components/online-hub/MatchmakeButton";
+import { OnlinePlayerCount } from "../../components/online-hub/OnlinePlayerCount";
 import { PlayerCard } from "../../components/online-hub/PlayerCard";
 import { ProfileSheet } from "../../components/online-hub/ProfileSheet";
 import { avatarColorFor, fallbackDisplayName, statsOrEmpty, type FriendListItem, type StatsRow } from "../../utils/friends";
 import { needsDisplayNameOnboarding } from "../../utils/displayName";
-import { MODE_SELECT_ROUTE } from "../../utils/modeSelect";
+import { MODE_SELECT_ROUTE, MULTIPLAYER_ROUTE } from "../../utils/modeSelect";
+import { SINGLE_PRACTICE_ROUTE } from "../../utils/onlineEdgeCases";
 import { useScreenBack } from "../../hooks/useScreenBack";
 import { useOnlineHub } from "../../hooks/useOnlineHub";
+import { useOnlinePresence } from "../../hooks/useOnlinePresence";
 
 export default function SinglePlayerHomeScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ rename?: string }>();
   const onBack = useScreenBack(MODE_SELECT_ROUTE, "replace");
   const hub = useOnlineHub();
+  const presence = useOnlinePresence();
   const [addOpen, setAddOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [autoEditName, setAutoEditName] = useState(false);
@@ -98,6 +103,12 @@ export default function SinglePlayerHomeScreen() {
           onOpenProfile={() => setProfileOpen(true)}
         />
         <MatchmakeButton online={hub.online} onPress={() => router.push("/single/matchmaking" as never)} />
+        <OnlinePlayerCount view={presence.view} />
+        <LowCountPrompt
+          visible={presence.view.showLowCountPrompt}
+          onPartyMode={() => router.push(MULTIPLAYER_ROUTE as never)}
+          onPractice={() => router.push(SINGLE_PRACTICE_ROUTE as never)}
+        />
         <FriendsCard
           friends={hub.friends}
           onAddFriend={() => setAddOpen(true)}
