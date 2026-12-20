@@ -82,6 +82,8 @@ export interface CardAnnouncement {
 export interface LobbyPlayer {
   id: string;
   name: string;
+  /** Verified online account id. Empty in Party Mode. */
+  userId?: string;
   isReady: boolean;
   isHost: boolean;
   /** False while the seat is disconnected. Missing on an older server means connected. */

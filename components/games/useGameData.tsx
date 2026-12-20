@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import { useSelector } from 'react-redux';
+import { useOnlineNameMask } from '../../hooks/useOnlineNameMask';
 import { colyseusService } from '../../store/colyseusService';
 import { findLocalPlayer } from '../../utils/localPlayer';
 
@@ -23,6 +24,9 @@ export const useGameData = () => {
   if (isPractice && practiceState) {
     selectedPlayers = players.map((p: any) => p.id);
   }
+
+  const { visibleName } = useOnlineNameMask();
+  players = players.map((player: any) => ({ ...player, name: visibleName(player) }));
 
   const myPlayer = findLocalPlayer(players, sessionId, playerName) || players[0]; // fallback for practice if name mismatch
 

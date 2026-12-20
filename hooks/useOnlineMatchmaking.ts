@@ -9,13 +9,25 @@ import {
   onlineJoinErrorMessage,
   resolveOnlineAccessToken,
 } from "../utils/matchmaking";
-import { cooldownRemainingMs, parseRequeueCooldown } from "../utils/onlineEdgeCases";
+import {
+  REPORT_COOLDOWN_MESSAGE,
+  cooldownRemainingMs,
+  parseReportCooldown,
+  parseRequeueCooldown,
+} from "../utils/onlineEdgeCases";
+import { loadBlockedUsers } from "../utils/blockedUsers";
 
 export type MatchmakingJoinState =
   | { status: "connecting" }
   | { status: "joined" }
   | { status: "auth"; message: typeof SIGN_IN_AGAIN_MESSAGE }
-  | { status: "cooldown"; message: string; remainingMs: number; cooldownUntil: number }
+  | {
+      status: "cooldown";
+      kind: "requeue" | "report";
+      message: string;
+      remainingMs: number;
+      cooldownUntil: number;
+    }
   | { status: "display_name"; message: typeof DISPLAY_NAME_NOT_ALLOWED_JOIN_MESSAGE }
   | { status: "error"; message: string };
 
@@ -30,12 +42,14 @@ export function useOnlineMatchmaking() {
     if (storedRemaining > 0) {
       setJoinState({
         status: "cooldown",
+        kind: "requeue",
         message: "You're on a short cooldown for not readying up.",
         remainingMs: storedRemaining,
         cooldownUntil: storedUntil,
       });
       return;
     }
+    void loadBlockedUsers().catch(() => undefined);
     if (!isSupabaseConfigured()) {
       setJoinState({ status: "auth", message: SIGN_IN_AGAIN_MESSAGE });
       return;
@@ -53,11 +67,23 @@ export function useOnlineMatchmaking() {
       await colyseusService.connectOnline(token.accessToken);
       setJoinState({ status: "joined" });
     } catch (error) {
+      const reportCooldown = parseReportCooldown(error);
+      if (reportCooldown) {
+        setJoinState({
+          status: "cooldown",
+          kind: "report",
+          message: REPORT_COOLDOWN_MESSAGE,
+          remainingMs: reportCooldown.remainingMs,
+          cooldownUntil: reportCooldown.cooldownUntil,
+        });
+        return;
+      }
       const cooldown = parseRequeueCooldown(error);
       if (cooldown) {
         colyseusService.noteRequeueCooldown(cooldown.cooldownUntil);
         setJoinState({
           status: "cooldown",
+          kind: "requeue",
           message: onlineJoinErrorMessage(error),
           remainingMs: cooldown.remainingMs,
           cooldownUntil: cooldown.cooldownUntil,

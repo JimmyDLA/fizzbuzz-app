@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SupportContactRow } from "./SupportContactRow";
 import { useDispatch, useSelector } from "react-redux";
 import {
   setAgeVerified,
@@ -234,6 +235,8 @@ export function SettingsDropdown({
                   </Text>
                 </View>
               </TouchableOpacity>
+
+              <SupportContactRow isDark={isDark} />
 
               {/* Option 3: Party / Drinking Mode Toggle */}
               {isHomeScreen && (

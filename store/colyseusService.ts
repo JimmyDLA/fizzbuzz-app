@@ -19,6 +19,8 @@ import {
   type ReturnLobbyPatch,
 } from '../utils/returnToLobby';
 import { readDrinkChains } from '../utils/shieldPass';
+import { getBlockedUserIds } from '../utils/blockedUsers';
+import { getVisiblePlayerName } from '../utils/moderation';
 import { resolveAppServerUrls } from '../utils/appServerUrl';
 import {
   SERVER_SHUTTING_DOWN,
@@ -376,12 +378,16 @@ function noteIdleKick(payload: unknown) {
   }
 }
 
-function maybeToastRoster(players: { id: string; name: string }[]) {
+function maybeToastRoster(players: { id: string; name: string; userId?: string }[]) {
   if (currentMatchKind() !== "online") {
     rosterSnapshot = players.map((player) => ({ id: player.id, name: player.name }));
     return;
   }
-  const next = players.map((player) => ({ id: player.id, name: player.name }));
+  const blocked = getBlockedUserIds();
+  const next = players.map((player) => ({
+    id: player.id,
+    name: getVisiblePlayerName(player.userId, player.name, blocked),
+  }));
   const localId = store.getState().lobby.sessionId;
   const toasts = diffRosterToasts(rosterSnapshot, next, localId);
   rosterSnapshot = next;
