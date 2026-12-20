@@ -191,6 +191,7 @@ export interface SeatSnapshot {
   betPayout: number;
   betNet: number;
   betRank: number;
+  readyDeadlineAt: number;
 }
 
 export interface SeatSource {
@@ -210,6 +211,7 @@ export interface SeatSource {
   betPayout?: unknown;
   betNet?: unknown;
   betRank?: unknown;
+  readyDeadlineAt?: unknown;
 }
 
 function readCount(value: unknown): number {
@@ -264,6 +266,7 @@ export function readSeatSnapshot(player: SeatSource, fallbackId = ""): SeatSnaps
     betPayout: readCount(player.betPayout),
     betNet: readCount(player.betNet),
     betRank: readCount(player.betRank),
+    readyDeadlineAt: readCount(player.readyDeadlineAt),
   };
 }
 

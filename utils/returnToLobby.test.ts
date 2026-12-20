@@ -72,6 +72,7 @@ function seat(partial: Pick<LobbyPlayer, "id" | "name"> & Partial<LobbyPlayer>):
     betPayout: partial.betPayout ?? 0,
     betNet: partial.betNet ?? 0,
     betRank: partial.betRank ?? 0,
+    readyDeadlineAt: partial.readyDeadlineAt ?? 0,
   };
 }
 

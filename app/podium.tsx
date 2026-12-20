@@ -83,6 +83,11 @@ export default function PodiumScreen() {
     router.replace(matchExitRoute("online") as never);
   };
 
+  const playAgainOnline = () => {
+    colyseusService.playAgainOnline();
+    router.replace("/single/matchmaking" as never);
+  };
+
   const renderBackgroundDebris = () => {
     return memphisShapes.map((shape, i) => {
       const transform = shape.rotate ? [{ rotate: shape.rotate }] : [];
@@ -177,14 +182,24 @@ export default function PodiumScreen() {
 
         <View className="pt-2" style={{ paddingBottom: 24 }}>
           {onlineMatch ? (
-            <RetroButton
-              title="BACK TO HUB"
-              variant="primary"
-              size="md"
-              labelColorClass="text-black"
-              onPress={leaveOnlineMatch}
-              style={{ marginBottom: 0 }}
-            />
+            <>
+              <RetroButton
+                title="PLAY AGAIN"
+                variant="primary"
+                size="md"
+                labelColorClass="text-black"
+                onPress={playAgainOnline}
+                style={{ marginBottom: 8 }}
+              />
+              <RetroButton
+                title="HOME"
+                variant="neutral"
+                size="md"
+                labelColorClass="text-black"
+                onPress={leaveOnlineMatch}
+                style={{ marginBottom: 0 }}
+              />
+            </>
           ) : control.kind === "button" ? (
             <View style={{ opacity: control.disabled ? 0.6 : 1 }}>
               <RetroButton
@@ -203,7 +218,7 @@ export default function PodiumScreen() {
             <Text
               className={`text-center font-black text-[11px] tracking-wider uppercase mt-2 ${isDark ? "text-white/60" : "text-black/60"}`}
             >
-              Returns to the online hub
+              Play again finds a new online match
             </Text>
           ) : (
             <Text

@@ -20,6 +20,10 @@ export default function SinglePlayerLayout() {
       <Stack.Screen name="reset-password" />
       <Stack.Screen name="home" />
       <Stack.Screen name="matchmaking" />
+      <Stack.Screen name="kicked" />
+      <Stack.Screen name="removed" />
+      <Stack.Screen name="match-ended" />
+      <Stack.Screen name="practice" />
     </Stack>
   );
 }

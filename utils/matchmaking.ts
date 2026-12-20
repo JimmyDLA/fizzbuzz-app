@@ -188,6 +188,7 @@ export function deriveMatchmakingStatus(input: {
   startsAt: number;
   nowMs: number;
   gamePhase?: string;
+  longWait?: boolean;
 }): MatchmakingStatus {
   const seated = connectedPlayers(input.players);
   const playerCount = seated.length;
@@ -251,7 +252,7 @@ export function deriveMatchmakingStatus(input: {
       countdownSeconds: 0,
       banner: "ONLINE MATCH",
       bannerTone: "yellow",
-      title: "WAITING FOR PLAYERS",
+      title: input.longWait ? "STILL LOOKING FOR PLAYERS…" : "WAITING FOR PLAYERS",
       subtitle: `${playerCount} / ${ONLINE_MAX_PLAYERS} PLAYERS · ${needMorePlayersLabel(playerCount)}`,
       waitingForMoreCopy: waitingForMorePlayersText(playerCount),
     };

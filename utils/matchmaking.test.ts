@@ -161,6 +161,18 @@ export async function runMatchmakingTests(): Promise<void> {
   assertEqual(waiting.waitingForMoreCopy, "Waiting for 1 more player", "waiting copy under 3");
   assertEqual(waiting.subtitle, "2 / 12 PLAYERS · NEED 1 MORE", "waiting subtitle");
   assertEqual(waiting.banner, "ONLINE MATCH", "waiting banner");
+  assertEqual(waiting.title, "WAITING FOR PLAYERS", "short wait keeps the default title");
+
+  const longWait = deriveMatchmakingStatus({
+    connecting: false,
+    players: [player("a", "Jimmy", false), player("b", "Max", true)],
+    startsAt: 0,
+    nowMs: now,
+    gamePhase: "lobby",
+    longWait: true,
+  });
+  assertEqual(longWait.title, "STILL LOOKING FOR PLAYERS…", "long wait title");
+  assertEqual(longWait.phase, "waiting-for-players", "long wait stays under 3 players");
 
   const readyWait = deriveMatchmakingStatus({
     connecting: false,
