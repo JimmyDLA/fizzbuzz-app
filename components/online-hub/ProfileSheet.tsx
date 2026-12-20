@@ -17,6 +17,8 @@ export function ProfileSheet({
   visible,
   displayName,
   displayNameUpdatedAt,
+  displayNameConfirmed,
+  autoEditName = false,
   avatarColor,
   stats,
   busy,
@@ -27,6 +29,8 @@ export function ProfileSheet({
   visible: boolean;
   displayName: string;
   displayNameUpdatedAt?: string | null;
+  displayNameConfirmed?: boolean | null;
+  autoEditName?: boolean;
   avatarColor: string;
   stats: StatsRow;
   busy: boolean;
@@ -38,7 +42,7 @@ export function ProfileSheet({
   const [value, setValue] = useState(displayName);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const cooldown = displayNameCooldown(displayNameUpdatedAt);
+  const cooldown = displayNameCooldown(displayNameUpdatedAt, new Date(), displayNameConfirmed);
   const cooldownMessage = displayNameCooldownOnDateMessage(cooldown);
 
   useEffect(() => {
@@ -49,7 +53,11 @@ export function ProfileSheet({
       return;
     }
     setValue(displayName);
-  }, [displayName, visible]);
+    if (autoEditName && cooldown.allowed) {
+      setEditing(true);
+      setError(null);
+    }
+  }, [autoEditName, cooldown.allowed, displayName, visible]);
 
   const confirmSignOut = () => {
     Alert.alert("Sign Out", "Sign out of Single Player?", [

@@ -2,6 +2,7 @@ import { Text, TextInput, View } from "react-native";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   DISPLAY_NAME_RULES_HINT,
+  normalizeDisplayNameInput,
   validateDisplayNameLocal,
 } from "../../utils/displayName";
 
@@ -16,7 +17,8 @@ export function DisplayNameForm({
   error?: string | null;
   disabled?: boolean;
 }) {
-  const live = value.trim() ? validateDisplayNameLocal(value) : null;
+  const normalized = normalizeDisplayNameInput(value);
+  const live = normalized ? validateDisplayNameLocal(value) : null;
   const liveError = error || (live && !live.ok ? live.message : null);
 
   return (
@@ -55,7 +57,7 @@ export function DisplayNameForm({
           {liveError ?? " "}
         </Text>
         <Text className="text-black font-black" style={{ fontSize: 12 }}>
-          {`${value.trim().length}/${DISPLAY_NAME_MAX_LENGTH}`}
+          {`${normalized.length}/${DISPLAY_NAME_MAX_LENGTH}`}
         </Text>
       </View>
     </View>

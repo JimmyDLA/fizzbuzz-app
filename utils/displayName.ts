@@ -11,6 +11,9 @@ export const DISPLAY_NAME_COOLDOWN_DAYS = 7;
 export const DISPLAY_NAME_VALIDATE_PATH = "/api/display-name/validate";
 export const DISPLAY_NAME_RULES_HINT =
   "3–16 characters · letters, numbers, spaces & basic punctuation";
+/** Friendly moderation copy. Never repeats the rejected word. */
+export const DISPLAY_NAME_NOT_ALLOWED_MESSAGE =
+  "That display name isn't allowed. Please pick another.";
 
 export const DISPLAY_NAME_REASONS = [
   "too_short",
@@ -88,7 +91,7 @@ export function displayNameRejectionMessage(
     case "invalid_chars":
       return "Name has invalid characters. Use letters, numbers, spaces, and . _ - ' ! only.";
     case "not_allowed":
-      return "That name is not allowed.";
+      return DISPLAY_NAME_NOT_ALLOWED_MESSAGE;
     case "taken_in_room":
       return "That name is taken in this room.";
     case "cooldown":
@@ -96,8 +99,27 @@ export function displayNameRejectionMessage(
   }
 }
 
+const EXTRA_INVISIBLE_CODE_POINTS = new Set([
+  0x034f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180c, 0x180d,
+]);
+
+/** Drop format, zero-width, and other invisible characters before trim/collapse. */
+export function stripInvisibleDisplayNameChars(value: string): string {
+  let result = "";
+  for (const char of value.replace(/\p{Cf}/gu, "")) {
+    const code = char.codePointAt(0) ?? 0;
+    if (EXTRA_INVISIBLE_CODE_POINTS.has(code)) continue;
+    result += char;
+  }
+  return result;
+}
+
+/**
+ * Client pre-normalization aligned with the server: strip invisibles, trim
+ * edges, and collapse internal whitespace. The server remains the authority.
+ */
 export function normalizeDisplayNameInput(value: string): string {
-  return value.trim().replace(/\s+/g, " ");
+  return stripInvisibleDisplayNameChars(value).trim().replace(/\s+/g, " ");
 }
 
 export function validateDisplayNameLocal(value: string): DisplayNameValidation {
@@ -136,6 +158,16 @@ export function needsDisplayNameOnboarding(profile: DisplayNameProfile | null | 
   return profile.display_name_confirmed === false;
 }
 
+/**
+ * Moderator force-reset writes `Player-<shortId>`, clears confirmation, and
+ * wipes the rename cooldown so `/single/home` can prompt for a new name.
+ */
+export function isModeratorDisplayNameReset(profile: DisplayNameProfile | null | undefined): boolean {
+  if (!profile) return false;
+  if (profile.display_name_confirmed !== false) return false;
+  return profile.display_name_updated_at == null || profile.display_name_updated_at === "";
+}
+
 function parseTimestamp(value: string | null | undefined): Date | null {
   if (!value) return null;
   const date = new Date(value);
@@ -166,7 +198,17 @@ export function displayNameCooldownOnDateMessage(cooldown: DisplayNameCooldown):
 export function displayNameCooldown(
   updatedAt: string | null | undefined,
   now: Date = new Date(),
+  confirmed?: boolean | null,
 ): DisplayNameCooldown {
+  if (confirmed === false) {
+    return {
+      allowed: true,
+      remainingMs: 0,
+      remainingDays: 0,
+      availableAt: null,
+      message: null,
+    };
+  }
   const changedAt = parseTimestamp(updatedAt);
   if (!changedAt) {
     return {
@@ -215,6 +257,7 @@ function readNormalizedName(body: unknown, fallback: string): string {
   if (!body || typeof body !== "object") return fallback;
   const record = body as Record<string, unknown>;
   const candidate =
+    (typeof record.normalizedName === "string" && record.normalizedName) ||
     (typeof record.displayName === "string" && record.displayName) ||
     (typeof record.display_name === "string" && record.display_name) ||
     (typeof record.name === "string" && record.name) ||
@@ -255,7 +298,11 @@ export function parseDisplayNameServerResponse(
     return {
       ok: false,
       reason: mapped,
-      message: serverMessage || displayNameRejectionMessage(mapped),
+      // Moderation copy is fixed so a server payload can never echo the rejected word.
+      message:
+        mapped === "not_allowed"
+          ? displayNameRejectionMessage("not_allowed")
+          : serverMessage || displayNameRejectionMessage(mapped),
       source: "server",
     };
   }

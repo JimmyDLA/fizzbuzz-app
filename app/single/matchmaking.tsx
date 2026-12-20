@@ -18,6 +18,7 @@ import {
   ONLINE_MAX_PLAYERS,
   ONLINE_MIN_PLAYERS,
   SIGN_IN_AGAIN_MESSAGE,
+  SINGLE_HOME_RENAME_ROUTE,
   SINGLE_HOME_ROUTE,
   SINGLE_SIGN_IN_ROUTE,
   deriveMatchmakingStatus,
@@ -53,6 +54,11 @@ export default function MatchmakingScreen() {
   const leaveLobby = () => {
     colyseusService.disconnect();
     router.replace(SINGLE_HOME_ROUTE as never);
+  };
+
+  const updateDisplayName = () => {
+    colyseusService.disconnect();
+    router.replace(SINGLE_HOME_RENAME_ROUTE as never);
   };
 
   const tryPractice = () => {
@@ -193,7 +199,45 @@ export default function MatchmakingScreen() {
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 16 }} edges={["top", "bottom"]}>
         <MatchmakingTopBar onBack={leaveLobby} />
 
-        {joinState.status === "auth" ? (
+        {joinState.status === "display_name" ? (
+          <View style={{ flex: 1, justifyContent: "center" }}>
+            <HardShadow offset={6} radius={24}>
+              <View
+                style={{
+                  backgroundColor: "#ffffff",
+                  borderWidth: 3,
+                  borderColor: "#000000",
+                  borderRadius: 24,
+                  padding: 24,
+                  alignItems: "center",
+                }}
+              >
+                <Text className="text-black font-black uppercase text-center" style={{ fontSize: 22 }}>
+                  Display name not allowed
+                </Text>
+                <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 10 }}>
+                  {joinState.message}
+                </Text>
+                <View style={{ width: "100%", marginTop: 20 }}>
+                  <RetroButton
+                    title="UPDATE DISPLAY NAME"
+                    variant="primary"
+                    labelColorClass="text-black"
+                    onPress={updateDisplayName}
+                  />
+                  <RetroButton
+                    title="HOME"
+                    variant="neutral"
+                    size="md"
+                    faceHeight={56}
+                    labelColorClass="text-black"
+                    onPress={leaveLobby}
+                  />
+                </View>
+              </View>
+            </HardShadow>
+          </View>
+        ) : joinState.status === "auth" ? (
           <View style={{ flex: 1, justifyContent: "center" }}>
             <HardShadow offset={6} radius={24}>
               <View

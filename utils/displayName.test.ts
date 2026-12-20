@@ -2,12 +2,15 @@ import {
   DISPLAY_NAME_COOLDOWN_DAYS,
   DISPLAY_NAME_MAX_LENGTH,
   DISPLAY_NAME_MIN_LENGTH,
+  DISPLAY_NAME_NOT_ALLOWED_MESSAGE,
   DISPLAY_NAME_RULES_HINT,
   DISPLAY_NAME_VALIDATE_PATH,
   displayNameCooldown,
   displayNameCooldownOnDateMessage,
   displayNameRejectionMessage,
+  isModeratorDisplayNameReset,
   needsDisplayNameOnboarding,
+  normalizeDisplayNameInput,
   parseDisplayNameServerResponse,
   saveOwnDisplayName,
   validateDisplayName,
@@ -45,6 +48,12 @@ const trimmed = validateDisplayNameLocal("  Ada  ");
 assertEqual(trimmed.ok, true, "surrounding spaces are trimmed");
 if (trimmed.ok) assertEqual(trimmed.displayName, "Ada", "trimmed name is returned");
 
+assertEqual(normalizeDisplayNameInput("  Ada   Lovelace  "), "Ada Lovelace", "internal spaces collapse");
+assertEqual(normalizeDisplayNameInput("Ada\u200b"), "Ada", "zero-width characters are stripped");
+const collapsed = validateDisplayNameLocal("  Ada   Lovelace  ");
+assertEqual(collapsed.ok, true, "collapsed spaces stay valid");
+if (collapsed.ok) assertEqual(collapsed.displayName, "Ada Lovelace", "normalized name is returned");
+
 const tooShort = validateDisplayNameLocal("Al");
 assertEqual(tooShort.ok, false, "two letters are too short");
 if (!tooShort.ok) {
@@ -70,7 +79,16 @@ assertEqual(
   true,
   "invalid chars copy",
 );
-assertEqual(displayNameRejectionMessage("not_allowed").toLowerCase().includes("not allowed"), true, "not allowed copy");
+assertEqual(
+  displayNameRejectionMessage("not_allowed"),
+  DISPLAY_NAME_NOT_ALLOWED_MESSAGE,
+  "not allowed copy is the friendly non-repeating message",
+);
+assertEqual(
+  DISPLAY_NAME_NOT_ALLOWED_MESSAGE,
+  "That display name isn't allowed. Please pick another.",
+  "moderation copy matches the server contract",
+);
 assertEqual(
   displayNameRejectionMessage("taken_in_room").toLowerCase().includes("taken in this room"),
   true,
@@ -102,6 +120,32 @@ assertEqual(
 assertEqual(needsDisplayNameOnboarding(null), false, "missing profile does not open onboarding yet");
 
 const now = new Date("2026-12-20T12:00:00.000Z");
+const forceReset = {
+  display_name: "Player-11111111",
+  display_name_confirmed: false,
+  display_name_updated_at: null,
+};
+assertEqual(isModeratorDisplayNameReset(forceReset), true, "force-reset profile is detected");
+assertEqual(needsDisplayNameOnboarding(forceReset), true, "force-reset opens Pick Your Display Name");
+assertEqual(
+  displayNameCooldown(forceReset.display_name_updated_at, now, forceReset.display_name_confirmed).allowed,
+  true,
+  "force-reset can save without the 7-day cooldown",
+);
+assertEqual(
+  displayNameCooldown(new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString(), now, false).allowed,
+  true,
+  "unconfirmed names skip cooldown even if a timestamp is present",
+);
+assertEqual(
+  isModeratorDisplayNameReset({
+    display_name: "Ada",
+    display_name_confirmed: true,
+    display_name_updated_at: null,
+  }),
+  false,
+  "confirmed names are not treated as a moderator reset",
+);
 const sixDaysAgo = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString();
 const eightDaysAgo = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString();
 const exactlySeven = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -137,7 +181,47 @@ if (accepted?.ok) assertEqual(accepted.source, "server", "accepted source is ser
 
 const rejected = parseDisplayNameServerResponse({ ok: false, reason: "not_allowed" }, 400, "Nope");
 assertEqual(rejected?.ok, false, "server rejection is kept");
-if (rejected && !rejected.ok) assertEqual(rejected.reason, "not_allowed", "server not_allowed maps");
+if (rejected && !rejected.ok) {
+  assertEqual(rejected.reason, "not_allowed", "server not_allowed maps");
+  assertEqual(rejected.message, DISPLAY_NAME_NOT_ALLOWED_MESSAGE, "not_allowed uses the friendly message");
+}
+
+const contractReject = parseDisplayNameServerResponse(
+  {
+    ok: false,
+    code: "not_allowed",
+    message: "That display name isn't allowed. Please pick another.",
+  },
+  200,
+  "Nope",
+);
+assertEqual(contractReject?.ok, false, "contract not_allowed body is a rejection");
+if (contractReject && !contractReject.ok) {
+  assertEqual(contractReject.reason, "not_allowed", "contract code maps to not_allowed");
+  assertEqual(contractReject.message, DISPLAY_NAME_NOT_ALLOWED_MESSAGE, "contract message stays friendly");
+  assertEqual(contractReject.message.toLowerCase().includes("nope"), false, "friendly copy does not echo the name");
+}
+
+const echoingReject = parseDisplayNameServerResponse(
+  { valid: false, code: "not_allowed", message: "Nope is not allowed" },
+  200,
+  "Nope",
+);
+assertEqual(echoingReject?.ok, false, "valid:false not_allowed is a rejection");
+if (echoingReject && !echoingReject.ok) {
+  assertEqual(echoingReject.message, DISPLAY_NAME_NOT_ALLOWED_MESSAGE, "echoing server copy is replaced");
+  assertEqual(echoingReject.message.includes("Nope"), false, "replaced copy does not repeat the word");
+}
+
+const acceptedNormalized = parseDisplayNameServerResponse(
+  { valid: true, normalizedName: "Ada Lovelace" },
+  200,
+  "  Ada   Lovelace  ",
+);
+assertEqual(acceptedNormalized?.ok, true, "valid true is accepted");
+if (acceptedNormalized?.ok) {
+  assertEqual(acceptedNormalized.displayName, "Ada Lovelace", "server normalizedName wins");
+}
 
 const taken = parseDisplayNameServerResponse({ valid: false, code: "taken_in_room" }, 409, "Ada");
 assertEqual(taken?.ok, false, "taken in room is a rejection");
@@ -178,7 +262,12 @@ async function testServerValidation() {
   assertEqual(calls[0]?.url, `http://localhost:2567${DISPLAY_NAME_VALIDATE_PATH}`, "posts to the validate endpoint");
   assertEqual(calls[0]?.body.includes("Ada"), true, "request body includes the name");
 
-  const rejectFetch: typeof fetch = async () => jsonResponse(400, { ok: false, reason: "not_allowed" });
+  const rejectFetch: typeof fetch = async () =>
+    jsonResponse(200, {
+      valid: false,
+      code: "not_allowed",
+      message: "That display name isn't allowed. Please pick another.",
+    });
   const serverReject = await validateDisplayName("Ada", {
     httpUrl: "http://localhost:2567",
     fetchImpl: rejectFetch,
@@ -187,6 +276,8 @@ async function testServerValidation() {
   if (!serverReject.ok) {
     assertEqual(serverReject.reason, "not_allowed", "server rejection reason is preserved");
     assertEqual(serverReject.source, "server", "rejection came from the server");
+    assertEqual(serverReject.message, DISPLAY_NAME_NOT_ALLOWED_MESSAGE, "validate surfaces the friendly message");
+    assertEqual(serverReject.message.includes("Ada"), false, "validate rejection does not echo the name");
   }
 
   const downFetch: typeof fetch = async () => {
