@@ -9,6 +9,7 @@ import { RoundsPicker } from "../components/RoundsPicker";
 import { SettingsDropdown } from "../components/SettingsDropdown";
 import { memphisShapes } from "../constants/theme";
 import { colyseusService } from "../store/colyseusService";
+import { findLocalPlayer } from "../utils/localPlayer";
 import { clearLobbyError } from "../store/lobbySlice";
 import { RootState } from "../store/store";
 
@@ -30,6 +31,7 @@ export default function LobbyScreen() {
   const dispatch = useDispatch();
   const {
     playerName,
+    sessionId,
     players: reduxPlayers,
     roomId,
     gamePhase,
@@ -39,7 +41,7 @@ export default function LobbyScreen() {
   const isDark = theme === "dark";
 
   const players: any[] = reduxPlayers.length > 0 ? reduxPlayers : [];
-  const myPlayer = players.find((p: any) => p.name === playerName);
+  const myPlayer = findLocalPlayer(players, sessionId, playerName);
   const isReady = myPlayer?.isReady || false;
 
   useEffect(() => {

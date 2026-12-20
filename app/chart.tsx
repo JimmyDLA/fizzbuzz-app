@@ -36,6 +36,8 @@ import {
 } from "../store/selectors";
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
+import { findLocalPlayer } from "../utils/localPlayer";
+import { matchExitRoute } from "../utils/matchmaking";
 import { wheelActionSlot } from "../utils/matchRoute";
 import {
   chartCoinCelebration,
@@ -72,6 +74,8 @@ export default function ChartScreen() {
   const {
     roomId,
     playerName,
+    sessionId,
+    matchKind,
     players: reduxPlayers,
     gamePhase,
     timer,
@@ -106,7 +110,8 @@ export default function ChartScreen() {
     [selectedPlayers],
   );
 
-  const myPlayer = players.find((p: any) => p.name === playerName);
+  const myPlayer = findLocalPlayer(players, sessionId, playerName);
+  const onlineMatch = matchKind === "online";
   const isReady = myPlayer?.isReady || false;
   const amISelected = selectedPlayersList.includes(myPlayer?.id) || false;
   const spectatingClaim =
@@ -336,7 +341,7 @@ export default function ChartScreen() {
           onPress: () => {
             isLeavingRef.current = true;
             colyseusService.disconnect();
-            router.replace("/" as any);
+            router.replace(matchExitRoute(matchKind) as any);
           },
         },
       ],
@@ -587,7 +592,7 @@ export default function ChartScreen() {
             <Text
               className={`font-black text-xs tracking-widest ${isDark ? "text-yellow-300" : "text-yellow-400"}`}
             >
-              ROOM: {roomId}
+              {onlineMatch ? "ONLINE MATCH" : `ROOM: ${roomId}`}
             </Text>
           </View>
           {!showWheelModal && (
@@ -630,7 +635,7 @@ export default function ChartScreen() {
                 key={p.id}
                 name={p.name}
                 isMe={p.id === myPlayer?.id}
-                isHost={p.isHost}
+                isHost={onlineMatch ? false : p.isHost}
                 rank={currentRank}
                 score={p.score}
                 isReady={gamePhase === "chart" ? !!p.isReady : undefined}
@@ -685,10 +690,10 @@ export default function ChartScreen() {
             onPress={handleReadyToggle}
             style={wheelHold ? { opacity: 0.45 } : undefined}
           />
-          {__DEV__ && myPlayer?.isHost && devNotice && !showDevModal && (
+          {__DEV__ && !onlineMatch && myPlayer?.isHost && devNotice && !showDevModal && (
             <DevCommandBanner notice={devNotice} />
           )}
-          {__DEV__ && myPlayer?.isHost && (
+          {__DEV__ && !onlineMatch && myPlayer?.isHost && (
             <TouchableOpacity
               onPress={openDevModal}
               style={{

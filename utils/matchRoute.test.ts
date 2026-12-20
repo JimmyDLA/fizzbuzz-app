@@ -146,6 +146,12 @@ export function runMatchRouteTests(): void {
   assertEqual(screenForSeat("gameover", "playing"), null, "podium routing stays elsewhere");
   assertEqual(navigationTarget("/game", "chart", "playing"), "/chart", "chart phase leaves the game screen");
   assertEqual(navigationTarget("/chart", "lobby", "sitting-out"), "/lobby", "lobby phase leaves the chart");
+  assertEqual(
+    navigationTarget("/chart", "lobby", "sitting-out", "online"),
+    "/single/matchmaking",
+    "online lobby phase returns to matchmaking",
+  );
+  assertEqual(navigationTarget("/single/matchmaking", "chart", "playing", "online"), "/chart", "online start opens the chart");
   assertEqual(navigationTarget(undefined, "wheel", "playing"), null, "wait until the path is known");
 
   const slots = new Set<WheelActionSlot>(["spinning", "ready", "dismiss"]);

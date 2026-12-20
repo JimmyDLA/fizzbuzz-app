@@ -45,6 +45,7 @@ import { useMatchRoute } from "../hooks/useMatchRoute";
 import { colyseusService } from "../store/colyseusService";
 import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
 import { hasUsableCopy, readEarnedRounds } from "../utils/cardRound";
+import { findLocalPlayer } from "../utils/localPlayer";
 import { STAKE_YOUR_CLAIM } from "../utils/miniGameCatalog";
 import { holderDrinksToPass, passDrinkPhrase } from "../utils/shieldPass";
 
@@ -54,6 +55,7 @@ export default function GameScreen() {
 
   const {
     playerName,
+    sessionId,
     players: reduxPlayers,
     selectedPlayers,
     gamePhase,
@@ -72,7 +74,7 @@ export default function GameScreen() {
   const bettingOnScreen = useSelector(selectRoundIsBetting);
 
   const players: any[] = reduxPlayers || [];
-  const myPlayer = players.find((p: any) => p.name === playerName);
+  const myPlayer = findLocalPlayer(players, sessionId, playerName);
   const isReady = myPlayer?.isReady || false;
   const selectedPlayersList: any[] = selectedPlayers || [];
   const amISelected = selectedPlayersList.includes(myPlayer?.id) || false;

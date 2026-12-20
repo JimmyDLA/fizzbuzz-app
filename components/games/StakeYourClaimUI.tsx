@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { useReduceMotion } from "../../hooks/useReduceMotion";
 import { RootState } from "../../store/store";
+import { findLocalPlayer } from "../../utils/localPlayer";
 import { playButtonClickSound } from "../../utils/sound";
 import {
   REVEAL_WINDOW_MS,
@@ -304,8 +305,11 @@ export function StakeYourClaimUI() {
   const [cueElapsed, setCueElapsed] = useState(0);
   const previousYourPick = useRef<number | null | undefined>(undefined);
   const lockRef = useRef<{ round: number; sectionId: number } | null>(null);
-  const namedViewer = players.find(
-    (player: { name?: string }) => player.name === playerName,
+  const sessionId = useSelector((state: RootState) => state.lobby.sessionId);
+  const namedViewer = findLocalPlayer(
+    players as { id: string; name: string }[],
+    sessionId,
+    playerName,
   );
   // Practice can fall back when the sandbox name does not match. A live
   // spectator must not inherit another seat and send a claim for them.

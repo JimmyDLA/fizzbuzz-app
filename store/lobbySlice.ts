@@ -248,6 +248,15 @@ const initialState = {
    * Not a server field.
    */
   clientMatchGeneration: 0,
+  /**
+   * Party rooms use a typed name and a 4-digit code.
+   * Online rooms come from `/single/matchmaking` and have no host controls.
+   */
+  matchKind: null as "party" | "online" | null,
+  /** OnlineRoom `startsAt`. Epoch ms when the ready-up countdown ends. 0 when idle. */
+  startsAt: 0,
+  /** Last `countdown_cancelled` reason. Cleared when a new countdown starts. */
+  countdownCancelReason: null as string | null,
 };
 
 export const lobbySlice = createSlice({
@@ -455,6 +464,17 @@ export const lobbySlice = createSlice({
       if (state.sessionId === action.payload) return;
       state.sessionId = action.payload;
     },
+    setMatchKind: (state, action: PayloadAction<"party" | "online" | null>) => {
+      state.matchKind = action.payload;
+    },
+    setStartsAt: (state, action: PayloadAction<number>) => {
+      const next = typeof action.payload === "number" && Number.isFinite(action.payload) ? action.payload : 0;
+      state.startsAt = next > 0 ? next : 0;
+      if (state.startsAt > 0) state.countdownCancelReason = null;
+    },
+    setCountdownCancelReason: (state, action: PayloadAction<string | null>) => {
+      state.countdownCancelReason = action.payload;
+    },
     setReadyCount: (state, action) => {
       state.readyCount = action.payload;
     },
@@ -526,6 +546,9 @@ export const lobbySlice = createSlice({
       state.scorePopBlocked = false;
       state.chartCoinNets = null;
       state.clientMatchGeneration = 0;
+      state.matchKind = null;
+      state.startsAt = 0;
+      state.countdownCancelReason = null;
     },
   },
 });
@@ -569,6 +592,9 @@ export const {
   setPodium,
   setGameOver,
   setSessionId,
+  setMatchKind,
+  setStartsAt,
+  setCountdownCancelReason,
   setReadyCount,
   setConnectedCount,
   setLobbyError,

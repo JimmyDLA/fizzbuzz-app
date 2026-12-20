@@ -1,7 +1,7 @@
 import type { Room } from '@colyseus/sdk';
 import * as Colyseus from '@colyseus/sdk';
 import Constants from 'expo-constants';
-import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, setSessionId, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setServerShutdownNotice, clearServerShutdownNotice, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout, acceptReturnToLobby } from './lobbySlice';
+import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, setSessionId, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setServerShutdownNotice, clearServerShutdownNotice, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout, acceptReturnToLobby, setMatchKind, setStartsAt, setCountdownCancelReason, setPlayerName } from './lobbySlice';
 import type { BettingPayoutEvent, BettingPayoutReason, BettingRoundEvent, CardUsedEvent } from './lobbySlice';
 import { store } from './store';
 import { readServerBettingFlag } from '../utils/betting';
@@ -43,6 +43,15 @@ import {
   type DevCommandNotice,
   type DevForceBettingStatus,
 } from '../utils/devMenu';
+import { findLocalPlayer } from '../utils/localPlayer';
+import {
+  COUNTDOWN_CANCELLED_EVENT,
+  ONLINE_ROOM_NAME,
+  buildOnlineJoinOptions,
+  matchExitRoute,
+  matchLobbyRoute,
+  readCountdownCancelReason,
+} from '../utils/matchmaking';
 
 
 
@@ -109,6 +118,8 @@ const readBettingPayout = (event: any): BettingPayoutEvent => {
 };
 
 let currentRoom: Room | null = null;
+/** Survives `resetMatch` so a leave can still return online players to the hub. */
+let lastMatchKind: "party" | "online" | null = null;
 let practiceRoom: Room | null = null;
 /**
  * Set when Game Over is on screen.
@@ -288,8 +299,29 @@ function clearGameOverHandoff() {
 }
 
 function currentPlayerIsHost(): boolean {
-  const { playerName, players } = store.getState().lobby;
-  return players.some((player) => player.name === playerName && player.isHost);
+  const { playerName, players, sessionId, matchKind } = store.getState().lobby;
+  if (matchKind === "online") return false;
+  const me = findLocalPlayer(players, sessionId, playerName);
+  return !!me?.isHost;
+}
+
+function currentMatchKind() {
+  return store.getState().lobby.matchKind ?? lastMatchKind;
+}
+
+function rememberMatchKind(kind: "party" | "online") {
+  lastMatchKind = kind;
+  store.dispatch(setMatchKind(kind));
+}
+
+function routeToMatchExit() {
+  const href = matchExitRoute(currentMatchKind());
+  import("expo-router").then(({ router }) => {
+    if (router.canDismiss()) {
+      router.dismissAll();
+    }
+    router.replace(href as never);
+  });
 }
 
 /** The host flag moved away. Do not leave the room on the old press's timer. */
@@ -299,12 +331,7 @@ function cancelReturnIfHostLost() {
 }
 
 function routeToHostJoin() {
-  import("expo-router").then(({ router }) => {
-    if (router.canDismiss()) {
-      router.dismissAll();
-    }
-    router.replace("/");
-  });
+  routeToMatchExit();
 }
 
 function leaveToHostJoin() {
@@ -347,7 +374,7 @@ function routeToWaitingLobby() {
   if (lobbyReturnRouted) return;
   lobbyReturnRouted = true;
   import("expo-router").then(({ router }) => {
-    router.replace("/lobby");
+    router.replace(matchLobbyRoute(currentMatchKind()) as never);
   });
 }
 
@@ -461,6 +488,7 @@ export const colyseusService = {
     try {
       clearGameOverHandoff();
       store.dispatch(clearServerShutdownNotice());
+      rememberMatchKind("party");
       currentRoom = await getClient().create("lobby", { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
@@ -474,6 +502,7 @@ export const colyseusService = {
     try {
       clearGameOverHandoff();
       store.dispatch(clearServerShutdownNotice());
+      rememberMatchKind("party");
       currentRoom = await getClient().joinById(roomId, { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
@@ -483,13 +512,39 @@ export const colyseusService = {
     }
   },
 
+  /**
+   * Join or create a public online lobby. The verified profile name is applied
+   * after the seat list arrives; client-supplied names are ignored by the server.
+   */
+  async connectOnline(accessToken: string) {
+    try {
+      clearGameOverHandoff();
+      store.dispatch(clearServerShutdownNotice());
+      rememberMatchKind("online");
+      store.dispatch(setCountdownCancelReason(null));
+      store.dispatch(setStartsAt(0));
+      const client = getClient();
+      client.auth.token = accessToken;
+      currentRoom = await client.joinOrCreate(ONLINE_ROOM_NAME, buildOnlineJoinOptions(accessToken));
+      this.setupRoomListeners(currentRoom);
+      this.syncLocalOnlineName(currentRoom);
+      return currentRoom?.roomId;
+    } catch (e: any) {
+      store.dispatch(setMatchKind(null));
+      lastMatchKind = null;
+      console.error("Online Join Error:", e?.message || e?.name || e);
+      throw e;
+    }
+  },
+
   disconnect() {
     endWheelHold();
     clearDevAckTimer();
     clearGameOverHandoff();
+    const consented = currentMatchKind() === "online";
     if (currentRoom) {
       currentRoom.reconnection.enabled = false;
-      currentRoom.leave();
+      currentRoom.leave(consented);
       currentRoom = null;
     }
     store.dispatch(resetMatch());
@@ -729,6 +784,12 @@ export const colyseusService = {
       noteServerShuttingDown(room, payload);
     });
 
+    room.onMessage(COUNTDOWN_CANCELLED_EVENT, (payload: unknown) => {
+      const reason = readCountdownCancelReason(payload);
+      store.dispatch(setStartsAt(0));
+      store.dispatch(setCountdownCancelReason(reason));
+    });
+
     room.onMessage("LobbyError", (event: { code?: string; message?: string }) => {
       const code = typeof event?.code === "string" ? event.code : "";
       if (!code) return;
@@ -786,6 +847,7 @@ export const colyseusService = {
           if (progress.matchLengthSupported) matchLengthSupported = true;
           store.dispatch(applyRoomProgress(progress));
           store.dispatch(setWheelLanded(readWheelLanded(state.wheelLanded)));
+          store.dispatch(setStartsAt(typeof state.startsAt === "number" ? state.startsAt : 0));
           store.dispatch(setTimer(state.timer));
           store.dispatch(setGameType(state.currentGameType));
           store.dispatch(setGameCategory(state.currentCategory));
@@ -839,6 +901,7 @@ export const colyseusService = {
       if (progress.matchLengthSupported) matchLengthSupported = true;
       store.dispatch(applyRoomProgress(progress));
       store.dispatch(setWheelLanded(readWheelLanded(room.state.wheelLanded)));
+      store.dispatch(setStartsAt(typeof room.state.startsAt === "number" ? room.state.startsAt : 0));
     }
 
     room.onError((code: number, message?: string) => {
@@ -866,13 +929,16 @@ export const colyseusService = {
         return;
       }
 
+      const exitRoute = matchExitRoute(currentMatchKind());
       store.dispatch(resetMatch());
+      lastMatchKind = null;
 
-      // Imperative routing to home screen when connection dies.
+      // Imperative routing when the connection dies.
+      // Online matches return to the hub. Party matches return to Mode Select.
       // A shutdown notice stays in the store so home can still explain the drop.
       import('expo-router').then(({ router }) => {
         if (router.canGoBack() || true) {
-          router.replace('/');
+          router.replace(exitRoute as never);
         }
       });
     });
@@ -896,6 +962,15 @@ export const colyseusService = {
 
   syncPlayersState(room: any) {
     store.dispatch(setPlayers(seatsFromState(room.state ?? {})));
+    this.syncLocalOnlineName(room);
+  },
+
+  syncLocalOnlineName(room: { sessionId?: string; state?: any } | null) {
+    if (currentMatchKind() !== "online") return;
+    const sessionId = typeof room?.sessionId === "string" ? room.sessionId : store.getState().lobby.sessionId;
+    const players = seatsFromState(room?.state ?? {});
+    const me = findLocalPlayer(players, sessionId, store.getState().lobby.playerName);
+    if (me?.name) store.dispatch(setPlayerName(me.name));
   },
 
   async joinPractice(category: string, playerName: string) {
