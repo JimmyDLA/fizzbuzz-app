@@ -24,6 +24,7 @@ import {
   type ProfileRow,
   type StatsRow,
 } from "../utils/friends";
+import { saveOwnDisplayName } from "../utils/displayName";
 import {
   checkOnlineHubConnection,
   subscribeOnlineHubPresence,
@@ -55,6 +56,8 @@ export function useOnlineHub() {
         display_name: fallbackDisplayName(email),
         avatar_color: avatarColorFor(userId),
         status: "online",
+        display_name_confirmed: true,
+        display_name_updated_at: null,
       });
       setStats(statsOrEmpty(null, userId));
       setFriendships([]);
@@ -225,6 +228,19 @@ export function useOnlineHub() {
       const client = hubClientOrNull();
       if (!client) return statsOrEmpty(null, friendId);
       return loadStats(client, friendId);
+    },
+    saveDisplayName: async (displayName: string) => {
+      const client = hubClientOrNull();
+      if (!client || !userId) throw new Error("Sign in to save a display name.");
+      const saved = await saveOwnDisplayName(client, userId, displayName);
+      setProfile((current) => ({
+        ...(current ?? saved),
+        ...saved,
+        display_name: saved.display_name,
+        display_name_confirmed: true,
+        display_name_updated_at: saved.display_name_updated_at ?? new Date().toISOString(),
+      }));
+      return saved;
     },
     signOut: () => authSession.signOut(),
   };

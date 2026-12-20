@@ -21,3 +21,12 @@ export function resolveAppServerUrls(): ServerUrls {
     platform: Platform.OS,
   });
 }
+
+/** HTTP origin for REST calls such as display-name validation. Null when the URL cannot be resolved. */
+export function getServerHttpUrl(): string | null {
+  try {
+    return resolveAppServerUrls().httpUrl;
+  } catch {
+    return null;
+  }
+}

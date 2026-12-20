@@ -21,7 +21,13 @@ export type ProfileRow = {
   display_name: string;
   avatar_color: string;
   status: PresenceStatus;
+  display_name_confirmed?: boolean | null;
+  display_name_updated_at?: string | null;
 };
+
+const PROFILE_SELECT_COLUMNS = "user_id, display_name, avatar_color, status";
+const PROFILE_SELECT_COLUMNS_WITH_NAME_META =
+  "user_id, display_name, avatar_color, status, display_name_confirmed, display_name_updated_at";
 
 export type FriendshipRow = {
   id: string;
@@ -251,7 +257,14 @@ export function parseProfileRow(value: unknown): ProfileRow | null {
     display_name: row.display_name,
     avatar_color: typeof row.avatar_color === "string" ? row.avatar_color : DEFAULT_AVATAR_COLOR,
     status: normalizePresenceStatus(row.status),
+    display_name_confirmed: typeof row.display_name_confirmed === "boolean" ? row.display_name_confirmed : null,
+    display_name_updated_at: typeof row.display_name_updated_at === "string" ? row.display_name_updated_at : null,
   };
+}
+
+function isMissingNameMetaColumn(error: QueryError): boolean {
+  const message = error?.message?.toLowerCase() ?? "";
+  return message.includes("display_name_confirmed") || message.includes("display_name_updated_at");
 }
 
 export function parseFriendshipRow(value: unknown): FriendshipRow | null {
@@ -331,22 +344,43 @@ export async function loadOwnProfile(
   userId: string,
   email?: string | null,
 ): Promise<ProfileRow> {
-  const existing = await client.from("profiles").select("user_id, display_name, avatar_color, status").eq("user_id", userId).maybeSingle();
+  let existing = await client
+    .from("profiles")
+    .select(PROFILE_SELECT_COLUMNS_WITH_NAME_META)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (existing.error && isMissingNameMetaColumn(existing.error)) {
+    existing = await client.from("profiles").select(PROFILE_SELECT_COLUMNS).eq("user_id", userId).maybeSingle();
+  }
   throwIfError(existing.error, "Could not load profile.");
   const parsed = parseProfileRow(existing.data);
   if (parsed) return parsed;
 
   const displayName = fallbackDisplayName(email);
-  const inserted = await client
+  const insertValues = {
+    user_id: userId,
+    display_name: displayName,
+    avatar_color: DEFAULT_AVATAR_COLOR,
+    status: "online",
+    display_name_confirmed: false,
+  };
+  let inserted = await client
     .from("profiles")
-    .insert({
-      user_id: userId,
-      display_name: displayName,
-      avatar_color: DEFAULT_AVATAR_COLOR,
-      status: "online",
-    })
-    .select("user_id, display_name, avatar_color, status")
+    .insert(insertValues)
+    .select(PROFILE_SELECT_COLUMNS_WITH_NAME_META)
     .maybeSingle();
+  if (inserted.error && isMissingNameMetaColumn(inserted.error)) {
+    inserted = await client
+      .from("profiles")
+      .insert({
+        user_id: userId,
+        display_name: displayName,
+        avatar_color: DEFAULT_AVATAR_COLOR,
+        status: "online",
+      })
+      .select(PROFILE_SELECT_COLUMNS)
+      .maybeSingle();
+  }
   throwIfError(inserted.error, "Could not create profile.");
   return (
     parseProfileRow(inserted.data) ?? {
@@ -354,6 +388,8 @@ export async function loadOwnProfile(
       display_name: displayName,
       avatar_color: DEFAULT_AVATAR_COLOR,
       status: "online",
+      display_name_confirmed: false,
+      display_name_updated_at: null,
     }
   );
 }
@@ -372,7 +408,7 @@ export async function loadProfilesByIds(client: OnlineHubClient, userIds: string
   if (userIds.length === 0) return [];
   const result = await client
     .from("profiles")
-    .select("user_id, display_name, avatar_color, status")
+    .select(PROFILE_SELECT_COLUMNS)
     .in("user_id", userIds);
   throwIfError(result.error, "Could not load friend profiles.");
   return asRows(result.data).map(parseProfileRow).filter((row): row is ProfileRow => row != null);
@@ -397,7 +433,7 @@ export async function searchProfiles(
   if (!pattern) return [];
   const result = await client
     .from("profiles")
-    .select("user_id, display_name, avatar_color, status")
+    .select(PROFILE_SELECT_COLUMNS)
     .ilike("display_name", pattern)
     .neq("user_id", selfId)
     .limit(20);
