@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddFriendSheet } from "../../components/online-hub/AddFriendSheet";
+import { DisplayNameOnboardingModal } from "../../components/online-hub/DisplayNameOnboardingModal";
 import { FriendDetailSheet } from "../../components/online-hub/FriendDetailSheet";
 import { FriendsCard } from "../../components/online-hub/FriendsCard";
 import { HubBackdrop } from "../../components/online-hub/HubBackdrop";
@@ -11,6 +12,7 @@ import { MatchmakeButton } from "../../components/online-hub/MatchmakeButton";
 import { PlayerCard } from "../../components/online-hub/PlayerCard";
 import { ProfileSheet } from "../../components/online-hub/ProfileSheet";
 import { avatarColorFor, fallbackDisplayName, statsOrEmpty, type FriendListItem, type StatsRow } from "../../utils/friends";
+import { needsDisplayNameOnboarding } from "../../utils/displayName";
 import { MODE_SELECT_ROUTE } from "../../utils/modeSelect";
 import { useScreenBack } from "../../hooks/useScreenBack";
 import { useOnlineHub } from "../../hooks/useOnlineHub";
@@ -24,6 +26,7 @@ export default function SinglePlayerHomeScreen() {
   const [selectedFriend, setSelectedFriend] = useState<FriendListItem | null>(null);
   const [friendStats, setFriendStats] = useState<StatsRow | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [savingName, setSavingName] = useState(false);
 
   useEffect(() => {
     if (!hub.ready) return;
@@ -53,12 +56,22 @@ export default function SinglePlayerHomeScreen() {
   const displayName = hub.profile?.display_name ?? fallbackDisplayName(hub.session.user.email);
   const avatarColor = avatarColorFor(hub.session.user.id, hub.profile?.avatar_color);
   const stats = hub.stats ?? statsOrEmpty(null, hub.session.user.id);
+  const showOnboarding = Boolean(hub.client && hub.profile && needsDisplayNameOnboarding(hub.profile));
 
   const signOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     const next = await hub.signOut();
     router.replace(next as never);
+  };
+
+  const saveDisplayName = async (nextName: string) => {
+    setSavingName(true);
+    try {
+      await hub.saveDisplayName(nextName);
+    } finally {
+      setSavingName(false);
+    }
   };
 
   return (
@@ -101,13 +114,15 @@ export default function SinglePlayerHomeScreen() {
       <ProfileSheet
         visible={profileOpen}
         displayName={displayName}
+        displayNameUpdatedAt={hub.profile?.display_name_updated_at}
         avatarColor={avatarColor}
         stats={stats}
-        busy={signingOut}
+        busy={signingOut || savingName}
         onClose={() => setProfileOpen(false)}
         onSignOut={() => {
           void signOut();
         }}
+        onSaveDisplayName={saveDisplayName}
       />
       <FriendDetailSheet
         visible={selectedFriend != null}
@@ -119,6 +134,12 @@ export default function SinglePlayerHomeScreen() {
           if (!selectedFriend) return;
           void hub.removeFriend(selectedFriend.friendshipId).then(() => setSelectedFriend(null));
         }}
+      />
+      <DisplayNameOnboardingModal
+        visible={showOnboarding}
+        initialName={hub.profile?.display_name ?? ""}
+        busy={savingName}
+        onSave={saveDisplayName}
       />
     </HubBackdrop>
   );

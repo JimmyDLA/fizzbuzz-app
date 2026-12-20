@@ -29,7 +29,7 @@ export function HubSheet({
                 borderWidth: 3,
                 borderColor: "#000000",
                 borderRadius: 24,
-                maxHeight: 560,
+                maxHeight: 640,
                 padding: 16,
               }}
             >
