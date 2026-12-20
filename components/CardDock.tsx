@@ -14,6 +14,7 @@ import { colyseusService } from "../store/colyseusService";
 import { setCardError } from "../store/lobbySlice";
 import { selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
+import { findLocalPlayer } from "../utils/localPlayer";
 import {
   EARNED_THIS_ROUND_MESSAGE,
   hasUsableCopy,
@@ -45,6 +46,7 @@ export function CardDock() {
   const {
     players,
     playerName,
+    sessionId,
     gamePhase,
     selectedPlayers,
     currentCategory,
@@ -57,7 +59,7 @@ export function CardDock() {
   const isBettingRound = useSelector(selectRoundIsBetting);
   const dispatch = useDispatch();
 
-  const myPlayer = players.find((p: any) => p.name === playerName);
+  const myPlayer = findLocalPlayer(players, sessionId, playerName);
   const myCards: string[] = myPlayer?.cards || [];
   const earnedRounds = readEarnedRounds(myPlayer?.earnedRounds);
 

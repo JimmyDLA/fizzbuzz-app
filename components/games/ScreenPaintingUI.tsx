@@ -13,6 +13,7 @@ import { Dimensions, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
+import { findLocalPlayer } from "../../utils/localPlayer";
 import {
   playPaintSplat1Sound,
   playPaintSplat2Sound,
@@ -37,8 +38,8 @@ const COLORS = [
 
 export function ScreenPaintingUI() {
   const insets = useSafeAreaInsets();
-  const { players, playerName } = useSelector((state: any) => state.lobby);
-  const myPlayer = players.find((p: any) => p.name === playerName);
+  const { players, playerName, sessionId } = useSelector((state: any) => state.lobby);
+  const myPlayer = findLocalPlayer(players as any[], sessionId, playerName);
   const theme = useSelector((state: any) => state.lobby.theme) || "light";
   const isDark = theme === "dark";
 

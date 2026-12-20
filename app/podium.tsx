@@ -12,14 +12,18 @@ import { memphisShapes } from "../constants/theme";
 import { useReduceMotion } from "../hooks/useReduceMotion";
 import { colyseusService } from "../store/colyseusService";
 import { RootState } from "../store/store";
+import { findLocalPlayer } from "../utils/localPlayer";
+import { matchExitRoute } from "../utils/matchmaking";
 import {
   LEAVE_LABEL,
   NON_HOST_LEAVE_MS,
   lobbyReturnControl,
   nonHostLeaveVisible,
 } from "../utils/returnToLobby";
+import { useRouter } from "expo-router";
 
 export default function PodiumScreen() {
+  const router = useRouter();
   const {
     podium,
     standings,
@@ -30,10 +34,13 @@ export default function PodiumScreen() {
     players,
     theme,
     gamePhase,
+    matchKind,
   } = useSelector((state: RootState) => state.lobby);
   const isDark = theme === "dark";
   const reduceMotion = useReduceMotion();
-  const isHost = players.some((player) => player.name === playerName && player.isHost);
+  const onlineMatch = matchKind === "online";
+  const me = findLocalPlayer(players, sessionId, playerName);
+  const isHost = !onlineMatch && !!me?.isHost;
   const [returning, setReturning] = useState(() => colyseusService.returnToLobbyPending);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const control = lobbyReturnControl({ isHost, returning });
@@ -69,6 +76,11 @@ export default function PodiumScreen() {
   const leaveAlone = () => {
     if (!canLeave) return;
     colyseusService.leaveGameOverAlone();
+  };
+
+  const leaveOnlineMatch = () => {
+    colyseusService.disconnect();
+    router.replace(matchExitRoute("online") as never);
   };
 
   const renderBackgroundDebris = () => {
@@ -164,7 +176,16 @@ export default function PodiumScreen() {
         />
 
         <View className="pt-2" style={{ paddingBottom: 24 }}>
-          {control.kind === "button" ? (
+          {onlineMatch ? (
+            <RetroButton
+              title="BACK TO HUB"
+              variant="primary"
+              size="md"
+              labelColorClass="text-black"
+              onPress={leaveOnlineMatch}
+              style={{ marginBottom: 0 }}
+            />
+          ) : control.kind === "button" ? (
             <View style={{ opacity: control.disabled ? 0.6 : 1 }}>
               <RetroButton
                 title={control.label}
@@ -178,12 +199,20 @@ export default function PodiumScreen() {
           ) : (
             <WaitingForHostPill isDark={isDark} />
           )}
-          <Text
-            className={`text-center font-black text-[11px] tracking-wider uppercase mt-2 ${isDark ? "text-white/60" : "text-black/60"}`}
-          >
-            {control.hint}
-          </Text>
-          {canLeave ? (
+          {onlineMatch ? (
+            <Text
+              className={`text-center font-black text-[11px] tracking-wider uppercase mt-2 ${isDark ? "text-white/60" : "text-black/60"}`}
+            >
+              Returns to the online hub
+            </Text>
+          ) : (
+            <Text
+              className={`text-center font-black text-[11px] tracking-wider uppercase mt-2 ${isDark ? "text-white/60" : "text-black/60"}`}
+            >
+              {control.hint}
+            </Text>
+          )}
+          {!onlineMatch && canLeave ? (
             <View className="mt-3">
               <RetroButton
                 title={LEAVE_LABEL}
