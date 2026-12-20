@@ -13,6 +13,7 @@ import {
   SpecialtyCardType,
 } from "../constants/specialtyCards";
 import { RootState } from "../store/store";
+import { shieldCardDescription, usesOnlinePenaltyCopy } from "../utils/penaltyCopy";
 import { playButtonClickSound } from "../utils/sound";
 
 export interface SpecialtyCardProps {
@@ -35,9 +36,14 @@ export function SpecialtyCard({
   style,
 }: SpecialtyCardProps) {
   const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
+  const matchKind = useSelector((state: RootState) => state.lobby.matchKind);
 
   const config = SPECIALTY_CARDS[type] || SPECIALTY_CARDS.turbo;
   const rarityTag = RARITY_TAGS[config.rarity];
+  const description =
+    config.id === "shield" && usesOnlinePenaltyCopy(matchKind)
+      ? shieldCardDescription(matchKind)
+      : config.description;
 
   // Exact sizing specs matching playing card aspect ratio 1 : 1.636
   const sizeStyles = {
@@ -251,7 +257,7 @@ export function SpecialtyCard({
             className="font-black text-black text-center uppercase tracking-wide leading-tight"
             numberOfLines={4}
           >
-            {config.description}
+            {description}
           </Text>
         </View>
       </View>

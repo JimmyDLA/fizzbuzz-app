@@ -14,6 +14,7 @@ import type { SpecialtyCardType } from "../constants/specialtyCards";
 import { getCardConfig } from "../constants/specialtyCards";
 import { clearCardAnnouncement } from "../store/lobbySlice";
 import { RootState } from "../store/store";
+import { passPenaltyPhrase } from "../utils/penaltyCopy";
 import { SpecialtyCard } from "./SpecialtyCard";
 
 export function CardAnnouncementPopup() {
@@ -21,6 +22,7 @@ export function CardAnnouncementPopup() {
   const cardAnnouncement = useSelector(
     (state: RootState) => state.lobby.cardAnnouncement,
   );
+  const matchKind = useSelector((state: RootState) => state.lobby.matchKind);
 
   // Animation values
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -193,7 +195,7 @@ export function CardAnnouncementPopup() {
     (isShield ? cardAnnouncement.drinksToPass : undefined) ||
     cardAnnouncement.drinkCount ||
     1;
-  const drinkText = drinkCount > 1 ? `${drinkCount}X DRINKS` : "DRINK";
+  const drinkText = passPenaltyPhrase(drinkCount, matchKind);
   const badgeTitle =
     isShield && cardAnnouncement.targetName
       ? `${cardAnnouncement.playerName} PASSED ${drinkText} TO ${cardAnnouncement.targetName}`
