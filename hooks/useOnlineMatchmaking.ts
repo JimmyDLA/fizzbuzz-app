@@ -7,11 +7,13 @@ import {
   onlineJoinErrorMessage,
   resolveOnlineAccessToken,
 } from "../utils/matchmaking";
+import { cooldownRemainingMs, parseRequeueCooldown } from "../utils/onlineEdgeCases";
 
 export type MatchmakingJoinState =
   | { status: "connecting" }
   | { status: "joined" }
   | { status: "auth"; message: typeof SIGN_IN_AGAIN_MESSAGE }
+  | { status: "cooldown"; message: string; remainingMs: number; cooldownUntil: number }
   | { status: "error"; message: string };
 
 export function useOnlineMatchmaking() {
@@ -20,6 +22,17 @@ export function useOnlineMatchmaking() {
 
   const join = useCallback(async () => {
     setJoinState({ status: "connecting" });
+    const storedUntil = store.getState().lobby.requeueCooldownUntil;
+    const storedRemaining = cooldownRemainingMs(storedUntil, Date.now());
+    if (storedRemaining > 0) {
+      setJoinState({
+        status: "cooldown",
+        message: "You're on a short cooldown for not readying up.",
+        remainingMs: storedRemaining,
+        cooldownUntil: storedUntil,
+      });
+      return;
+    }
     if (!isSupabaseConfigured()) {
       setJoinState({ status: "auth", message: SIGN_IN_AGAIN_MESSAGE });
       return;
@@ -37,6 +50,17 @@ export function useOnlineMatchmaking() {
       await colyseusService.connectOnline(token.accessToken);
       setJoinState({ status: "joined" });
     } catch (error) {
+      const cooldown = parseRequeueCooldown(error);
+      if (cooldown) {
+        colyseusService.noteRequeueCooldown(cooldown.cooldownUntil);
+        setJoinState({
+          status: "cooldown",
+          message: onlineJoinErrorMessage(error),
+          remainingMs: cooldown.remainingMs,
+          cooldownUntil: cooldown.cooldownUntil,
+        });
+        return;
+      }
       const message = onlineJoinErrorMessage(error);
       if (message === SIGN_IN_AGAIN_MESSAGE) {
         setJoinState({ status: "auth", message });
@@ -51,6 +75,12 @@ export function useOnlineMatchmaking() {
     startedRef.current = true;
     void join();
   }, [join]);
+
+  useEffect(() => {
+    if (joinState.status !== "cooldown") return;
+    if (cooldownRemainingMs(joinState.cooldownUntil, Date.now()) > 0) return;
+    startedRef.current = false;
+  }, [joinState]);
 
   return { joinState, retry: join };
 }

@@ -1,7 +1,7 @@
 import type { Room } from '@colyseus/sdk';
 import * as Colyseus from '@colyseus/sdk';
 import Constants from 'expo-constants';
-import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, setSessionId, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setServerShutdownNotice, clearServerShutdownNotice, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout, acceptReturnToLobby, setMatchKind, setStartsAt, setCountdownCancelReason, setPlayerName } from './lobbySlice';
+import { setGameCategory, setGamePhase, setGameType, setLastLosers, setLastWinners, setPlayers, setRoomId, setSelectedPlayers, setTimer, setLastGameResult, setPracticeState, setPendingCardAward, setCardAnnouncement, setCardError, incrementSpinCount, setPodium, setGameOver, setSessionId, resetMatch, applyRoomProgress, setMatchLengthSupported, setDrinkChains, setReadyCount, setConnectedCount, setLobbyError, clearLobbyError, setServerShutdownNotice, clearServerShutdownNotice, setWheelHold, clearWheelHold, setWheelLanded, setBettingState, setBettingRound, setBettingPayout, acceptReturnToLobby, setMatchKind, setStartsAt, setCountdownCancelReason, setPlayerName, pushOnlineToast, setReconnecting, setOnlineExit, clearOnlineExit, setRequeueCooldownUntil } from './lobbySlice';
 import type { BettingPayoutEvent, BettingPayoutReason, BettingRoundEvent, CardUsedEvent } from './lobbySlice';
 import { store } from './store';
 import { readServerBettingFlag } from '../utils/betting';
@@ -48,10 +48,30 @@ import {
   COUNTDOWN_CANCELLED_EVENT,
   ONLINE_ROOM_NAME,
   buildOnlineJoinOptions,
+  countdownCancelledCopy,
   matchExitRoute,
   matchLobbyRoute,
   readCountdownCancelReason,
 } from '../utils/matchmaking';
+import {
+  IDLE_KICK_EVENT,
+  IDLE_KICK_TITLE,
+  MATCH_ENDED_BODY,
+  SEAT_EXPIRED_TITLE,
+  SINGLE_KICKED_ROUTE,
+  SINGLE_MATCH_ENDED_ROUTE,
+  SINGLE_REMOVED_ROUTE,
+  decideEarlyMatchEnd,
+  decideOnlineLeave,
+  diffRosterToasts,
+  isIdleKickLeave,
+  onlineMatchHasScores,
+  podiumFromStandings,
+  readIdleKick,
+  standingsFromPlayers,
+  type IdleKickNotice,
+  type RosterSeat,
+} from '../utils/onlineEdgeCases';
 
 
 
@@ -120,6 +140,14 @@ const readBettingPayout = (event: any): BettingPayoutEvent => {
 let currentRoom: Room | null = null;
 /** Survives `resetMatch` so a leave can still return online players to the hub. */
 let lastMatchKind: "party" | "online" | null = null;
+/** True when this client asked to leave, so `onLeave` does not look like a dropped seat. */
+let intentionalLeave = false;
+/** Last `idle_kick` payload, consumed by the matching `onLeave`. */
+let pendingIdleKick: IdleKickNotice | null = null;
+/** Roster snapshot used to toast joins and leaves after the first state sync. */
+let rosterSnapshot: RosterSeat[] | null = null;
+/** Set when an online match ends because too few seats remain. */
+let matchEndedEarly = false;
 let practiceRoom: Room | null = null;
 /**
  * Set when Game Over is on screen.
@@ -324,6 +352,88 @@ function routeToMatchExit() {
   });
 }
 
+function routeToOnlineExit(href: string) {
+  import("expo-router").then(({ router }) => {
+    if (router.canDismiss()) {
+      router.dismissAll();
+    }
+    router.replace(href as never);
+  });
+}
+
+function resetRosterWatch() {
+  rosterSnapshot = null;
+}
+
+function noteIdleKick(payload: unknown) {
+  const notice = readIdleKick(payload);
+  if (!notice) return;
+  pendingIdleKick = notice;
+  if (notice.cooldownUntil && notice.cooldownUntil > Date.now()) {
+    store.dispatch(setRequeueCooldownUntil(notice.cooldownUntil));
+  } else if (notice.remainingMs > 0) {
+    store.dispatch(setRequeueCooldownUntil(Date.now() + notice.remainingMs));
+  }
+}
+
+function maybeToastRoster(players: { id: string; name: string }[]) {
+  if (currentMatchKind() !== "online") {
+    rosterSnapshot = players.map((player) => ({ id: player.id, name: player.name }));
+    return;
+  }
+  const next = players.map((player) => ({ id: player.id, name: player.name }));
+  const localId = store.getState().lobby.sessionId;
+  const toasts = diffRosterToasts(rosterSnapshot, next, localId);
+  rosterSnapshot = next;
+  for (const message of toasts) {
+    store.dispatch(pushOnlineToast(message));
+  }
+}
+
+function maybeEndOnlineMatchEarly(room: { reconnection?: { enabled: boolean } } | null) {
+  if (gameOverActive || matchEndedEarly) return;
+  const { matchKind, gamePhase, players, roundCount, podium, standings, totalRounds } = store.getState().lobby;
+  const action = decideEarlyMatchEnd({
+    matchKind,
+    phase: gamePhase,
+    seatedCount: players.length,
+    hasScores: onlineMatchHasScores({ podium, standings, roundCount, players }),
+  });
+  if (action === "none") return;
+  matchEndedEarly = true;
+  if (action === "podium") {
+    const ranked = standingsFromPlayers(
+      players.map((player) => ({ id: player.id, name: player.name, score: player.score })),
+    );
+    holdGameOver(room, {
+      roundCount,
+      totalRounds,
+      podium: podium.length > 0 ? podium : podiumFromStandings(ranked),
+      standings: standings.length > 0 ? standings : ranked,
+      hostPlayerId: "",
+    });
+    return;
+  }
+  store.dispatch(setOnlineExit({ kind: "match-ended", message: MATCH_ENDED_BODY }));
+  const liveRoom = currentRoom;
+  if (liveRoom) {
+    liveRoom.reconnection.enabled = false;
+    try {
+      liveRoom.leave(true);
+    } catch (error) {
+      console.log("[Colyseus] Early match end leave:", error);
+      currentRoom = null;
+      store.dispatch(resetMatch());
+      lastMatchKind = null;
+      routeToOnlineExit(SINGLE_MATCH_ENDED_ROUTE);
+    }
+    return;
+  }
+  store.dispatch(resetMatch());
+  lastMatchKind = null;
+  routeToOnlineExit(SINGLE_MATCH_ENDED_ROUTE);
+}
+
 /** The host flag moved away. Do not leave the room on the old press's timer. */
 function cancelReturnIfHostLost() {
   if (!returnPending || currentPlayerIsHost()) return;
@@ -489,6 +599,8 @@ export const colyseusService = {
       clearGameOverHandoff();
       store.dispatch(clearServerShutdownNotice());
       rememberMatchKind("party");
+      intentionalLeave = false;
+      resetRosterWatch();
       currentRoom = await getClient().create("lobby", { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
@@ -503,6 +615,8 @@ export const colyseusService = {
       clearGameOverHandoff();
       store.dispatch(clearServerShutdownNotice());
       rememberMatchKind("party");
+      intentionalLeave = false;
+      resetRosterWatch();
       currentRoom = await getClient().joinById(roomId, { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
@@ -523,6 +637,12 @@ export const colyseusService = {
       rememberMatchKind("online");
       store.dispatch(setCountdownCancelReason(null));
       store.dispatch(setStartsAt(0));
+      store.dispatch(clearOnlineExit());
+      store.dispatch(setReconnecting(false));
+      resetRosterWatch();
+      pendingIdleKick = null;
+      matchEndedEarly = false;
+      intentionalLeave = false;
       const client = getClient();
       client.auth.token = accessToken;
       currentRoom = await client.joinOrCreate(ONLINE_ROOM_NAME, buildOnlineJoinOptions(accessToken));
@@ -541,6 +661,12 @@ export const colyseusService = {
     endWheelHold();
     clearDevAckTimer();
     clearGameOverHandoff();
+    intentionalLeave = true;
+    pendingIdleKick = null;
+    matchEndedEarly = false;
+    resetRosterWatch();
+    store.dispatch(setReconnecting(false));
+    store.dispatch(clearOnlineExit());
     const consented = currentMatchKind() === "online";
     if (currentRoom) {
       currentRoom.reconnection.enabled = false;
@@ -557,6 +683,9 @@ export const colyseusService = {
   leaveAfterGameOver() {
     endWheelHold();
     clearGameOverHandoff();
+    intentionalLeave = true;
+    resetRosterWatch();
+    store.dispatch(setReconnecting(false));
     const room = currentRoom;
     currentRoom = null;
     if (room) {
@@ -788,6 +917,12 @@ export const colyseusService = {
       const reason = readCountdownCancelReason(payload);
       store.dispatch(setStartsAt(0));
       store.dispatch(setCountdownCancelReason(reason));
+      const copy = countdownCancelledCopy(reason);
+      if (copy) store.dispatch(pushOnlineToast(copy));
+    });
+
+    room.onMessage(IDLE_KICK_EVENT, (payload: unknown) => {
+      noteIdleKick(payload);
     });
 
     room.onMessage("LobbyError", (event: { code?: string; message?: string }) => {
@@ -891,6 +1026,7 @@ export const colyseusService = {
           }
 
           this.syncPlayersState(room);
+          maybeEndOnlineMatchEarly(room);
         });
       });
     });
@@ -904,6 +1040,17 @@ export const colyseusService = {
       store.dispatch(setStartsAt(typeof room.state.startsAt === "number" ? room.state.startsAt : 0));
     }
 
+    room.onDrop(() => {
+      if (gameOverActive) return;
+      if (currentMatchKind() !== "online") return;
+      if (room.reconnection && room.reconnection.enabled === false) return;
+      store.dispatch(setReconnecting(true));
+    });
+
+    room.onReconnect(() => {
+      store.dispatch(setReconnecting(false));
+    });
+
     room.onError((code: number, message?: string) => {
       if (gameOverActive) {
         console.log(`[Colyseus] Game over socket closed (${code})`);
@@ -912,14 +1059,29 @@ export const colyseusService = {
       console.log(`[Colyseus] Error ${code}: ${message || ""}`);
     });
 
-    room.onLeave((code: number) => {
+    room.onLeave((code: number, reason?: string) => {
       console.log(`[Colyseus] Disconnected with code: ${code}`);
       currentRoom = null;
       clearDevAckTimer();
       endWheelHold();
+      store.dispatch(setReconnecting(false));
       const shuttingDown = serverShutdownActive;
       serverShutdownActive = false;
-      if (gameOverActive && !shuttingDown) {
+      const kind = currentMatchKind();
+      const idle = !!pendingIdleKick || isIdleKickLeave(code, reason);
+      const action = decideOnlineLeave({
+        matchKind: kind,
+        gameOver: gameOverActive && !shuttingDown,
+        intentional: intentionalLeave,
+        idleKick: idle,
+        code,
+        reason,
+        matchEndedEarly,
+      });
+      intentionalLeave = false;
+      resetRosterWatch();
+
+      if (action === "keep-game-over") {
         // openPodium already opened the podium. Replacing it again remounts the screen.
         if (gameOverPayload) {
           store.dispatch(setGameOver(gameOverPayload));
@@ -929,7 +1091,43 @@ export const colyseusService = {
         return;
       }
 
-      const exitRoute = matchExitRoute(currentMatchKind());
+      if (action === "idle-kick") {
+        const notice = pendingIdleKick;
+        pendingIdleKick = null;
+        matchEndedEarly = false;
+        store.dispatch(setOnlineExit({
+          kind: "idle-kick",
+          message: notice?.message || IDLE_KICK_TITLE,
+        }));
+        store.dispatch(resetMatch());
+        lastMatchKind = null;
+        routeToOnlineExit(SINGLE_KICKED_ROUTE);
+        return;
+      }
+
+      if (action === "match-ended") {
+        pendingIdleKick = null;
+        matchEndedEarly = false;
+        store.dispatch(setOnlineExit({ kind: "match-ended", message: MATCH_ENDED_BODY }));
+        store.dispatch(resetMatch());
+        lastMatchKind = null;
+        routeToOnlineExit(SINGLE_MATCH_ENDED_ROUTE);
+        return;
+      }
+
+      if (action === "seat-expired") {
+        pendingIdleKick = null;
+        matchEndedEarly = false;
+        store.dispatch(setOnlineExit({ kind: "seat-expired", message: SEAT_EXPIRED_TITLE }));
+        store.dispatch(resetMatch());
+        lastMatchKind = null;
+        routeToOnlineExit(SINGLE_REMOVED_ROUTE);
+        return;
+      }
+
+      pendingIdleKick = null;
+      matchEndedEarly = false;
+      const exitRoute = matchExitRoute(kind);
       store.dispatch(resetMatch());
       lastMatchKind = null;
 
@@ -961,8 +1159,19 @@ export const colyseusService = {
   },
 
   syncPlayersState(room: any) {
-    store.dispatch(setPlayers(seatsFromState(room.state ?? {})));
+    const players = seatsFromState(room.state ?? {});
+    store.dispatch(setPlayers(players));
     this.syncLocalOnlineName(room);
+    maybeToastRoster(players);
+  },
+
+  noteRequeueCooldown(cooldownUntil: number) {
+    store.dispatch(setRequeueCooldownUntil(cooldownUntil));
+  },
+
+  playAgainOnline() {
+    this.leaveAfterGameOver();
+    store.dispatch(clearOnlineExit());
   },
 
   syncLocalOnlineName(room: { sessionId?: string; state?: any } | null) {

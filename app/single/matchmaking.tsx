@@ -16,12 +16,22 @@ import { findLocalPlayer } from "../../utils/localPlayer";
 import {
   COUNTDOWN_TICK_MS,
   ONLINE_MAX_PLAYERS,
+  ONLINE_MIN_PLAYERS,
   SIGN_IN_AGAIN_MESSAGE,
   SINGLE_HOME_ROUTE,
   SINGLE_SIGN_IN_ROUTE,
-  countdownCancelledCopy,
   deriveMatchmakingStatus,
 } from "../../utils/matchmaking";
+import {
+  SINGLE_PRACTICE_ROUTE,
+  cooldownRemainingMs,
+  formatCooldownCountdown,
+  formatReadyDeadline,
+  isLongWait,
+  isReadyDeadlineUrgent,
+  readyDeadlineRemainingMs,
+  shouldShowReadyDeadline,
+} from "../../utils/onlineEdgeCases";
 
 export default function MatchmakingScreen() {
   const router = useRouter();
@@ -32,9 +42,10 @@ export default function MatchmakingScreen() {
     sessionId,
     gamePhase,
     startsAt,
-    countdownCancelReason,
+    requeueCooldownUntil,
   } = useSelector((state: RootState) => state.lobby);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [waitingSinceMs, setWaitingSinceMs] = useState<number | null>(null);
   const myPlayer = findLocalPlayer(players, sessionId, playerName);
   const isReady = !!myPlayer?.isReady;
   const connecting = joinState.status === "connecting";
@@ -42,6 +53,11 @@ export default function MatchmakingScreen() {
   const leaveLobby = () => {
     colyseusService.disconnect();
     router.replace(SINGLE_HOME_ROUTE as never);
+  };
+
+  const tryPractice = () => {
+    colyseusService.disconnect();
+    router.replace(SINGLE_PRACTICE_ROUTE as never);
   };
 
   useEffect(() => {
@@ -55,17 +71,43 @@ export default function MatchmakingScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
+  const playerCount = players.filter((player) => player.isConnected !== false).length;
+  const readyCount = players.filter((player) => player.isConnected !== false && player.isReady).length;
+  const anyDeadline = players.some((player) =>
+    shouldShowReadyDeadline({
+      isReady: !!player.isReady,
+      isConnected: player.isConnected,
+      readyDeadlineAt: player.readyDeadlineAt ?? 0,
+    }),
+  );
+  const cooldownLeft = cooldownRemainingMs(requeueCooldownUntil, nowMs);
+
   useEffect(() => {
-    if (startsAt <= 0) return;
+    if (startsAt <= 0 && !anyDeadline && cooldownLeft <= 0 && waitingSinceMs == null) return;
     const timer = setInterval(() => setNowMs(Date.now()), COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
-  }, [startsAt]);
+  }, [startsAt, anyDeadline, cooldownLeft, waitingSinceMs]);
+
+  useEffect(() => {
+    if (joinState.status !== "joined") return;
+    if (playerCount < ONLINE_MIN_PLAYERS) {
+      setWaitingSinceMs((prev) => prev ?? Date.now());
+      return;
+    }
+    setWaitingSinceMs(null);
+  }, [joinState.status, playerCount]);
 
   useEffect(() => {
     if (gamePhase && gamePhase !== "lobby") {
       router.replace("/chart");
     }
   }, [gamePhase, router]);
+
+  const longWait = isLongWait({
+    playerCount,
+    waitingSinceMs,
+    nowMs,
+  });
 
   const status = useMemo(
     () =>
@@ -80,14 +122,71 @@ export default function MatchmakingScreen() {
         startsAt,
         nowMs,
         gamePhase,
+        longWait,
       }),
-    [connecting, gamePhase, nowMs, players, startsAt],
+    [connecting, gamePhase, longWait, nowMs, players, startsAt],
   );
 
-  const readyCount = players.filter((player) => player.isConnected !== false && player.isReady).length;
-  const playerCount = players.filter((player) => player.isConnected !== false).length;
-  const cancelCopy = countdownCancelledCopy(countdownCancelReason);
   const showRoster = joinState.status === "joined" || playerCount > 0;
+  const localDeadlineMs = myPlayer
+    ? readyDeadlineRemainingMs(myPlayer.readyDeadlineAt ?? 0, nowMs)
+    : 0;
+  const showLocalDeadline =
+    !!myPlayer &&
+    shouldShowReadyDeadline({
+      isReady: !!myPlayer.isReady,
+      isConnected: myPlayer.isConnected,
+      readyDeadlineAt: myPlayer.readyDeadlineAt ?? 0,
+    });
+  const localUrgent = isReadyDeadlineUrgent(localDeadlineMs);
+
+  if (joinState.status === "cooldown") {
+    return (
+      <HubBackdrop>
+        <SafeAreaView style={{ flex: 1, paddingHorizontal: 16, justifyContent: "center" }} edges={["top", "bottom"]}>
+          <HardShadow offset={6} radius={24}>
+            <View
+              style={{
+                backgroundColor: "#ffffff",
+                borderWidth: 3,
+                borderColor: "#000000",
+                borderRadius: 24,
+                padding: 24,
+                alignItems: "center",
+              }}
+            >
+              <Text className="text-black font-black uppercase text-center" style={{ fontSize: 22 }}>
+                You were removed for not readying up
+              </Text>
+              <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 10 }}>
+                {joinState.message}
+              </Text>
+              <Text className="text-black font-black uppercase text-center" style={{ fontSize: 16, marginTop: 16 }}>
+                {formatCooldownCountdown(cooldownLeft || joinState.remainingMs)}
+              </Text>
+              <View style={{ width: "100%", marginTop: 20 }}>
+                <RetroButton
+                  title="RE-QUEUE"
+                  variant="primary"
+                  labelColorClass="text-black"
+                  disabled={(cooldownLeft || joinState.remainingMs) > 0}
+                  onPress={() => void retry()}
+                />
+                <RetroButton
+                  title="HOME"
+                  variant="neutral"
+                  size="md"
+                  faceHeight={56}
+                  labelColorClass="text-black"
+                  onPress={leaveLobby}
+                />
+              </View>
+            </View>
+          </HardShadow>
+        </SafeAreaView>
+      </HubBackdrop>
+    );
+  }
 
   return (
     <HubBackdrop>
@@ -175,24 +274,6 @@ export default function MatchmakingScreen() {
 
             <MatchmakingStatusCard status={status} />
 
-            {cancelCopy ? (
-              <View
-                style={{
-                  marginTop: 12,
-                  backgroundColor: "#fde047",
-                  borderWidth: 3,
-                  borderColor: "#000000",
-                  borderRadius: 14,
-                  paddingHorizontal: 12,
-                  paddingVertical: 10,
-                }}
-              >
-                <Text className="text-black font-black uppercase text-center" style={{ fontSize: 12, letterSpacing: 0.4 }}>
-                  {cancelCopy}
-                </Text>
-              </View>
-            ) : null}
-
             {joinState.status === "error" ? (
               <View
                 style={{
@@ -225,14 +306,24 @@ export default function MatchmakingScreen() {
 
             <ScrollView style={{ flex: 1, marginTop: 10 }} showsVerticalScrollIndicator={false}>
               {showRoster
-                ? players.map((player) => (
-                    <MatchmakingPlayerCard
-                      key={player.id}
-                      name={player.name}
-                      isMe={player.id === myPlayer?.id}
-                      isReady={!!player.isReady}
-                    />
-                  ))
+                ? players.map((player) => {
+                    const remaining = readyDeadlineRemainingMs(player.readyDeadlineAt ?? 0, nowMs);
+                    const showDeadline = shouldShowReadyDeadline({
+                      isReady: !!player.isReady,
+                      isConnected: player.isConnected,
+                      readyDeadlineAt: player.readyDeadlineAt ?? 0,
+                    });
+                    return (
+                      <MatchmakingPlayerCard
+                        key={player.id}
+                        name={player.name}
+                        isMe={player.id === myPlayer?.id}
+                        isReady={!!player.isReady}
+                        deadlineLabel={showDeadline ? formatReadyDeadline(remaining) : null}
+                        deadlineUrgent={showDeadline && isReadyDeadlineUrgent(remaining)}
+                      />
+                    );
+                  })
                 : null}
               {playerCount < ONLINE_MAX_PLAYERS ? (
                 <View
@@ -255,6 +346,23 @@ export default function MatchmakingScreen() {
             </ScrollView>
 
             <View style={{ paddingBottom: 8, paddingTop: 8 }}>
+              {showLocalDeadline ? (
+                <View
+                  style={{
+                    marginBottom: 10,
+                    backgroundColor: localUrgent ? "#fb7185" : HUB_YELLOW,
+                    borderWidth: 3,
+                    borderColor: "#000000",
+                    borderRadius: 14,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Text className="text-black font-black uppercase text-center" style={{ fontSize: 14, letterSpacing: 0.4 }}>
+                    READY UP IN {formatReadyDeadline(localDeadlineMs)}
+                  </Text>
+                </View>
+              ) : null}
               <RetroButton
                 title={isReady ? "CANCEL READY" : "READY UP!"}
                 variant={isReady ? "secondary" : "primary"}
@@ -262,8 +370,18 @@ export default function MatchmakingScreen() {
                 disabled={joinState.status !== "joined"}
                 onPress={() => colyseusService.sendReady(!isReady)}
               />
+              {longWait ? (
+                <RetroButton
+                  title="TRY PRACTICE MODE"
+                  variant="secondary"
+                  size="md"
+                  faceHeight={56}
+                  labelColorClass="text-black"
+                  onPress={tryPractice}
+                />
+              ) : null}
               <RetroButton
-                title="LEAVE LOBBY"
+                title={longWait ? "LEAVE" : "LEAVE LOBBY"}
                 variant="neutral"
                 size="md"
                 faceHeight={56}

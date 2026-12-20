@@ -102,6 +102,11 @@ export interface LobbyPlayer {
   betNet: number;
   /** 1-based rank. Ties share the best rank. 0 until the pot is paid, and 0 on a refund. */
   betRank: number;
+  /**
+   * Epoch ms when this online player will be idle-kicked for not readying up.
+   * `0` when ready, paused during the start countdown, disconnected, or in-game.
+   */
+  readyDeadlineAt: number;
 }
 
 export interface BettingWagerView {
@@ -154,6 +159,18 @@ export interface LobbyErrorNotice {
 export interface ServerShutdownNotice {
   message: string;
   graceMs: number | null;
+}
+
+export interface OnlineToast {
+  id: number;
+  message: string;
+}
+
+export type OnlineExitKind = "idle-kick" | "seat-expired" | "match-ended";
+
+export interface OnlineExitNotice {
+  kind: OnlineExitKind;
+  message: string;
 }
 
 /** A Wild Card or Respin is in the server's private card lock. Ready must not be sent. */
@@ -257,6 +274,18 @@ const initialState = {
   startsAt: 0,
   /** Last `countdown_cancelled` reason. Cleared when a new countdown starts. */
   countdownCancelReason: null as string | null,
+  /** Non-blocking online toast (countdown cancelled, join, leave). */
+  onlineToast: null as OnlineToast | null,
+  onlineToastSeq: 0,
+  /** True while an online room is attempting to rejoin after a drop. */
+  reconnecting: false,
+  /**
+   * Full-screen online exit. Kept across `resetMatch` so the kicked / removed
+   * / match-ended screen can still explain why the room is gone.
+   */
+  onlineExit: null as OnlineExitNotice | null,
+  /** Epoch ms when a re-queue cooldown ends. 0 when none. Kept across `resetMatch`. */
+  requeueCooldownUntil: 0,
 };
 
 export const lobbySlice = createSlice({
@@ -475,6 +504,28 @@ export const lobbySlice = createSlice({
     setCountdownCancelReason: (state, action: PayloadAction<string | null>) => {
       state.countdownCancelReason = action.payload;
     },
+    pushOnlineToast: (state, action: PayloadAction<string>) => {
+      const message = action.payload.trim();
+      if (!message) return;
+      state.onlineToastSeq += 1;
+      state.onlineToast = { id: state.onlineToastSeq, message };
+    },
+    clearOnlineToast: (state) => {
+      state.onlineToast = null;
+    },
+    setReconnecting: (state, action: PayloadAction<boolean>) => {
+      state.reconnecting = action.payload;
+    },
+    setOnlineExit: (state, action: PayloadAction<OnlineExitNotice | null>) => {
+      state.onlineExit = action.payload;
+    },
+    clearOnlineExit: (state) => {
+      state.onlineExit = null;
+    },
+    setRequeueCooldownUntil: (state, action: PayloadAction<number>) => {
+      const next = typeof action.payload === "number" && Number.isFinite(action.payload) ? action.payload : 0;
+      state.requeueCooldownUntil = next > 0 ? next : 0;
+    },
     setReadyCount: (state, action) => {
       state.readyCount = action.payload;
     },
@@ -549,6 +600,8 @@ export const lobbySlice = createSlice({
       state.matchKind = null;
       state.startsAt = 0;
       state.countdownCancelReason = null;
+      state.onlineToast = null;
+      state.reconnecting = false;
     },
   },
 });
@@ -595,6 +648,12 @@ export const {
   setMatchKind,
   setStartsAt,
   setCountdownCancelReason,
+  pushOnlineToast,
+  clearOnlineToast,
+  setReconnecting,
+  setOnlineExit,
+  clearOnlineExit,
+  setRequeueCooldownUntil,
   setReadyCount,
   setConnectedCount,
   setLobbyError,

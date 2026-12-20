@@ -9,16 +9,21 @@ export function MatchmakingPlayerCard({
   name,
   isMe,
   isReady,
+  deadlineLabel,
+  deadlineUrgent,
 }: {
   name: string;
   isMe: boolean;
   isReady: boolean;
+  deadlineLabel?: string | null;
+  deadlineUrgent?: boolean;
 }) {
+  const timerCopy = deadlineLabel ? `, ${deadlineLabel} left to ready` : "";
   return (
     <View style={{ marginBottom: 12 }}>
       <HardShadow offset={4} radius={20}>
         <View
-          accessibilityLabel={`${name}${isMe ? ", you" : ""}, ${isReady ? "Ready" : "Not ready"}`}
+          accessibilityLabel={`${name}${isMe ? ", you" : ""}, ${isReady ? "Ready" : "Not ready"}${timerCopy}`}
           style={{
             minHeight: 62,
             borderRadius: 20,
@@ -72,26 +77,48 @@ export function MatchmakingPlayerCard({
               </View>
             ) : null}
           </View>
-          <View
-            style={{
-              marginLeft: 8,
-              height: 28,
-              paddingHorizontal: 8,
-              borderRadius: 14,
-              borderWidth: 2,
-              borderColor: "#000000",
-              backgroundColor: isReady ? HUB_EMERALD : NOT_READY_FILL,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 4,
-            }}
-          >
-            <Text className="text-black font-black" style={{ fontSize: 11 }}>
-              {isReady ? "✓" : "○"}
-            </Text>
-            <Text className="text-black font-black uppercase" style={{ fontSize: 10, letterSpacing: 0.5 }}>
-              {isReady ? "READY" : "NOT READY"}
-            </Text>
+          <View style={{ marginLeft: 8, alignItems: "flex-end", gap: 4 }}>
+            <View
+              style={{
+                height: 28,
+                paddingHorizontal: 8,
+                borderRadius: 14,
+                borderWidth: 2,
+                borderColor: "#000000",
+                backgroundColor: isReady ? HUB_EMERALD : NOT_READY_FILL,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <Text className="text-black font-black" style={{ fontSize: 11 }}>
+                {isReady ? "✓" : "○"}
+              </Text>
+              <Text className="text-black font-black uppercase" style={{ fontSize: 10, letterSpacing: 0.5 }}>
+                {isReady ? "READY" : "NOT READY"}
+              </Text>
+            </View>
+            {deadlineLabel ? (
+              <View
+                style={{
+                  minWidth: 44,
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                  borderRadius: 10,
+                  borderWidth: 2,
+                  borderColor: "#000000",
+                  backgroundColor: deadlineUrgent ? "#fb7185" : "#ffffff",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  className="font-black uppercase"
+                  style={{ fontSize: isMe ? 13 : 11, color: deadlineUrgent ? "#000000" : "#000000", letterSpacing: 0.4 }}
+                >
+                  {deadlineLabel}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
       </HardShadow>
