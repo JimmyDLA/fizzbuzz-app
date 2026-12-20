@@ -5,8 +5,8 @@ import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
 import { RetroField } from "../../components/RetroField";
 import { useScreenBack } from "../../hooks/useScreenBack";
-import { authClient } from "../../store/authSession";
 import { MODE_SINGLE_TITLE, SINGLE_ROUTE } from "../../utils/modeSelect";
+import { updatePassword } from "../../utils/supabaseAuth";
 import {
   BACK_TO_SIGN_IN_A11Y,
   PASSWORD_LABEL,
@@ -20,10 +20,10 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const onBack = useScreenBack(SINGLE_ROUTE);
   const params = useLocalSearchParams<{ token?: string }>();
-  const token = typeof params.token === "string" ? params.token : "";
+  const token = typeof params.token === "string" && params.token ? params.token : "recovery";
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(token ? null : "This reset link is invalid or has expired.");
+  const [message, setMessage] = useState<string | null>(null);
   const [updated, setUpdated] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -35,7 +35,7 @@ export default function ResetPasswordScreen() {
     const result = await runResetPassword({
       token,
       password,
-      reset: (body) => authClient.resetPassword(body),
+      reset: (body) => updatePassword(body.password),
     });
     setBusy(false);
     if (result.type === "updated") {
@@ -104,7 +104,7 @@ export default function ResetPasswordScreen() {
             labelColorClass="text-black"
             titleFontSize={18}
             loading={busy}
-            disabled={busy || !token}
+            disabled={busy}
             onPress={() => {
               void submit();
             }}

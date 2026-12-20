@@ -2,6 +2,8 @@ import { AuthRequestError, type AuthUser } from "./authApi";
 import {
   APPLE_LABEL,
   EMAIL_CTA_LINES,
+  CONFIRM_EMAIL_MESSAGE,
+  EMAIL_NOT_CONFIRMED_MESSAGE,
   FORGOT_PASSWORD_MESSAGE,
   GOOGLE_LABEL,
   INVALID_CREDENTIALS_MESSAGE,
@@ -158,6 +160,17 @@ async function main(): Promise<void> {
   assertEqual(created.type, "success", "signup success");
   if (created.type === "success") assertEqual(created.next, "/single/home", "signup goes home");
 
+  const pending = await runEmailSignup({
+    email: "player@example.com",
+    password: "long-enough",
+    signup: async () => ({ confirm: true }),
+  });
+  assertDeepEqual(
+    pending,
+    { type: "confirm", message: CONFIRM_EMAIL_MESSAGE },
+    "signup confirmation copy",
+  );
+
   const invalid = await runEmailSignup({
     email: "nope",
     password: "short",
@@ -199,6 +212,19 @@ async function main(): Promise<void> {
     },
   });
   assertDeepEqual(badLogin, { type: "message", message: INVALID_CREDENTIALS_MESSAGE }, "login failure copy");
+
+  const unconfirmed = await runEmailLogin({
+    email: "player@example.com",
+    password: "long-enough",
+    login: async () => {
+      throw new AuthRequestError("EMAIL_NOT_CONFIRMED", EMAIL_NOT_CONFIRMED_MESSAGE, 400);
+    },
+  });
+  assertDeepEqual(
+    unconfirmed,
+    { type: "message", message: EMAIL_NOT_CONFIRMED_MESSAGE },
+    "unconfirmed login copy",
+  );
 
   const known = await runForgotPassword({
     email: "player@example.com",

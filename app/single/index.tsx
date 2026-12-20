@@ -9,7 +9,7 @@ import { InlineErrorBanner } from "../../components/InlineErrorBanner";
 import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
 import { useScreenBack } from "../../hooks/useScreenBack";
-import { authClient, authSession } from "../../store/authSession";
+import { authSession } from "../../store/authSession";
 import { MODE_SELECT_ROUTE } from "../../utils/modeSelect";
 import {
   OAUTH_ERROR_MESSAGE,
@@ -23,6 +23,11 @@ import {
   type GoogleAuthResponse,
   type SignInPhase,
 } from "../../utils/singlePlayerAuth";
+import {
+  createAppleNoncePair,
+  signInWithAppleIdToken,
+  signInWithGoogleIdToken,
+} from "../../utils/supabaseAuth";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -62,7 +67,7 @@ export default function SingleSignInScreen() {
 
   const finish = async (outcome: Awaited<ReturnType<typeof runProviderSignIn>>) => {
     if (outcome.type === "success") {
-      await authSession.adopt({ token: outcome.token, user: outcome.user });
+      await authSession.hydrate();
       setPhase({ status: "idle" });
       router.replace("/single/home" as never);
       return;
@@ -73,7 +78,7 @@ export default function SingleSignInScreen() {
   const completeGoogle = async (idToken: string) => {
     const outcome = await runProviderSignIn({
       prompt: async () => ({ status: "success", idToken }),
-      exchange: (prompted) => authClient.google({ idToken: prompted.idToken ?? "" }),
+      exchange: (prompted) => signInWithGoogleIdToken(prompted.idToken ?? ""),
     });
     await finish(outcome);
   };
@@ -133,6 +138,13 @@ export default function SingleSignInScreen() {
   const onApple = async () => {
     if (phase.status === "loading") return;
     setPhase({ status: "loading", provider: "apple" });
+    let nonce: { rawNonce: string; hashedNonce: string };
+    try {
+      nonce = await createAppleNoncePair();
+    } catch {
+      setPhase({ status: "error", message: OAUTH_ERROR_MESSAGE });
+      return;
+    }
     const outcome = await runProviderSignIn({
       prompt: async () => {
         const credential = await AppleAuthentication.signInAsync({
@@ -140,6 +152,7 @@ export default function SingleSignInScreen() {
             AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
             AppleAuthentication.AppleAuthenticationScope.EMAIL,
           ],
+          nonce: nonce.hashedNonce,
         });
         if (!credential.identityToken) return { status: "error" };
         return {
@@ -150,8 +163,9 @@ export default function SingleSignInScreen() {
         };
       },
       exchange: (prompted) =>
-        authClient.apple({
+        signInWithAppleIdToken({
           identityToken: prompted.identityToken ?? "",
+          nonce: nonce.rawNonce,
           email: prompted.email,
           fullName: prompted.fullName,
         }),
