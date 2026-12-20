@@ -15,6 +15,7 @@ import { useReduceMotion } from "../hooks/useReduceMotion";
 import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
 import { authSession, startSupabaseAutoRefresh } from "../store/authSession";
 import { store } from "../store/store";
+import { hydrateAnalyticsConsent } from "../utils/analytics";
 import { stackAnimation } from "../utils/modeSelect";
 
 if (!(StyleSheet as any).absoluteFillObject) {
@@ -26,6 +27,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     void authSession.hydrate();
+    void hydrateAnalyticsConsent();
     const stopRefresh = startSupabaseAutoRefresh();
     const subscription = AppState.addEventListener("change", (state) => {
       if (!isSupabaseConfigured()) return;

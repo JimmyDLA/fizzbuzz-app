@@ -1,5 +1,6 @@
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Pressable, Text, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import { authSession } from "../store/authSession";
 import { pushOnlineToast } from "../store/lobbySlice";
@@ -17,6 +18,14 @@ import {
   type DeleteAccountResult,
   type OpenLegalPageOptions,
 } from "../utils/accountDeletion";
+import {
+  ANALYTICS_SETTINGS_DETAIL,
+  ANALYTICS_SETTINGS_LABEL,
+  getAnalyticsConsent,
+  hydrateAnalyticsConsent,
+  setAnalyticsConsent,
+  subscribeAnalyticsConsent,
+} from "../utils/analytics";
 import { DeleteAccountSheet } from "./DeleteAccountSheet";
 import { SettingsLinkRow } from "./SettingsLinkRow";
 
@@ -53,6 +62,11 @@ export function SettingsAccountSection({
   const matchKind = useSelector((state: RootState) => state.lobby.matchKind);
   const session = useSyncExternalStore(authSession.subscribe, authSession.getSnapshot, authSession.getSnapshot);
   const isSignedIn = signedIn ?? Boolean(session);
+  const analyticsConsent = useSyncExternalStore(
+    subscribeAnalyticsConsent,
+    getAnalyticsConsent,
+    getAnalyticsConsent,
+  );
 
   const [confirmOpen, setConfirmOpen] = useState(initialConfirmOpen);
   const [busy, setBusy] = useState(false);
@@ -62,6 +76,7 @@ export function SettingsAccountSection({
 
   useEffect(() => {
     void authSession.hydrate();
+    void hydrateAnalyticsConsent();
   }, []);
 
   const legalOptions: OpenLegalPageOptions = {
@@ -122,6 +137,52 @@ export function SettingsAccountSection({
 
   return (
     <>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={ANALYTICS_SETTINGS_LABEL}
+        accessibilityState={{ checked: analyticsConsent }}
+        onPress={() => {
+          void setAnalyticsConsent(!analyticsConsent);
+        }}
+        style={{
+          borderRadius: 14,
+          borderWidth: 2,
+          borderColor: isDark ? "#ffffff" : "#000000",
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          marginTop: 6,
+          backgroundColor: isDark ? "#27272a" : "#ffffff",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text
+            className={`font-black text-xs uppercase ${isDark ? "text-white" : "text-black"}`}
+          >
+            {ANALYTICS_SETTINGS_LABEL}
+          </Text>
+          <Text
+            className={`font-semibold text-[11px] ${isDark ? "text-white" : "text-black"}`}
+            numberOfLines={2}
+            style={{ marginTop: 2 }}
+          >
+            {ANALYTICS_SETTINGS_DETAIL}
+          </Text>
+        </View>
+        <View
+          className={`px-2 py-0.5 rounded-md border ${
+            analyticsConsent
+              ? "bg-emerald-400 border-black"
+              : "bg-rose-400 border-black"
+          }`}
+        >
+          <Text className="font-black text-[10px] text-black uppercase">
+            {analyticsConsent ? "ON" : "OFF"}
+          </Text>
+        </View>
+      </Pressable>
       <SettingsLinkRow
         label={PRIVACY_POLICY_LABEL}
         isDark={isDark}
