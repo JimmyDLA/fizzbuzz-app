@@ -1,88 +1,125 @@
 import { useRouter } from "expo-router";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Text, View } from "react-native";
-import { useSelector } from "react-redux";
-import { PartyScreen } from "../../components/PartyScreen";
-import { RetroButton } from "../../components/RetroButton";
-import { useScreenBack } from "../../hooks/useScreenBack";
-import { authSession } from "../../store/authSession";
-import { RootState } from "../../store/store";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { AddFriendSheet } from "../../components/online-hub/AddFriendSheet";
+import { FriendDetailSheet } from "../../components/online-hub/FriendDetailSheet";
+import { FriendsCard } from "../../components/online-hub/FriendsCard";
+import { HubBackdrop } from "../../components/online-hub/HubBackdrop";
+import { HubTopBar } from "../../components/online-hub/HubTopBar";
+import { MatchmakeButton } from "../../components/online-hub/MatchmakeButton";
+import { PlayerCard } from "../../components/online-hub/PlayerCard";
+import { ProfileSheet } from "../../components/online-hub/ProfileSheet";
+import { avatarColorFor, fallbackDisplayName, statsOrEmpty, type FriendListItem, type StatsRow } from "../../utils/friends";
 import { MODE_SELECT_ROUTE } from "../../utils/modeSelect";
-import { singleHomeModel } from "../../utils/singlePlayerAuth";
+import { useScreenBack } from "../../hooks/useScreenBack";
+import { useOnlineHub } from "../../hooks/useOnlineHub";
 
 export default function SinglePlayerHomeScreen() {
   const router = useRouter();
   const onBack = useScreenBack(MODE_SELECT_ROUTE, "replace");
-  const session = useSyncExternalStore(
-    authSession.subscribe,
-    authSession.getSnapshot,
-    authSession.getSnapshot,
-  );
-  const [busy, setBusy] = useState(false);
-  const theme = useSelector((state: RootState) => state.lobby.theme);
+  const hub = useOnlineHub();
+  const [addOpen, setAddOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [selectedFriend, setSelectedFriend] = useState<FriendListItem | null>(null);
+  const [friendStats, setFriendStats] = useState<StatsRow | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
+    if (!hub.ready) return;
+    if (!hub.session) router.replace("/single" as never);
+  }, [hub.ready, hub.session, router]);
+
+  useEffect(() => {
+    if (!selectedFriend) {
+      setFriendStats(null);
+      return;
+    }
     let active = true;
-    void authSession.hydrate().then((next) => {
-      if (!active) return;
-      if (!next) router.replace("/single" as never);
+    void hub.loadFriendStats(selectedFriend.userId).then((stats) => {
+      if (active) setFriendStats(stats);
     });
     return () => {
       active = false;
     };
-  }, [router]);
+    // loadFriendStats is recreated each render; the selected friend id gates the fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFriend?.userId]);
+
+  if (!hub.session) {
+    return <View className="flex-1 bg-amber-50" />;
+  }
+
+  const displayName = hub.profile?.display_name ?? fallbackDisplayName(hub.session.user.email);
+  const avatarColor = avatarColorFor(hub.session.user.id, hub.profile?.avatar_color);
+  const stats = hub.stats ?? statsOrEmpty(null, hub.session.user.id);
 
   const signOut = async () => {
-    if (busy) return;
-    setBusy(true);
-    const next = await authSession.signOut();
+    if (signingOut) return;
+    setSigningOut(true);
+    const next = await hub.signOut();
     router.replace(next as never);
   };
 
-  if (!session) {
-    return <View className={`flex-1 ${theme === "dark" ? "bg-zinc-950" : "bg-amber-50"}`} />;
-  }
-
-  const model = singleHomeModel(session.user);
-
   return (
-    <PartyScreen
-      pill={model.pill}
-      hero="signin"
-      showBack
-      onBack={onBack}
-      backLabel="Back to mode select"
-      scroll
-    >
-      <Text className="text-black text-center font-black uppercase" style={{ fontSize: 20, letterSpacing: 0.6 }}>
-        {model.title}
-      </Text>
-      <Text
-        className="text-black text-center font-semibold"
-        style={{ fontSize: 14, opacity: 0.8, marginTop: 8, marginBottom: 16 }}
-      >
-        {model.body}
-      </Text>
-      <View
-        className="bg-white border-4 border-black rounded-2xl px-4 py-3 mb-4"
-        accessibilityLabel={`Signed in as ${model.account.email} with ${model.account.providerLabel}`}
-      >
-        <Text className="text-black font-black text-xs uppercase tracking-widest">Account</Text>
-        <Text className="text-black font-black text-base mt-1">{model.account.email}</Text>
-        <Text className="text-black font-semibold text-sm mt-1">
-          {`Signed in with ${model.account.providerLabel}`}
-        </Text>
-      </View>
-      <RetroButton
-        title={model.signOutTitle}
-        variant="danger"
-        labelColorClass="text-black"
-        loading={busy}
-        disabled={busy}
-        onPress={() => {
+    <HubBackdrop>
+      <SafeAreaView style={{ flex: 1, paddingHorizontal: 16 }} edges={["top", "bottom"]}>
+        <HubTopBar onBack={onBack} />
+        <PlayerCard
+          displayName={displayName}
+          onAddFriend={() => setAddOpen(true)}
+          onOpenProfile={() => setProfileOpen(true)}
+        />
+        <MatchmakeButton online={hub.online} onPress={() => router.push("/single/matchmaking" as never)} />
+        <FriendsCard
+          friends={hub.friends}
+          onAddFriend={() => setAddOpen(true)}
+          onOpenFriend={(friend) => setSelectedFriend(friend)}
+        />
+      </SafeAreaView>
+
+      <AddFriendSheet
+        visible={addOpen}
+        client={hub.client}
+        selfId={hub.session.user.id}
+        friendships={hub.friendships}
+        incoming={hub.incoming}
+        outgoing={hub.outgoing}
+        busy={hub.busy}
+        error={hub.error}
+        onClose={() => setAddOpen(false)}
+        onSend={(userId) => {
+          void hub.sendRequest(userId);
+        }}
+        onAccept={(friendshipId) => {
+          void hub.acceptRequest(friendshipId);
+        }}
+        onDecline={(friendshipId) => {
+          void hub.declineRequest(friendshipId);
+        }}
+      />
+      <ProfileSheet
+        visible={profileOpen}
+        displayName={displayName}
+        avatarColor={avatarColor}
+        stats={stats}
+        busy={signingOut}
+        onClose={() => setProfileOpen(false)}
+        onSignOut={() => {
           void signOut();
         }}
       />
-    </PartyScreen>
+      <FriendDetailSheet
+        visible={selectedFriend != null}
+        friend={selectedFriend}
+        stats={friendStats}
+        busy={hub.busy}
+        onClose={() => setSelectedFriend(null)}
+        onRemove={() => {
+          if (!selectedFriend) return;
+          void hub.removeFriend(selectedFriend.friendshipId).then(() => setSelectedFriend(null));
+        }}
+      />
+    </HubBackdrop>
   );
 }
