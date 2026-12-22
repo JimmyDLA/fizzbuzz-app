@@ -160,19 +160,22 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
         }}
         disabled={phase.status === "loading"}
         loading={phase.status === "loading"}
+        style={model.showsFooter ? undefined : { marginBottom: 0 }}
       />
-      <View style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-        <Text className="text-black text-[15px] font-semibold">
-          {model.footerLead}
-          <Text
-            accessibilityRole="link"
-            onPress={() => router.push(model.footerRoute as never)}
-            className="font-black underline"
-          >
-            {model.footerLink}
+      {model.showsFooter && model.footerLead && model.footerLink && model.footerRoute ? (
+        <View style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+          <Text className="text-black text-[15px] font-semibold">
+            {model.footerLead}
+            <Text
+              accessibilityRole="link"
+              onPress={() => router.push(model.footerRoute as never)}
+              className="font-black underline"
+            >
+              {model.footerLink}
+            </Text>
           </Text>
-        </Text>
-      </View>
+        </View>
+      ) : null}
     </View>
   );
 }

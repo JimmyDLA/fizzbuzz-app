@@ -470,9 +470,10 @@ export type AuthFormModel = {
   legalNote: null;
   showsForgotPassword: boolean;
   forgotPasswordRoute: typeof FORGOT_PASSWORD_ROUTE;
-  footerLead: string;
-  footerLink: string;
-  footerRoute: typeof SIGNUP_ROUTE | typeof LOGIN_ROUTE;
+  showsFooter: boolean;
+  footerLead: string | null;
+  footerLink: string | null;
+  footerRoute: typeof SIGNUP_ROUTE | typeof LOGIN_ROUTE | null;
   backAccessibilityLabel: typeof BACK_TO_SIGN_IN_A11Y;
   backFallback: typeof SINGLE_ROUTE;
 };
@@ -490,6 +491,7 @@ export function signupFormModel(): AuthFormModel {
     legalNote: null,
     showsForgotPassword: false,
     forgotPasswordRoute: FORGOT_PASSWORD_ROUTE,
+    showsFooter: true,
     footerLead: "Already have an account? ",
     footerLink: "Log in",
     footerRoute: LOGIN_ROUTE,
@@ -511,9 +513,10 @@ export function loginFormModel(): AuthFormModel {
     legalNote: null,
     showsForgotPassword: true,
     forgotPasswordRoute: FORGOT_PASSWORD_ROUTE,
-    footerLead: "Need an account? ",
-    footerLink: "Sign up",
-    footerRoute: SIGNUP_ROUTE,
+    showsFooter: false,
+    footerLead: null,
+    footerLink: null,
+    footerRoute: null,
     backAccessibilityLabel: BACK_TO_SIGN_IN_A11Y,
     backFallback: SINGLE_ROUTE,
   };
