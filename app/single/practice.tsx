@@ -6,13 +6,19 @@ import { useDispatch, useSelector } from "react-redux";
 import { PracticeModal } from "../../components/PracticeModal";
 import { RetroButton } from "../../components/RetroButton";
 import { HubBackdrop } from "../../components/online-hub/HubBackdrop";
-import { HardShadow } from "../../components/online-hub/chrome";
 import { useOnlineHub } from "../../hooks/useOnlineHub";
 import { setPlayerName } from "../../store/lobbySlice";
 import { RootState } from "../../store/store";
 import { fallbackDisplayName } from "../../utils/friends";
 import { MINI_GAME_CATEGORIES } from "../../utils/miniGameCatalog";
 import { SINGLE_HOME_ROUTE } from "../../utils/matchmaking";
+import {
+  PRACTICE_LIST_CONTENT_STYLE,
+  PRACTICE_LIST_FACE_HEIGHT,
+  PRACTICE_LIST_FONT_SIZE,
+  PRACTICE_LIST_FOOTER_STYLE,
+  PRACTICE_LIST_ITEM_GAP,
+} from "../../utils/practiceListLayout";
 
 /** Solo practice picker used from the matchmaking long-wait state. */
 export default function SinglePracticeScreen() {
@@ -47,32 +53,39 @@ export default function SinglePracticeScreen() {
         >
           PRACTICE
         </Text>
-        <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 8, marginBottom: 16 }}>
+        <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 8, marginBottom: 12 }}>
           Try a mini-game solo while you wait for a match.
         </Text>
-        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          testID="practice-game-list"
+          style={{ flex: 1 }}
+          contentContainerStyle={PRACTICE_LIST_CONTENT_STYLE}
+          showsVerticalScrollIndicator={false}
+        >
           {MINI_GAME_CATEGORIES.map((name) => (
-            <View key={name} style={{ marginBottom: 12 }}>
-              <HardShadow offset={4} radius={16}>
-                <RetroButton
-                  title={name.toUpperCase()}
-                  variant="secondary"
-                  size="md"
-                  labelColorClass="text-black"
-                  onPress={() => setCategory(name)}
-                />
-              </HardShadow>
+            <View key={name} style={{ marginBottom: PRACTICE_LIST_ITEM_GAP }}>
+              <RetroButton
+                title={name.toUpperCase()}
+                variant="secondary"
+                size="sm"
+                faceHeight={PRACTICE_LIST_FACE_HEIGHT}
+                titleFontSize={PRACTICE_LIST_FONT_SIZE}
+                labelColorClass="text-black"
+                onPress={() => setCategory(name)}
+              />
             </View>
           ))}
         </ScrollView>
-        <RetroButton
-          title="HOME"
-          variant="neutral"
-          size="md"
-          faceHeight={56}
-          labelColorClass="text-black"
-          onPress={() => router.replace(SINGLE_HOME_ROUTE as never)}
-        />
+        <View testID="practice-home-footer" style={PRACTICE_LIST_FOOTER_STYLE}>
+          <RetroButton
+            title="HOME"
+            variant="neutral"
+            size="md"
+            faceHeight={56}
+            labelColorClass="text-black"
+            onPress={() => router.replace(SINGLE_HOME_ROUTE as never)}
+          />
+        </View>
       </SafeAreaView>
     </HubBackdrop>
   );
