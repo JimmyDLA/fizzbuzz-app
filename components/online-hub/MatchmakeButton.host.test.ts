@@ -1,5 +1,5 @@
 /**
- * AUTO-JOIN OR HOST must sit in a top flex row, never absolutely over MATCHMAKE.
+ * AUTO-JOIN OR HOST perches on the Matchmake card's top-right border.
  * Run via `npm test`.
  */
 import { createElement, type ReactElement, type ReactNode } from "react";
@@ -83,75 +83,116 @@ function styleOf(html: string, testID: string): Record<string, unknown> {
   return JSON.parse(raw) as Record<string, unknown>;
 }
 
-function elementClosesAt(html: string, openAt: number): number {
-  const tagStart = html.lastIndexOf("<div", openAt);
-  let depth = 0;
-  const rest = html.slice(tagStart);
-  const tags = /<\/?div\b[^>]*>/g;
-  let match: RegExpExecArray | null;
-  while ((match = tags.exec(rest))) {
-    depth += match[0].startsWith("</") ? -1 : 1;
-    if (depth === 0) return tagStart + match.index + match[0].length;
+function flattenStyle(style: unknown): Record<string, unknown> {
+  if (style == null) return {};
+  if (Array.isArray(style)) {
+    return style.reduce<Record<string, unknown>>((acc, part) => ({ ...acc, ...flattenStyle(part) }), {});
   }
-  return -1;
+  if (typeof style === "object") return { ...(style as Record<string, unknown>) };
+  return {};
 }
 
-function assertBadgeDoesNotCoverTitle(html: string, label: string): void {
+function assertPerchedBadge(html: string, label: string): void {
   assert(html.includes("AUTO-JOIN OR HOST"), `${label} renders the AUTO-JOIN OR HOST badge`);
   assert(html.includes("MATCHMAKE"), `${label} renders MATCHMAKE`);
+  assert(!html.includes('data-testid="matchmake-badge-row"'), `${label} has no in-flow badge row inflating the card`);
 
-  const badgeRowAt = html.indexOf('data-testid="matchmake-badge-row"');
+  const wrapAt = html.indexOf('data-testid="matchmake-wrap"');
+  const cardAt = html.indexOf('data-testid="matchmake-card"');
   const badgeAt = html.indexOf('data-testid="matchmake-badge"');
   const titleAt = html.indexOf('data-testid="matchmake-title"');
   const subtitleAt = html.indexOf('data-testid="matchmake-subtitle"');
-  assert(badgeRowAt >= 0 && badgeAt >= 0 && titleAt >= 0 && subtitleAt >= 0, `${label} renders badge row, title, and subtitle`);
-
-  const badgeRowClose = elementClosesAt(html, badgeRowAt);
-  assert(badgeRowAt < badgeAt && badgeAt < badgeRowClose, `${label} badge lives inside the top row`);
-  assert(badgeRowClose < titleAt, `${label} MATCHMAKE starts after the badge row closes`);
+  assert(wrapAt >= 0 && cardAt >= 0 && badgeAt >= 0 && titleAt >= 0 && subtitleAt >= 0, `${label} renders wrap, card, badge, title, and subtitle`);
+  assert(cardAt < badgeAt && badgeAt < titleAt, `${label} badge is a child of the card, painted before MATCHMAKE`);
   assert(titleAt < subtitleAt, `${label} subtitle stays below MATCHMAKE`);
 
-  const badgeStyle = styleOf(html, "matchmake-badge");
-  const badgeRowStyle = styleOf(html, "matchmake-badge-row");
-  const titleStyle = styleOf(html, "matchmake-title");
-  const subtitleStyle = styleOf(html, "matchmake-subtitle");
+  const wrapStyle = flattenStyle(styleOf(html, "matchmake-wrap"));
+  const pressableStyle = flattenStyle(styleOf(html, "matchmake-pressable"));
+  const cardStyle = flattenStyle(styleOf(html, "matchmake-card"));
+  const badgeStyle = flattenStyle(styleOf(html, "matchmake-badge"));
+  const titleStyle = flattenStyle(styleOf(html, "matchmake-title"));
+  const subtitleStyle = flattenStyle(styleOf(html, "matchmake-subtitle"));
 
-  assert(badgeStyle.position !== "absolute", `${label} badge is not absolutely positioned`);
-  assert(badgeRowStyle.position !== "absolute", `${label} badge row is not absolutely positioned`);
-  assertEqual(badgeRowStyle.flexDirection, "row", `${label} badge row is a flex row`);
-  assertEqual(badgeRowStyle.justifyContent, "flex-end", `${label} badge row pins the pill to the right`);
-  assertEqual(badgeRowStyle.width, "100%", `${label} badge row spans the card`);
+  assertEqual(wrapStyle.overflow, "visible", `${label} wrap does not clip the perched pill`);
+  assertEqual(pressableStyle.overflow, "visible", `${label} pressable does not clip the perched pill`);
+  assertEqual(cardStyle.overflow, "visible", `${label} card does not clip the perched pill`);
+  assertEqual(cardStyle.minHeight, 96, `${label} card keeps the compact original minHeight`);
+  assertEqual(cardStyle.paddingVertical, 12, `${label} card keeps compact vertical padding`);
+  assertEqual(cardStyle.justifyContent, "center", `${label} MATCHMAKE stays vertically centered`);
+  assertEqual(cardStyle.alignItems, "center", `${label} MATCHMAKE stays horizontally centered`);
+
+  assertEqual(badgeStyle.position, "absolute", `${label} badge is absolutely perched on the border`);
+  assert(typeof badgeStyle.top === "number" && badgeStyle.top < 0, `${label} badge uses a negative top offset to straddle the top border`);
+  assertEqual(
+    badgeStyle.top,
+    -((badgeStyle.height as number) / 2) - (cardStyle.borderWidth as number),
+    `${label} badge vertical center sits on the outer top border`,
+  );
+  assert(typeof badgeStyle.top === "number" && badgeStyle.top <= -10, `${label} badge top offset is negative enough to straddle the border`);
+  assertEqual(badgeStyle.right, 14, `${label} badge sits on the top-right edge`);
+  assertEqual(badgeStyle.zIndex, 2, `${label} badge paints above the card border`);
+  assertEqual(badgeStyle.height, 20, `${label} badge stays compact`);
+  assertEqual(badgeStyle.backgroundColor, "#FFFFFF", `${label} badge fill is white`);
+  assertEqual(badgeStyle.borderColor, "#000000", `${label} badge border is black`);
+  assert(
+    typeof badgeStyle.borderWidth === "number" && badgeStyle.borderWidth >= 1.5 && badgeStyle.borderWidth <= 2,
+    `${label} badge border is 1.5–2pt`,
+  );
+  assertEqual(badgeStyle.borderRadius, 999, `${label} badge is a full pill`);
+
+  const pillBottomInsideCard = (badgeStyle.height as number) + (badgeStyle.top as number);
+  const titleTopInsideCard =
+    (cardStyle.borderWidth as number) + (cardStyle.paddingVertical as number);
+  assert(
+    pillBottomInsideCard < titleTopInsideCard,
+    `${label} perched pill stays above MATCHMAKE's padded content box`,
+  );
+
   assertEqual(titleStyle.textAlign, "center", `${label} MATCHMAKE stays centered`);
   assertEqual(subtitleStyle.textAlign, "center", `${label} subtitle stays centered`);
+  assert(typeof wrapStyle.marginTop === "number" && wrapStyle.marginTop >= 10, `${label} wrap leaves clearance above the protruding pill`);
 }
 
 async function loadButton() {
   return import("./MatchmakeButton");
 }
 
-void loadButton().then(({ MatchmakeButton, MATCHMAKE_BADGE_STYLE, MATCHMAKE_BADGE_ROW_STYLE }) => {
-  assert(
-    !("position" in MATCHMAKE_BADGE_STYLE) || MATCHMAKE_BADGE_STYLE.position !== "absolute",
-    "exported badge style is not absolute",
-  );
-  assertEqual(MATCHMAKE_BADGE_ROW_STYLE.flexDirection, "row", "exported badge row is a flex row");
-  assertEqual(MATCHMAKE_BADGE_ROW_STYLE.justifyContent, "flex-end", "exported badge row is right-aligned");
+void loadButton().then(
+  ({
+    MatchmakeButton,
+    MATCHMAKE_BADGE_HEIGHT,
+    MATCHMAKE_BADGE_STYLE,
+    MATCHMAKE_CARD_STYLE,
+    MATCHMAKE_WRAP_STYLE,
+  }) => {
+    assertEqual(MATCHMAKE_BADGE_HEIGHT, 20, "exported pill height is compact");
+    assertEqual(MATCHMAKE_BADGE_STYLE.position, "absolute", "exported badge style is absolute");
+    assertEqual(
+      MATCHMAKE_BADGE_STYLE.top,
+      -(MATCHMAKE_BADGE_HEIGHT / 2) - MATCHMAKE_CARD_STYLE.borderWidth,
+      "exported badge straddles the outer top border",
+    );
+    assertEqual(MATCHMAKE_CARD_STYLE.minHeight, 96, "exported card keeps compact minHeight");
+    assertEqual(MATCHMAKE_WRAP_STYLE.overflow, "visible", "exported wrap overflow is visible");
+    assertEqual(MATCHMAKE_CARD_STYLE.overflow, "visible", "exported card overflow is visible");
 
-  const online = renderToStaticMarkup(createElement(MatchmakeButton, { online: true, onPress() {} }));
-  assertBadgeDoesNotCoverTitle(online, "online");
-  assert(online.includes("PLAY WITH ANYONE ONLINE · 3–12 PLAYERS"), "online subtitle is the public match copy");
+    const online = renderToStaticMarkup(createElement(MatchmakeButton, { online: true, onPress() {} }));
+    assertPerchedBadge(online, "online");
+    assert(online.includes("PLAY WITH ANYONE ONLINE · 3–12 PLAYERS"), "online subtitle is the public match copy");
 
-  const offline = renderToStaticMarkup(createElement(MatchmakeButton, { online: false, onPress() {} }));
-  assertBadgeDoesNotCoverTitle(offline, "offline");
-  assert(offline.includes("NO CONNECTION"), "offline subtitle is NO CONNECTION");
-  assert(
-    JSON.stringify(styleOf(online, "matchmake-badge")) === JSON.stringify(styleOf(offline, "matchmake-badge")),
-    "offline state keeps the same in-flow badge layout",
-  );
-  assert(
-    JSON.stringify(styleOf(online, "matchmake-badge-row")) === JSON.stringify(styleOf(offline, "matchmake-badge-row")),
-    "offline state keeps the same badge row layout",
-  );
+    const offline = renderToStaticMarkup(createElement(MatchmakeButton, { online: false, onPress() {} }));
+    assertPerchedBadge(offline, "offline");
+    assert(offline.includes("NO CONNECTION"), "offline subtitle is NO CONNECTION");
+    assert(
+      JSON.stringify(styleOf(online, "matchmake-badge")) === JSON.stringify(styleOf(offline, "matchmake-badge")),
+      "offline state keeps the same edge-perched badge layout",
+    );
+    assert(
+      JSON.stringify(flattenStyle(styleOf(online, "matchmake-card"))) ===
+        JSON.stringify(flattenStyle(styleOf(offline, "matchmake-card"))),
+      "offline state keeps the same compact card layout",
+    );
 
-  console.log("MatchmakeButton.host.test.ts passed");
-});
+    console.log("MatchmakeButton.host.test.ts passed");
+  },
+);
