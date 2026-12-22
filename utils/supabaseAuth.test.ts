@@ -350,6 +350,38 @@ async function main(): Promise<void> {
   assertEqual(pair.hashedNonce, await sha256Hex(pair.rawNonce), "apple hashed nonce matches raw nonce");
   assertEqual(pair.rawNonce === pair.hashedNonce, false, "apple sends the raw nonce to supabase");
 
+  const originalCrypto = globalThis.crypto;
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: {
+      getRandomValues: originalCrypto.getRandomValues.bind(originalCrypto),
+    },
+  });
+  try {
+    assertEqual(globalThis.crypto.subtle, undefined, "subtle is absent for the Hermes case");
+    assertEqual(
+      await sha256Hex("abc"),
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "sha256 without subtle matches the known digest",
+    );
+    const hermesPair = await createAppleNoncePair();
+    assertEqual(/^[0-9a-f]+$/.test(hermesPair.rawNonce), true, "raw nonce is hex");
+    assertEqual(hermesPair.rawNonce.length, 64, "raw nonce is 32 bytes of hex");
+    assertEqual(hermesPair.hashedNonce.length, 64, "hashed nonce is 64 hex chars");
+    assertEqual(/^[0-9a-f]{64}$/.test(hermesPair.hashedNonce), true, "hashed nonce is sha256 hex");
+    assertEqual(
+      hermesPair.hashedNonce,
+      await sha256Hex(hermesPair.rawNonce),
+      "hashed nonce matches the raw nonce without subtle",
+    );
+    assertEqual(hermesPair.rawNonce === hermesPair.hashedNonce, false, "raw and hashed nonces differ");
+  } finally {
+    Object.defineProperty(globalThis, "crypto", {
+      configurable: true,
+      value: originalCrypto,
+    });
+  }
+
   console.log("supabaseAuth.test.ts passed");
 }
 

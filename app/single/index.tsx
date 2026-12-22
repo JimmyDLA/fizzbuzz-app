@@ -15,6 +15,7 @@ import { MODE_SELECT_ROUTE } from "../../utils/modeSelect";
 import {
   OAUTH_ERROR_MESSAGE,
   googleSignInConfigured,
+  logDevAuthFailure,
   phaseAfterProvider,
   readGoogleClientConfig,
   readGoogleIdToken,
@@ -133,7 +134,8 @@ export default function SingleSignInScreen() {
     let nonce: { rawNonce: string; hashedNonce: string };
     try {
       nonce = await createAppleNoncePair();
-    } catch {
+    } catch (error) {
+      logDevAuthFailure("Apple nonce", error);
       setPhase({ status: "error", message: OAUTH_ERROR_MESSAGE });
       return;
     }
