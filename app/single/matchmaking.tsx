@@ -21,10 +21,14 @@ import {
   ONLINE_MIN_PLAYERS,
   SIGN_IN_AGAIN_MESSAGE,
   SINGLE_HOME_RENAME_ROUTE,
-  SINGLE_HOME_ROUTE,
   SINGLE_SIGN_IN_ROUTE,
   deriveMatchmakingStatus,
 } from "../../utils/matchmaking";
+import {
+  claimMatchmakingExit,
+  dismissMatchmakingToHome,
+  resetMatchmakingExit,
+} from "../../utils/matchmakingExitNavigation";
 import {
   REPORT_COOLDOWN_TITLE,
   SINGLE_PRACTICE_ROUTE,
@@ -55,17 +59,36 @@ export default function MatchmakingScreen() {
   const isReady = !!myPlayer?.isReady;
   const connecting = joinState.status === "connecting";
 
+  useEffect(() => {
+    resetMatchmakingExit();
+  }, []);
+
   const leaveLobby = () => {
+    // Claim before disconnect so a synchronous Colyseus onLeave cannot also
+    // dismiss or replace Play Online. dismissTo pops back to the home screen
+    // that pushed Matchmaking instead of stacking a second /single/home.
+    if (!claimMatchmakingExit()) {
+      colyseusService.disconnect();
+      return;
+    }
     colyseusService.disconnect();
-    router.replace(SINGLE_HOME_ROUTE as never);
+    dismissMatchmakingToHome(router);
   };
 
   const updateDisplayName = () => {
+    if (!claimMatchmakingExit()) {
+      colyseusService.disconnect();
+      return;
+    }
     colyseusService.disconnect();
     router.replace(SINGLE_HOME_RENAME_ROUTE as never);
   };
 
   const tryPractice = () => {
+    if (!claimMatchmakingExit()) {
+      colyseusService.disconnect();
+      return;
+    }
     colyseusService.disconnect();
     router.replace(SINGLE_PRACTICE_ROUTE as never);
   };

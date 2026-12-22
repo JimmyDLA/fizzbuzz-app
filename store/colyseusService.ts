@@ -54,7 +54,12 @@ import {
   matchExitRoute,
   matchLobbyRoute,
   readCountdownCancelReason,
+  SINGLE_HOME_ROUTE,
 } from '../utils/matchmaking';
+import {
+  claimMatchmakingExit,
+  matchmakingExitGate,
+} from '../utils/matchmakingExitNavigation';
 import {
   IDLE_KICK_EVENT,
   IDLE_KICK_TITLE,
@@ -150,6 +155,8 @@ const readBettingPayout = (event: any): BettingPayoutEvent => {
 };
 
 let currentRoom: Room | null = null;
+/** Bumped when a new room join starts so a late `onLeave` from the previous seat cannot navigate. */
+let roomListenGeneration = 0;
 /** Survives `resetMatch` so a leave can still return online players to the hub. */
 let lastMatchKind: "party" | "online" | null = null;
 /** True when this client asked to leave, so `onLeave` does not look like a dropped seat. */
@@ -365,6 +372,9 @@ function routeToMatchExit() {
 }
 
 function routeToOnlineExit(href: string) {
+  // Idle kick / seat expiry / early match end own this leave. Matchmaking's
+  // back handler and a following home `onLeave` must not also slide Play Online in.
+  matchmakingExitGate.claim();
   import("expo-router").then(({ router }) => {
     if (router.canDismiss()) {
       router.dismissAll();
@@ -618,6 +628,7 @@ export const colyseusService = {
       rememberMatchKind("party");
       intentionalLeave = false;
       resetRosterWatch();
+      roomListenGeneration += 1;
       currentRoom = await getClient().create("lobby", { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
@@ -634,6 +645,7 @@ export const colyseusService = {
       rememberMatchKind("party");
       intentionalLeave = false;
       resetRosterWatch();
+      roomListenGeneration += 1;
       currentRoom = await getClient().joinById(roomId, { name: playerName });
       this.setupRoomListeners(currentRoom);
       return currentRoom?.roomId;
@@ -660,6 +672,7 @@ export const colyseusService = {
       pendingIdleKick = null;
       matchEndedEarly = false;
       intentionalLeave = false;
+      roomListenGeneration += 1;
       const client = getClient();
       client.auth.token = accessToken;
       currentRoom = await client.joinOrCreate(ONLINE_ROOM_NAME, buildOnlineJoinOptions(accessToken));
@@ -844,6 +857,7 @@ export const colyseusService = {
   },
 
   setupRoomListeners(room: any) {
+    const listenGeneration = roomListenGeneration;
     store.dispatch(setRoomId(room.id || room.roomId));
     store.dispatch(setSessionId(typeof room?.sessionId === "string" ? room.sessionId : ""));
 
@@ -1095,6 +1109,7 @@ export const colyseusService = {
     });
 
     room.onLeave((code: number, reason?: string) => {
+      if (listenGeneration !== roomListenGeneration) return;
       console.log(`[Colyseus] Disconnected with code: ${code}`);
       currentRoom = null;
       clearDevAckTimer();
@@ -1174,6 +1189,15 @@ export const colyseusService = {
       // Imperative routing when the connection dies.
       // Online matches return to the hub. Party matches return to Mode Select.
       // A shutdown notice stays in the store so home can still explain the drop.
+      // Matchmaking back / hardware back / practice already claimed this exit;
+      // a second replace would slide Play Online in again.
+      if (exitRoute === SINGLE_HOME_ROUTE) {
+        if (!claimMatchmakingExit()) return;
+        import('expo-router').then(({ router }) => {
+          router.dismissTo(exitRoute as never);
+        });
+        return;
+      }
       import('expo-router').then(({ router }) => {
         if (router.canGoBack() || true) {
           router.replace(exitRoute as never);
