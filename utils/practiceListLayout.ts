@@ -22,8 +22,14 @@ export const PRACTICE_LIST_FONT_SIZE = 14;
 
 export const PRACTICE_LIST_ITEM_GAP = 10;
 
-/** Space between the scroll viewport and the HOME footer. */
-export const PRACTICE_LIST_FOOTER_GAP = 12;
+/** Matches RetroIconButton so the PRACTICE title stays centered. */
+export const PRACTICE_HEADER_BUTTON_SIZE = 44;
+
+/**
+ * Extra scroll room under the last mini-game now that the list reaches the
+ * bottom safe area. SafeAreaView already applies the home-indicator inset.
+ */
+export const PRACTICE_LIST_BOTTOM_GAP = 24;
 
 /**
  * Clip inset: shadow/face overhang plus the black stroke, rounded up so a
@@ -35,11 +41,7 @@ export const PRACTICE_LIST_CLIP_INSET = Math.ceil(
 
 export const PRACTICE_LIST_CONTENT_STYLE = {
   paddingTop: PRACTICE_LIST_CLIP_INSET,
-  paddingBottom: PRACTICE_LIST_CLIP_INSET + PRACTICE_LIST_ITEM_GAP,
+  paddingBottom: PRACTICE_LIST_CLIP_INSET + PRACTICE_LIST_BOTTOM_GAP,
   paddingLeft: PRACTICE_LIST_CLIP_INSET,
   paddingRight: PRACTICE_LIST_CLIP_INSET,
-} as const;
-
-export const PRACTICE_LIST_FOOTER_STYLE = {
-  paddingTop: PRACTICE_LIST_FOOTER_GAP,
 } as const;
