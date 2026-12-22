@@ -6,6 +6,7 @@ import { useSelector } from "react-redux";
 import { useReduceMotion } from "../../hooks/useReduceMotion";
 import { RootState } from "../../store/store";
 import { findLocalPlayer } from "../../utils/localPlayer";
+import { showsStakeYourClaimUi } from "../../utils/roundSurface";
 import { playButtonClickSound } from "../../utils/sound";
 import {
   REVEAL_WINDOW_MS,
@@ -518,6 +519,16 @@ export function StakeYourClaimUI() {
       : [];
 
   const ink = wallInk(isDark);
+
+  if (
+    !showsStakeYourClaimUi({
+      isPractice,
+      viewerId,
+      selectedPlayers,
+    })
+  ) {
+    return null;
+  }
 
   return (
     <View className="flex-1 pt-1 pb-2">
