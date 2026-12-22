@@ -1,11 +1,11 @@
 import {
+  PRACTICE_HEADER_BUTTON_SIZE,
   PRACTICE_LIST_BORDER_WIDTH,
+  PRACTICE_LIST_BOTTOM_GAP,
   PRACTICE_LIST_CLIP_INSET,
   PRACTICE_LIST_CONTENT_STYLE,
   PRACTICE_LIST_FACE_HEIGHT,
   PRACTICE_LIST_FONT_SIZE,
-  PRACTICE_LIST_FOOTER_GAP,
-  PRACTICE_LIST_FOOTER_STYLE,
   PRACTICE_LIST_ITEM_GAP,
   PRACTICE_LIST_MIN_TOUCH_TARGET,
   PRACTICE_LIST_SHADOW_OFFSET,
@@ -80,13 +80,14 @@ assert(
   PRACTICE_LIST_CONTENT_STYLE.paddingBottom > PRACTICE_LIST_CLIP_INSET,
   "content paddingBottom adds extra room under the last game",
 );
+assertEqual(
+  PRACTICE_LIST_CONTENT_STYLE.paddingBottom,
+  PRACTICE_LIST_CLIP_INSET + PRACTICE_LIST_BOTTOM_GAP,
+  "content paddingBottom keeps a generous gap above the bottom safe area",
+);
+assert(PRACTICE_LIST_BOTTOM_GAP >= 16, "bottom scroll gap stays generous after the HOME footer is gone");
 
 assert(PRACTICE_LIST_ITEM_GAP > 0, "list items keep a gap between buttons");
-assert(PRACTICE_LIST_FOOTER_GAP >= 8, "HOME footer stays separated from the scroll viewport");
-assertEqual(
-  PRACTICE_LIST_FOOTER_STYLE.paddingTop,
-  PRACTICE_LIST_FOOTER_GAP,
-  "footer style uses the HOME gap",
-);
+assertEqual(PRACTICE_HEADER_BUTTON_SIZE, 44, "header back button matches RetroIconButton");
 
 console.log("practice list layout: ok");

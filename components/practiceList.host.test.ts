@@ -1,13 +1,15 @@
 /**
  * Practice Mode list layout: compact yellow buttons, clip padding on every
- * side of the ScrollView, and a HOME footer that does not cover the last game.
+ * side of the ScrollView, a top-left header back button, and no bottom HOME.
  */
+import { readFileSync } from "node:fs";
 import { createElement, type ReactElement, type ReactNode } from "react";
+import { join } from "node:path";
 import {
+  PRACTICE_HEADER_BUTTON_SIZE,
   PRACTICE_LIST_CONTENT_STYLE,
   PRACTICE_LIST_FACE_HEIGHT,
   PRACTICE_LIST_FONT_SIZE,
-  PRACTICE_LIST_FOOTER_GAP,
 } from "../utils/practiceListLayout";
 
 declare function require(id: string): any;
@@ -35,6 +37,9 @@ function node(tag: string, props: Props, children: ReactNode): ReactElement {
         typeof props.faceHeight === "number" ? String(props.faceHeight) : undefined,
       "data-font-size":
         typeof props.titleFontSize === "number" ? String(props.titleFontSize) : undefined,
+      "data-icon": typeof props.icon === "string" ? props.icon : undefined,
+      "aria-label":
+        typeof props.accessibilityLabel === "string" ? props.accessibilityLabel : undefined,
     },
     children as ReactNode,
   );
@@ -76,7 +81,7 @@ const originalRequire = nodeModule.prototype.require;
 nodeModule.prototype.require = function patchedRequire(this: unknown, id: string) {
   if (id === "react-native") return reactNative;
   if (id === "expo-router") {
-    return { useRouter: () => ({ replace() {}, back() {}, push() {} }) };
+    return { useRouter: () => ({ replace() {}, back() {}, push() {}, canGoBack: () => false }) };
   }
   if (id === "react-native-safe-area-context") {
     return { SafeAreaView: stub("SafeAreaView") };
@@ -95,6 +100,16 @@ nodeModule.prototype.require = function patchedRequire(this: unknown, id: string
         return node("button", props, props.title as ReactNode);
       },
     };
+  }
+  if (id.includes("RetroIconButton")) {
+    return {
+      RetroIconButton: function RetroIconButton(props: Props) {
+        return node("button", props, props.accessibilityLabel as ReactNode);
+      },
+    };
+  }
+  if (id.includes("useScreenBack")) {
+    return { useScreenBack: () => () => undefined };
   }
   if (id.includes("HubBackdrop")) return { HubBackdrop: stub("HubBackdrop") };
   if (id.includes("useOnlineHub")) {
@@ -143,6 +158,18 @@ function elementClosesAt(html: string, openAt: number, tagName: string): number 
   return -1;
 }
 
+function styleOf(html: string, testID: string): Record<string, unknown> {
+  const marker = `data-testid="${testID}"`;
+  const at = html.indexOf(marker);
+  assert(at >= 0, `${testID} is rendered`);
+  const tagStart = html.lastIndexOf("<", at);
+  const tagEnd = html.indexOf(">", at);
+  const tag = html.slice(tagStart, tagEnd);
+  const match = tag.match(/data-style="([^"]*)"/);
+  assert(match != null, `${testID} carries its style`);
+  return JSON.parse(match[1].replaceAll("&quot;", '"')) as Record<string, unknown>;
+}
+
 async function main(): Promise<void> {
   const { default: SinglePracticeScreen } = await import("../app/single/practice");
   const html = renderToStaticMarkup(createElement(SinglePracticeScreen));
@@ -161,26 +188,45 @@ async function main(): Promise<void> {
   assertEqual(style.paddingLeft, PRACTICE_LIST_CONTENT_STYLE.paddingLeft, "list paddingLeft");
   assertEqual(style.paddingRight, PRACTICE_LIST_CONTENT_STYLE.paddingRight, "list paddingRight");
 
+  const headerAt = html.indexOf('data-testid="practice-header"');
+  const backAt = html.indexOf('data-testid="practice-back-button"');
+  const spacerAt = html.indexOf('data-testid="practice-header-spacer"');
+  const titleAt = html.indexOf(">PRACTICE<");
+  const subtitleAt = html.indexOf("Try a mini-game solo while you wait for a match.");
   const listAt = html.indexOf('data-testid="practice-game-list"');
   const listClose = elementClosesAt(html, listAt, "section");
-  const homeAt = html.indexOf('data-title="HOME"');
   const lastGameAt = html.indexOf('data-title="STAKE YOUR CLAIM"');
   const firstGameAt = html.indexOf('data-title="TAPPING RACE"');
+
+  assert(headerAt >= 0, "practice renders a header row");
+  assert(backAt > headerAt, "header includes the top-left back button");
+  assert(html.includes('data-icon="chevron-back"'), "back button uses the chevron-back icon");
+  assert(html.includes('aria-label="Back"'), "back button is labeled Back");
+  assert(titleAt > backAt, "PRACTICE title sits after the back button");
+  assert(spacerAt > titleAt, "header keeps a right-side spacer after PRACTICE");
+  assert(subtitleAt > spacerAt, "subtitle stays below the header");
+  assert(listAt > subtitleAt, "mini-game list starts below the subtitle");
+
+  const headerStyle = styleOf(html, "practice-header");
+  assertEqual(headerStyle.flexDirection, "row", "header lays out as a row");
+  const spacerStyle = styleOf(html, "practice-header-spacer");
+  assertEqual(spacerStyle.width, PRACTICE_HEADER_BUTTON_SIZE, "spacer matches the back button width");
+  assertEqual(spacerStyle.height, PRACTICE_HEADER_BUTTON_SIZE, "spacer matches the back button height");
+
   assert(firstGameAt > listAt && firstGameAt < listClose, "first game stays inside the list");
   assert(lastGameAt > listAt && lastGameAt < listClose, "last game stays inside the list");
-  assert(homeAt > listClose, "HOME sits below the scrolling list");
-  assert(html.includes('data-testid="practice-home-footer"'), "HOME has a footer container");
+  assert(!html.includes('data-title="HOME"'), "bottom HOME button is gone");
+  assert(!html.includes('data-testid="practice-home-footer"'), "HOME footer is gone");
+  const afterList = html.slice(listClose);
+  assert(!afterList.includes("HOME"), "nothing below the list is a HOME control");
+  assert(!afterList.includes("<button"), "no footer button sits below the scrolling list");
 
-  const footerAt = html.indexOf('data-testid="practice-home-footer"');
-  const footerTagStart = html.lastIndexOf("<div", footerAt);
-  const footerTagEnd = html.indexOf(">", footerAt);
-  const footerTag = html.slice(footerTagStart, footerTagEnd);
-  const footerStyleMatch = footerTag.match(/data-style="([^"]*)"/);
-  assert(footerStyleMatch != null, "footer sets a style");
-  const footerStyle = JSON.parse(footerStyleMatch[1].replaceAll("&quot;", '"')) as {
-    paddingTop?: number;
-  };
-  assertEqual(footerStyle.paddingTop, PRACTICE_LIST_FOOTER_GAP, "footer gap above HOME");
+  const practiceSource = readFileSync(join(process.cwd(), "app/single/practice.tsx"), "utf8");
+  assert(
+    practiceSource.includes("useScreenBack(MODE_SELECT_ROUTE)"),
+    "back uses the shared safe-back helper with Mode Select as the fallback",
+  );
+  assert(!practiceSource.includes('title="HOME"'), "practice source no longer renders HOME");
 
   const firstButtonStart = html.lastIndexOf("<button", firstGameAt);
   const firstButtonEnd = html.indexOf(">", firstGameAt);
