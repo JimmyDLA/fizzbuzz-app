@@ -101,7 +101,7 @@ export default function SinglePlayerHomeScreen() {
 
   return (
     <HubBackdrop>
-      <SafeAreaView style={{ flex: 1, paddingHorizontal: 16 }} edges={["top", "bottom"]}>
+      <SafeAreaView style={{ flex: 1, paddingHorizontal: 16, overflow: "visible" }} edges={["top", "bottom"]}>
         <HubTopBar onBack={onBack} />
         <PlayerCard
           displayName={displayName}

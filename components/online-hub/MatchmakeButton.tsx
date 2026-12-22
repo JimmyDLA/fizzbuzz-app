@@ -4,6 +4,23 @@ import { Text, TouchableOpacity, View } from "react-native";
 import { useClickSound } from "../../hooks/useClickSound";
 import { HUB_EMERALD, HardShadow } from "./chrome";
 
+/** Compact pill height; half of it sits above the card's top border. */
+export const MATCHMAKE_BADGE_HEIGHT = 20;
+
+export const MATCHMAKE_WRAP_STYLE = {
+  marginTop: 14,
+  marginBottom: 16,
+  overflow: "visible" as const,
+};
+
+export const MATCHMAKE_SHADOW_STYLE = {
+  overflow: "visible" as const,
+};
+
+export const MATCHMAKE_PRESSABLE_STYLE = {
+  overflow: "visible" as const,
+};
+
 export const MATCHMAKE_CARD_STYLE = {
   minHeight: 96,
   borderRadius: 20,
@@ -14,24 +31,28 @@ export const MATCHMAKE_CARD_STYLE = {
   justifyContent: "center" as const,
   paddingHorizontal: 16,
   paddingVertical: 12,
+  overflow: "visible" as const,
 };
 
-/** Badge sits in normal flow so it cannot cover MATCHMAKE on any width or font scale. */
-export const MATCHMAKE_BADGE_ROW_STYLE = {
-  width: "100%" as const,
-  flexDirection: "row" as const,
-  justifyContent: "flex-end" as const,
-  alignItems: "center" as const,
-  marginBottom: 8,
-};
-
+/**
+ * Pill straddles the top-right black border. Absolute `top` is measured from
+ * the padding edge, so subtract the 4 pt card border to put the pill's
+ * vertical center on the outer top edge.
+ */
 export const MATCHMAKE_BADGE_STYLE = {
-  backgroundColor: "#ffffff",
+  position: "absolute" as const,
+  top: -(MATCHMAKE_BADGE_HEIGHT / 2) - MATCHMAKE_CARD_STYLE.borderWidth,
+  right: 14,
+  zIndex: 2,
+  height: MATCHMAKE_BADGE_HEIGHT,
+  backgroundColor: "#FFFFFF",
   borderWidth: 2,
   borderColor: "#000000",
   borderRadius: 999,
   paddingHorizontal: 8,
-  paddingVertical: 3,
+  alignItems: "center" as const,
+  justifyContent: "center" as const,
+  overflow: "visible" as const,
 };
 
 export const MATCHMAKE_TITLE_STYLE = {
@@ -61,14 +82,19 @@ export function MatchmakeButton({
   const subtitle = online ? "PLAY WITH ANYONE ONLINE · 3–12 PLAYERS" : "NO CONNECTION";
 
   return (
-    <View style={{ marginBottom: 16, opacity: online ? 1 : 0.4 }}>
-      <HardShadow offset={4} radius={20}>
+    <View
+      testID="matchmake-wrap"
+      style={{ ...MATCHMAKE_WRAP_STYLE, opacity: online ? 1 : 0.4 }}
+    >
+      <HardShadow offset={4} radius={20} style={MATCHMAKE_SHADOW_STYLE}>
         <TouchableOpacity
+          testID="matchmake-pressable"
           accessibilityRole="button"
           accessibilityLabel={online ? "Matchmake, play with anyone online, 3 to 12 players" : "Matchmake, no connection"}
           accessibilityState={{ disabled: !online }}
           activeOpacity={1}
           disabled={!online}
+          style={MATCHMAKE_PRESSABLE_STYLE}
           onPressIn={() => {
             if (!online) return;
             setPressed(true);
@@ -85,12 +111,13 @@ export function MatchmakeButton({
               transform: [{ translateX: pressed ? 0 : -4 }, { translateY: pressed ? 0 : -4 }],
             }}
           >
-            <View testID="matchmake-badge-row" style={MATCHMAKE_BADGE_ROW_STYLE}>
-              <View testID="matchmake-badge" style={MATCHMAKE_BADGE_STYLE}>
-                <Text className="text-black font-black uppercase" style={{ fontSize: 9, letterSpacing: 0.4 }}>
-                  AUTO-JOIN OR HOST
-                </Text>
-              </View>
+            <View testID="matchmake-badge" pointerEvents="none" style={MATCHMAKE_BADGE_STYLE}>
+              <Text
+                className="text-black font-black uppercase"
+                style={{ fontSize: 9, letterSpacing: 0.4, lineHeight: 12 }}
+              >
+                AUTO-JOIN OR HOST
+              </Text>
             </View>
             <Text
               testID="matchmake-title"
