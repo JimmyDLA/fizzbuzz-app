@@ -50,6 +50,19 @@ export const EMAIL_NOT_CONFIRMED_MESSAGE = "Confirm your email before logging in
 export const PASSWORD_UPDATED_MESSAGE = "Password updated.";
 export const RESET_LINK_INVALID_MESSAGE = "This reset link is invalid or has expired.";
 export const OAUTH_ERROR_MESSAGE = "COULDN'T SIGN IN. CHECK YOUR CONNECTION AND TRY AGAIN.";
+
+function isDevBuild(): boolean {
+  return typeof __DEV__ !== "undefined" && __DEV__;
+}
+
+/** Dev-only auth failure log. Never pass tokens, nonces, or other secrets. */
+export function logDevAuthFailure(scope: string, error: unknown): void {
+  if (!isDevBuild()) return;
+  const name = error instanceof Error ? error.name : typeof error;
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(`[single-auth] ${scope} failed: ${name}: ${message}`);
+}
+
 export const COMING_SOON_TITLE = "SOLO PLAY IS ON THE WAY";
 export const COMING_SOON_BODY = "Quick mini-games are coming soon.";
 
@@ -393,6 +406,7 @@ export async function runProviderSignIn(input: {
     prompted = await input.prompt();
   } catch (error) {
     if (readAppleError(error as { code?: string }) === "cancel") return { type: "cancel" };
+    logDevAuthFailure("provider prompt", error);
     return { type: "error", message: OAUTH_ERROR_MESSAGE };
   }
   const gate = outcomeFromPrompt(prompted);
@@ -402,6 +416,7 @@ export async function runProviderSignIn(input: {
     const session = await input.exchange(prompted as ProviderPromptResult & { status: "success" });
     return { type: "success", token: session.token, user: session.user };
   } catch (error) {
+    logDevAuthFailure("provider exchange", error);
     return { type: "error", message: oauthBanner(error) };
   }
 }
