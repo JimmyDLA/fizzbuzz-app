@@ -77,6 +77,8 @@ assertEqual(signup.emailPlaceholder, "you@example.com", "email placeholder");
 assertEqual(signup.passwordPlaceholder, "8+ characters", "signup password placeholder");
 assertEqual(signup.passwordContentType, "newPassword", "signup password content type");
 assertEqual(signup.showsForgotPassword, false, "signup has no forgot link");
+assertEqual(signup.showsFooter, true, "signup keeps the log-in footer");
+assertEqual(signup.footerLead, "Already have an account? ", "signup footer lead");
 assertEqual(signup.footerLink, "Log in", "signup footer");
 assertEqual(signup.footerRoute, "/single/login", "signup footer route");
 assertEqual(signup.backAccessibilityLabel, "Back to sign in", "signup back label");
@@ -88,8 +90,11 @@ assertEqual(login.passwordPlaceholder, "Your password", "login password placehol
 assertEqual(login.passwordContentType, "password", "login password content type");
 assertEqual(login.showsForgotPassword, true, "login shows forgot password");
 assertEqual(login.forgotPasswordRoute, "/single/forgot-password", "forgot route");
-assertEqual(login.footerLink, "Sign up", "login footer");
-assertEqual(login.footerRoute, "/single/signup", "login footer route");
+assertEqual(login.showsFooter, false, "login hides the sign-up footer");
+assertEqual(login.footerLead, null, "login has no footer lead");
+assertEqual(login.footerLink, null, "login has no footer link");
+assertEqual(login.footerRoute, null, "login has no footer route");
+assertEqual(login.cta, "LOG IN", "login cta");
 assertEqual(login.showsLegalNote, false, "login has no terms note");
 
 assertEqual(emailError("not-an-email"), "Enter a valid email address.", "bad email");
