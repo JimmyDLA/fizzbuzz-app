@@ -434,6 +434,7 @@ export default function MatchmakingScreen() {
                 labelColorClass="text-black"
                 disabled={joinState.status !== "joined"}
                 onPress={() => colyseusService.sendReady(!isReady)}
+                style={longWait ? undefined : { marginBottom: 0 }}
               />
               {longWait ? (
                 <RetroButton
@@ -443,16 +444,9 @@ export default function MatchmakingScreen() {
                   faceHeight={56}
                   labelColorClass="text-black"
                   onPress={tryPractice}
+                  style={{ marginBottom: 0 }}
                 />
               ) : null}
-              <RetroButton
-                title={longWait ? "LEAVE" : "LEAVE LOBBY"}
-                variant="neutral"
-                size="md"
-                faceHeight={56}
-                labelColorClass="text-black"
-                onPress={leaveLobby}
-              />
             </View>
           </>
         )}
