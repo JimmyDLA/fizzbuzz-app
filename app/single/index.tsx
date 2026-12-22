@@ -1,13 +1,14 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { AppleSignInButton, GoogleSignInButton } from "../../components/AuthProviderButton";
 import { GoogleAuthRequest } from "../../components/GoogleAuthRequest";
 import { InlineErrorBanner } from "../../components/InlineErrorBanner";
 import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
+import { usePostSignInRedirect } from "../../hooks/usePostSignInRedirect";
 import { useScreenBack } from "../../hooks/useScreenBack";
 import { authSession } from "../../store/authSession";
 import { MODE_SELECT_ROUTE } from "../../utils/modeSelect";
@@ -34,11 +35,7 @@ WebBrowser.maybeCompleteAuthSession();
 export default function SingleSignInScreen() {
   const router = useRouter();
   const onBack = useScreenBack(MODE_SELECT_ROUTE);
-  const session = useSyncExternalStore(
-    authSession.subscribe,
-    authSession.getSnapshot,
-    authSession.getSnapshot,
-  );
+  usePostSignInRedirect();
   const model = signInCardModel(Platform.OS);
   const config = readGoogleClientConfig({
     EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
@@ -61,15 +58,10 @@ export default function SingleSignInScreen() {
   const waitingRef = useRef(0);
   const controls = signInControls(phase);
 
-  useEffect(() => {
-    if (session) router.replace("/single/home" as never);
-  }, [router, session]);
-
   const finish = async (outcome: Awaited<ReturnType<typeof runProviderSignIn>>) => {
     if (outcome.type === "success") {
       await authSession.hydrate();
       setPhase({ status: "idle" });
-      router.replace("/single/home" as never);
       return;
     }
     setPhase(phaseAfterProvider(outcome));

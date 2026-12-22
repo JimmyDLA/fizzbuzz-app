@@ -17,6 +17,7 @@ import { avatarColorFor, fallbackDisplayName, statsOrEmpty, type FriendListItem,
 import { needsDisplayNameOnboarding } from "../../utils/displayName";
 import { MODE_SELECT_ROUTE, MULTIPLAYER_ROUTE } from "../../utils/modeSelect";
 import { SINGLE_PRACTICE_ROUTE } from "../../utils/onlineEdgeCases";
+import { postSignInRedirectGate } from "../../utils/postSignInNavigation";
 import { useScreenBack } from "../../hooks/useScreenBack";
 import { useOnlineHub } from "../../hooks/useOnlineHub";
 import { useOnlinePresence } from "../../hooks/useOnlinePresence";
@@ -34,6 +35,10 @@ export default function SinglePlayerHomeScreen() {
   const [friendStats, setFriendStats] = useState<StatsRow | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [savingName, setSavingName] = useState(false);
+
+  useEffect(() => {
+    postSignInRedirectGate.reset();
+  }, []);
 
   useEffect(() => {
     if (!hub.ready) return;
@@ -81,6 +86,7 @@ export default function SinglePlayerHomeScreen() {
     if (signingOut) return;
     setSigningOut(true);
     const next = await hub.signOut();
+    postSignInRedirectGate.reset();
     router.replace(next as never);
   };
 

@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Text, View } from "react-native";
+import { usePostSignInRedirect } from "../hooks/usePostSignInRedirect";
 import { authSession } from "../store/authSession";
 import {
   CONFIRM_EMAIL_MESSAGE,
@@ -20,6 +21,7 @@ import { RetroField } from "./RetroField";
 
 export function AuthForm({ mode }: { mode: "signup" | "login" }) {
   const router = useRouter();
+  usePostSignInRedirect();
   const model = mode === "signup" ? signupFormModel() : loginFormModel();
   const passwordRef = useRef<{ focus: () => void } | null>(null);
   const [email, setEmail] = useState("");
@@ -60,7 +62,6 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
     if (result.type === "success") {
       await authSession.hydrate();
       setPhase({ status: "idle" });
-      router.replace(result.next as never);
       return;
     }
     setPhase({ status: "idle" });
