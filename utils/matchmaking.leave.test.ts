@@ -70,4 +70,4 @@ assert(
 assert(exitNavSource.includes("router.dismissTo(MATCHMAKING_HOME_ROUTE as never)"), "exit helper pops to /single/home");
 assert(exitNavSource.includes("if (consumed) return false"), "the exit gate is single-fire");
 
-console.log("matchmaking.leave.test.ts passed");
+console.log("utils/matchmaking.leave.test.ts passed");
