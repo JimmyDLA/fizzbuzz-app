@@ -9,6 +9,7 @@ import {
   onlineJoinErrorMessage,
   resolveOnlineAccessToken,
 } from "../utils/matchmaking";
+import { isOnlineJoinAbandoned } from "../utils/onlineJoinLifecycle";
 import {
   REPORT_COOLDOWN_MESSAGE,
   cooldownRemainingMs,
@@ -34,8 +35,10 @@ export type MatchmakingJoinState =
 export function useOnlineMatchmaking() {
   const [joinState, setJoinState] = useState<MatchmakingJoinState>({ status: "connecting" });
   const startedRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const join = useCallback(async () => {
+    if (!mountedRef.current) return;
     setJoinState({ status: "connecting" });
     const storedUntil = store.getState().lobby.requeueCooldownUntil;
     const storedRemaining = cooldownRemainingMs(storedUntil, Date.now());
@@ -56,6 +59,7 @@ export function useOnlineMatchmaking() {
     }
     try {
       const token = await resolveOnlineAccessToken(getSupabaseClient().auth);
+      if (!mountedRef.current) return;
       if (!token.ok) {
         setJoinState({ status: "auth", message: token.message });
         return;
@@ -64,9 +68,12 @@ export function useOnlineMatchmaking() {
         setJoinState({ status: "joined" });
         return;
       }
-      await colyseusService.connectOnline(token.accessToken);
+      const roomId = await colyseusService.connectOnline(token.accessToken);
+      if (!mountedRef.current) return;
+      if (!roomId || !colyseusService.room) return;
       setJoinState({ status: "joined" });
     } catch (error) {
+      if (!mountedRef.current || isOnlineJoinAbandoned(error)) return;
       const reportCooldown = parseReportCooldown(error);
       if (reportCooldown) {
         setJoinState({
@@ -104,6 +111,13 @@ export function useOnlineMatchmaking() {
       }
       setJoinState({ status: "error", message });
     }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   useEffect(() => {

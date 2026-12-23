@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddFriendSheet } from "../../components/online-hub/AddFriendSheet";
@@ -18,6 +18,7 @@ import { needsDisplayNameOnboarding } from "../../utils/displayName";
 import { MODE_SELECT_ROUTE, MULTIPLAYER_ROUTE } from "../../utils/modeSelect";
 import { SINGLE_PRACTICE_ROUTE } from "../../utils/onlineEdgeCases";
 import { postSignInRedirectGate } from "../../utils/postSignInNavigation";
+import { claimMatchmakeNavigation, releaseMatchmakeNavigation } from "../../utils/matchmakeNavigation";
 import { useScreenBack } from "../../hooks/useScreenBack";
 import { useOnlineHub } from "../../hooks/useOnlineHub";
 import { useOnlinePresence } from "../../hooks/useOnlinePresence";
@@ -39,6 +40,17 @@ export default function SinglePlayerHomeScreen() {
   useEffect(() => {
     postSignInRedirectGate.reset();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      releaseMatchmakeNavigation();
+    }, []),
+  );
+
+  const openMatchmaking = () => {
+    if (!claimMatchmakeNavigation()) return;
+    router.push("/single/matchmaking" as never);
+  };
 
   useEffect(() => {
     if (!hub.ready) return;
@@ -108,7 +120,7 @@ export default function SinglePlayerHomeScreen() {
           onAddFriend={() => setAddOpen(true)}
           onOpenProfile={() => setProfileOpen(true)}
         />
-        <MatchmakeButton online={hub.online} onPress={() => router.push("/single/matchmaking" as never)} />
+        <MatchmakeButton online={hub.online} onPress={openMatchmaking} />
         <OnlinePlayerCount view={presence.view} />
         <LowCountPrompt
           visible={presence.view.showLowCountPrompt}
