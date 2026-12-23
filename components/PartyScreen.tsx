@@ -13,6 +13,7 @@ import { useSelector } from "react-redux";
 import { memphisShapesForChrome } from "../utils/memphisShapes";
 import { SettingsDropdown } from "./SettingsDropdown";
 import { RetroIconButton } from "./RetroIconButton";
+import { FbLogo } from "./FbLogo";
 import { cardFillClass, chromeTokens, type GameMode } from "../utils/modeSelect";
 import { RootState } from "../store/store";
 
@@ -65,25 +66,22 @@ export function PartyScreen({
 
   const body = (
     <>
-      <View style={{ alignItems: "center", marginTop: metrics.marginTop, marginBottom: metrics.marginBottom }}>
-        <View
-          style={{
-            width: metrics.tile,
-            height: metrics.tile,
-            borderWidth: metrics.border,
-            borderColor: chrome.borderColor,
-            borderRadius: 16,
-            marginBottom: hero === "compact" ? 12 : 24,
-            alignItems: "center",
-            justifyContent: "center",
-            transform: [{ rotate: "-4deg" }],
-          }}
-          className={`bg-yellow-400 ${tileShadow}`}
-        >
-          <Text style={{ fontSize: metrics.fb, fontWeight: "900" }} className="text-black">
-            FB
-          </Text>
-        </View>
+      <View
+        style={{
+          alignItems: "center",
+          marginTop: metrics.marginTop,
+          marginBottom: metrics.marginBottom,
+          overflow: "visible",
+        }}
+      >
+        <FbLogo
+          tile={metrics.tile}
+          border={metrics.border}
+          fb={metrics.fb}
+          marginBottom={hero === "compact" ? 12 : 24}
+          borderColor={chrome.borderColor}
+          tileShadowClass={tileShadow}
+        />
         <Text
           className={`${chrome.wordmarkClass} text-center uppercase`}
           style={{
