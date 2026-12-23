@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { displayInitial } from "../../utils/friends";
 import { HardShadow, HUB_CYAN, HUB_EMERALD, HUB_YELLOW } from "./chrome";
 
@@ -21,7 +22,9 @@ export function MatchmakingPlayerCard({
   deadlineUrgent?: boolean;
   actions?: ReactNode;
 }) {
+  const hub = useHubTheme();
   const timerCopy = deadlineLabel ? `, ${deadlineLabel} left to ready` : "";
+  const nameClass = isMe ? "text-black" : hub.inkClass;
   return (
     <View style={{ marginBottom: 12 }}>
       <HardShadow offset={4} radius={20}>
@@ -31,8 +34,8 @@ export function MatchmakingPlayerCard({
             minHeight: 62,
             borderRadius: 20,
             borderWidth: 3,
-            borderColor: "#000000",
-            backgroundColor: isMe ? HUB_CYAN : "#ffffff",
+            borderColor: hub.border,
+            backgroundColor: isMe ? HUB_CYAN : hub.surface,
             paddingHorizontal: 12,
             paddingVertical: 8,
             flexDirection: "row",
@@ -45,7 +48,7 @@ export function MatchmakingPlayerCard({
               height: 44,
               borderRadius: 22,
               borderWidth: 2,
-              borderColor: "#000000",
+              borderColor: hub.border,
               backgroundColor: isMe ? HUB_YELLOW : OTHER_AVATAR,
               alignItems: "center",
               justifyContent: "center",
@@ -58,7 +61,7 @@ export function MatchmakingPlayerCard({
           </View>
           <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" }}>
             <Text
-              className="text-black font-black uppercase"
+              className={`${nameClass} font-black uppercase`}
               numberOfLines={1}
               style={{ fontSize: 20, flexShrink: 1, letterSpacing: 0.4 }}
             >
@@ -68,7 +71,7 @@ export function MatchmakingPlayerCard({
               <View
                 style={{
                   marginLeft: 8,
-                  backgroundColor: "#000000",
+                  backgroundColor: hub.isDark ? "#27272a" : "#000000",
                   borderRadius: 7,
                   paddingHorizontal: 6,
                   paddingVertical: 3,
@@ -88,7 +91,7 @@ export function MatchmakingPlayerCard({
                 paddingHorizontal: 8,
                 borderRadius: 14,
                 borderWidth: 2,
-                borderColor: "#000000",
+                borderColor: hub.border,
                 backgroundColor: isReady ? HUB_EMERALD : NOT_READY_FILL,
                 flexDirection: "row",
                 alignItems: "center",
@@ -110,14 +113,18 @@ export function MatchmakingPlayerCard({
                   paddingVertical: 2,
                   borderRadius: 10,
                   borderWidth: 2,
-                  borderColor: "#000000",
-                  backgroundColor: deadlineUrgent ? "#fb7185" : "#ffffff",
+                  borderColor: hub.border,
+                  backgroundColor: deadlineUrgent ? "#fb7185" : hub.whiteFill,
                   alignItems: "center",
                 }}
               >
                 <Text
                   className="font-black uppercase"
-                  style={{ fontSize: isMe ? 13 : 11, color: deadlineUrgent ? "#000000" : "#000000", letterSpacing: 0.4 }}
+                  style={{
+                    fontSize: isMe ? 13 : 11,
+                    color: deadlineUrgent ? "#000000" : hub.whiteInk,
+                    letterSpacing: 0.4,
+                  }}
                 >
                   {deadlineLabel}
                 </Text>

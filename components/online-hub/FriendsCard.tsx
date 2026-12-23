@@ -2,13 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useClickSound } from "../../hooks/useClickSound";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import {
   getFriendsSectionExpanded,
   groupFriends,
   setFriendsSectionExpanded,
   type FriendListItem,
 } from "../../utils/friends";
-import { HUB_CYAN, HUB_GRAY_BAND, HUB_PALE_YELLOW, HUB_YELLOW, HardShadow } from "./chrome";
+import { HUB_CYAN, HUB_PALE_YELLOW, HUB_YELLOW, HardShadow } from "./chrome";
 import { FriendRow, FriendSectionHeader } from "./FriendRow";
 import { useState } from "react";
 
@@ -21,6 +22,7 @@ export function FriendsCard({
   onAddFriend: () => void;
   onOpenFriend: (friend: FriendListItem) => void;
 }) {
+  const hub = useHubTheme();
   const playClickSound = useClickSound();
   const grouped = groupFriends(friends);
   const remembered = getFriendsSectionExpanded();
@@ -45,9 +47,9 @@ export function FriendsCard({
       <View
         style={{
           flex: 1,
-          backgroundColor: "#ffffff",
+          backgroundColor: hub.surface,
           borderWidth: 3,
-          borderColor: "#000000",
+          borderColor: hub.border,
           borderRadius: 24,
           overflow: "hidden",
         }}
@@ -56,7 +58,7 @@ export function FriendsCard({
           style={{
             backgroundColor: HUB_CYAN,
             borderBottomWidth: 3,
-            borderColor: "#000000",
+            borderColor: hub.border,
             paddingHorizontal: 14,
             paddingVertical: 10,
             flexDirection: "row",
@@ -69,15 +71,15 @@ export function FriendsCard({
           </Text>
           <View
             style={{
-              backgroundColor: "#ffffff",
+              backgroundColor: hub.whiteFill,
               borderWidth: 2,
-              borderColor: "#000000",
+              borderColor: hub.border,
               borderRadius: 999,
               paddingHorizontal: 10,
               paddingVertical: 4,
             }}
           >
-            <Text className="text-black font-black uppercase" style={{ fontSize: 11 }}>
+            <Text className={`${hub.isDark ? hub.inkClass : "text-black"} font-black uppercase`} style={{ fontSize: 11 }}>
               {friends.length} TOTAL
             </Text>
           </View>
@@ -93,7 +95,7 @@ export function FriendsCard({
                   borderRadius: 44,
                   backgroundColor: HUB_PALE_YELLOW,
                   borderWidth: 3,
-                  borderColor: "#000000",
+                  borderColor: hub.border,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -110,7 +112,7 @@ export function FriendsCard({
                   borderRadius: 13,
                   backgroundColor: "#34d399",
                   borderWidth: 2,
-                  borderColor: "#000000",
+                  borderColor: hub.border,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -120,11 +122,11 @@ export function FriendsCard({
                 </Text>
               </View>
             </View>
-            <Text className="text-black font-black uppercase" style={{ fontSize: 18, letterSpacing: 0.6 }}>
+            <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 18, letterSpacing: 0.6 }}>
               NO FRIENDS YET
             </Text>
             <Text
-              className="text-black font-semibold text-center"
+              className={`${hub.inkClass} font-semibold text-center`}
               style={{ fontSize: 13, marginTop: 8, marginBottom: 16, opacity: 0.85 }}
             >
               {"Add friends to see who's online, or jump straight into Matchmake!"}
@@ -141,7 +143,7 @@ export function FriendsCard({
               style={{
                 backgroundColor: HUB_YELLOW,
                 borderWidth: 3,
-                borderColor: "#000000",
+                borderColor: hub.border,
                 borderRadius: 16,
                 paddingHorizontal: 16,
                 minHeight: 44,
@@ -160,7 +162,7 @@ export function FriendsCard({
               title="ONLINE"
               count={grouped.online.length}
               expanded={onlineOpen}
-              bandColor={HUB_PALE_YELLOW}
+              bandColor={hub.sectionOnline}
               onToggle={() => toggle("online")}
             />
             {onlineOpen
@@ -172,7 +174,7 @@ export function FriendsCard({
               title="NOT ONLINE"
               count={grouped.notOnline.length}
               expanded={notOnlineOpen}
-              bandColor={HUB_GRAY_BAND}
+              bandColor={hub.sectionOffline}
               onToggle={() => toggle("notOnline")}
             />
             {notOnlineOpen

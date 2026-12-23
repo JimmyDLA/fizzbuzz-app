@@ -1,17 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { presenceLabel, type PresenceStatus } from "../../utils/onlinePresence";
-import { HUB_AMBER, HUB_EMERALD, HUB_OFFLINE_TEXT, HUB_ROSE } from "./chrome";
-
-const FILL: Record<PresenceStatus, string> = {
-  online: HUB_EMERALD,
-  in_game: HUB_ROSE,
-  away: HUB_AMBER,
-  offline: "#ffffff",
-};
+import { HUB_AMBER, HUB_EMERALD, HUB_ROSE } from "./chrome";
 
 export function PresencePill({ status }: { status: PresenceStatus }) {
+  const hub = useHubTheme();
   const offline = status === "offline";
+  const fill: Record<PresenceStatus, string> = {
+    online: HUB_EMERALD,
+    in_game: HUB_ROSE,
+    away: HUB_AMBER,
+    offline: hub.whiteFill,
+  };
   return (
     <View
       style={{
@@ -22,22 +23,22 @@ export function PresencePill({ status }: { status: PresenceStatus }) {
         paddingVertical: 4,
         borderRadius: 999,
         borderWidth: 2,
-        borderColor: "#000000",
+        borderColor: hub.border,
         borderStyle: offline ? "dashed" : "solid",
-        backgroundColor: FILL[status],
+        backgroundColor: fill[status],
       }}
     >
       {status === "online" ? <Text className="text-black font-black text-[11px]">✓</Text> : null}
       {status === "in_game" ? <Text className="text-black font-black text-[11px]">−</Text> : null}
       {status === "away" ? <Ionicons name="time-outline" size={12} color="#000000" /> : null}
       {status === "offline" ? (
-        <Text className="font-black text-[11px]" style={{ color: HUB_OFFLINE_TEXT }}>
+        <Text className="font-black text-[11px]" style={{ color: hub.offlineInk }}>
           ○
         </Text>
       ) : null}
       <Text
         className="font-black uppercase"
-        style={{ fontSize: 10, letterSpacing: 0.4, color: offline ? HUB_OFFLINE_TEXT : "#000000" }}
+        style={{ fontSize: 10, letterSpacing: 0.4, color: offline ? hub.offlineInk : "#000000" }}
       >
         {presenceLabel(status)}
       </Text>

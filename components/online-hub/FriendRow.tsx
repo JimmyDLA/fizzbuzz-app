@@ -1,7 +1,7 @@
 import { Text, TouchableOpacity } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { friendRowAccessibilityLabel } from "../../utils/onlinePresence";
 import type { FriendListItem } from "../../utils/friends";
-import { HUB_OFFLINE_TEXT } from "./chrome";
 import { InitialAvatar } from "./InitialAvatar";
 import { PresencePill } from "./PresencePill";
 
@@ -12,6 +12,7 @@ export function FriendRow({
   friend: FriendListItem;
   onPress: () => void;
 }) {
+  const hub = useHubTheme();
   const offline = friend.status === "offline";
   return (
     <TouchableOpacity
@@ -38,7 +39,7 @@ export function FriendRow({
       <Text
         className="font-black uppercase"
         numberOfLines={1}
-        style={{ flex: 1, fontSize: 14, color: offline ? HUB_OFFLINE_TEXT : "#000000" }}
+        style={{ flex: 1, fontSize: 14, color: offline ? hub.offlineInk : hub.ink }}
       >
         {friend.displayName}
       </Text>
@@ -60,6 +61,7 @@ export function FriendSectionHeader({
   bandColor: string;
   onToggle: () => void;
 }) {
+  const hub = useHubTheme();
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -70,7 +72,7 @@ export function FriendSectionHeader({
         backgroundColor: bandColor,
         borderTopWidth: 2,
         borderBottomWidth: 2,
-        borderColor: "#000000",
+        borderColor: hub.border,
         paddingHorizontal: 12,
         minHeight: 36,
         flexDirection: "row",
@@ -78,10 +80,10 @@ export function FriendSectionHeader({
         gap: 8,
       }}
     >
-      <Text className="text-black font-black" style={{ fontSize: 14 }}>
+      <Text className={`${hub.inkClass} font-black`} style={{ fontSize: 14 }}>
         {expanded ? "▾" : "▸"}
       </Text>
-      <Text className="text-black font-black uppercase" style={{ fontSize: 13, letterSpacing: 0.6 }}>
+      <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 13, letterSpacing: 0.6 }}>
         {title} ({count})
       </Text>
     </TouchableOpacity>

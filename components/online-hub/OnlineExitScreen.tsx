@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { RetroButton } from "../RetroButton";
 import { colyseusService } from "../../store/colyseusService";
 import { clearOnlineExit } from "../../store/lobbySlice";
@@ -41,6 +42,7 @@ const COPY: Record<OnlineExitKind, { title: string; body: string; primary: strin
 export function OnlineExitScreen({ kind }: { kind: OnlineExitKind }) {
   const router = useRouter();
   const dispatch = useDispatch();
+  const hub = useHubTheme();
   const stored = useSelector((state: RootState) => state.lobby.onlineExit);
   const cooldownUntil = useSelector((state: RootState) => state.lobby.requeueCooldownUntil);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -76,23 +78,23 @@ export function OnlineExitScreen({ kind }: { kind: OnlineExitKind }) {
         <HardShadow offset={6} radius={24}>
           <View
             style={{
-              backgroundColor: "#ffffff",
+              backgroundColor: hub.surface,
               borderWidth: 3,
-              borderColor: "#000000",
+              borderColor: hub.border,
               borderRadius: 24,
               padding: 24,
               alignItems: "center",
             }}
           >
-            <Text className="text-black font-black uppercase text-center" style={{ fontSize: 22 }}>
+            <Text className={`${hub.inkClass} font-black uppercase text-center`} style={{ fontSize: 22 }}>
               {title}
             </Text>
-            <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 10 }}>
+            <Text className={`${hub.inkClass} font-semibold text-center`} style={{ fontSize: 14, marginTop: 10 }}>
               {body}
             </Text>
             {coolingDown ? (
               <Text
-                className="text-black font-black uppercase text-center"
+                className={`${hub.inkClass} font-black uppercase text-center`}
                 style={{ fontSize: 16, marginTop: 16, letterSpacing: 0.4 }}
               >
                 {formatCooldownCountdown(remainingMs)}
@@ -111,7 +113,7 @@ export function OnlineExitScreen({ kind }: { kind: OnlineExitKind }) {
                 variant="neutral"
                 size="md"
                 faceHeight={56}
-                labelColorClass="text-black"
+                labelColorClass={hub.isDark ? "text-white" : "text-black"}
                 onPress={goHome}
               />
             </View>

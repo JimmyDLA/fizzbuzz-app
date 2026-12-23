@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import {
   canSendFriendRequest,
   relationshipFor,
@@ -39,6 +40,7 @@ export function AddFriendSheet({
   onAccept: (friendshipId: string) => void;
   onDecline: (friendshipId: string) => void;
 }) {
+  const hub = useHubTheme();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -91,28 +93,28 @@ export function AddFriendSheet({
         value={query}
         onChangeText={setQuery}
         placeholder="SEARCH DISPLAY NAME"
-        placeholderTextColor="rgba(0,0,0,0.35)"
+        placeholderTextColor={hub.placeholder}
         autoCapitalize="none"
         accessibilityLabel="Search display name"
         style={{
           borderWidth: 3,
-          borderColor: "#000000",
+          borderColor: hub.border,
           borderRadius: 14,
-          backgroundColor: "#ffffff",
+          backgroundColor: hub.input,
           minHeight: 48,
           paddingHorizontal: 12,
           fontSize: 15,
           fontWeight: "700",
-          color: "#000000",
+          color: hub.ink,
         }}
       />
       {error ? (
-        <Text className="text-black font-black uppercase" style={{ marginTop: 8, fontSize: 12 }}>
+        <Text className={`${hub.inkClass} font-black uppercase`} style={{ marginTop: 8, fontSize: 12 }}>
           {error}
         </Text>
       ) : null}
       {searching ? (
-        <Text className="text-black font-semibold" style={{ marginTop: 10 }}>
+        <Text className={`${hub.inkClass} font-semibold`} style={{ marginTop: 10 }}>
           Searching…
         </Text>
       ) : null}
@@ -128,13 +130,13 @@ export function AddFriendSheet({
           }}
         >
           <InitialAvatar name={hit.displayName} color={hit.avatarColor} size={38} />
-          <Text className="text-black font-black uppercase" numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
+          <Text className={`${hub.inkClass} font-black uppercase`} numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
             {hit.displayName}
           </Text>
           {canSendFriendRequest(friendships, selfId, hit.userId) ? (
             <SheetAction label="ADD" disabled={busy} onPress={() => onSend(hit.userId)} />
           ) : (
-            <Text className="text-black font-black uppercase" style={{ fontSize: 11 }}>
+            <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 11 }}>
               {hit.relationship === "friends"
                 ? "FRIENDS"
                 : hit.relationship === "incoming"
@@ -147,11 +149,11 @@ export function AddFriendSheet({
         </View>
       ))}
 
-      <Text className="text-black font-black uppercase" style={{ marginTop: 18, fontSize: 13 }}>
+      <Text className={`${hub.inkClass} font-black uppercase`} style={{ marginTop: 18, fontSize: 13 }}>
         INCOMING
       </Text>
       {incoming.length === 0 ? (
-        <Text className="text-black font-semibold" style={{ marginTop: 6, fontSize: 13 }}>
+        <Text className={`${hub.inkClass} font-semibold`} style={{ marginTop: 6, fontSize: 13 }}>
           No incoming requests.
         </Text>
       ) : (
@@ -159,7 +161,7 @@ export function AddFriendSheet({
           <View key={request.friendshipId} style={{ marginTop: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <InitialAvatar name={request.displayName} color={request.avatarColor} size={38} />
-              <Text className="text-black font-black uppercase" numberOfLines={1} style={{ flex: 1 }}>
+              <Text className={`${hub.inkClass} font-black uppercase`} numberOfLines={1} style={{ flex: 1 }}>
                 {request.displayName}
               </Text>
             </View>
@@ -175,11 +177,11 @@ export function AddFriendSheet({
         ))
       )}
 
-      <Text className="text-black font-black uppercase" style={{ marginTop: 18, fontSize: 13 }}>
+      <Text className={`${hub.inkClass} font-black uppercase`} style={{ marginTop: 18, fontSize: 13 }}>
         OUTGOING
       </Text>
       {outgoing.length === 0 ? (
-        <Text className="text-black font-semibold" style={{ marginTop: 6, fontSize: 13 }}>
+        <Text className={`${hub.inkClass} font-semibold`} style={{ marginTop: 6, fontSize: 13 }}>
           No outgoing requests.
         </Text>
       ) : (
@@ -189,10 +191,10 @@ export function AddFriendSheet({
             style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 }}
           >
             <InitialAvatar name={request.displayName} color={request.avatarColor} size={38} />
-            <Text className="text-black font-black uppercase" numberOfLines={1} style={{ flex: 1 }}>
+            <Text className={`${hub.inkClass} font-black uppercase`} numberOfLines={1} style={{ flex: 1 }}>
               {request.displayName}
             </Text>
-            <Text className="text-black font-black uppercase" style={{ fontSize: 11 }}>
+            <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 11 }}>
               PENDING
             </Text>
           </View>

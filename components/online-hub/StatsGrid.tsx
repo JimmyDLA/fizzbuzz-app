@@ -1,4 +1,5 @@
 import { Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import type { StatsRow } from "../../utils/friends";
 import { ONLINE_STATS_PENALTY_LABEL } from "../../utils/penaltyCopy";
 
@@ -10,6 +11,7 @@ const ITEMS: { key: keyof Omit<StatsRow, "user_id">; label: string }[] = [
 ];
 
 export function StatsGrid({ stats }: { stats: StatsRow }) {
+  const hub = useHubTheme();
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
       {ITEMS.map((item) => (
@@ -17,17 +19,17 @@ export function StatsGrid({ stats }: { stats: StatsRow }) {
           key={item.key}
           style={{
             width: "47%",
-            backgroundColor: "#ffffff",
+            backgroundColor: hub.whiteFill,
             borderWidth: 2,
-            borderColor: "#000000",
+            borderColor: hub.border,
             borderRadius: 12,
             padding: 10,
           }}
         >
-          <Text className="text-black font-black uppercase" style={{ fontSize: 10, letterSpacing: 0.5 }}>
+          <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 10, letterSpacing: 0.5 }}>
             {item.label}
           </Text>
-          <Text className="text-black font-black" style={{ fontSize: 20, marginTop: 2 }}>
+          <Text className={`${hub.inkClass} font-black`} style={{ fontSize: 20, marginTop: 2 }}>
             {stats[item.key]}
           </Text>
         </View>

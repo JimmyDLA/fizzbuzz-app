@@ -1,11 +1,13 @@
 import { Text, View } from "react-native";
 import { useSelector } from "react-redux";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { RootState } from "../../store/store";
 import { RECONNECTING_COPY, shouldShowOnlineReconnectBanner } from "../../utils/onlineEdgeCases";
 import { HUB_CYAN } from "./chrome";
 
 /** Online-only banner while Colyseus is retrying a dropped seat. Hidden after Game Over. */
 export function ReconnectingBanner() {
+  const hub = useHubTheme();
   const matchKind = useSelector((state: RootState) => state.lobby.matchKind);
   const reconnecting = useSelector((state: RootState) => state.lobby.reconnecting);
   const gamePhase = useSelector((state: RootState) => state.lobby.gamePhase);
@@ -40,7 +42,7 @@ export function ReconnectingBanner() {
             left: 4,
             right: -4,
             bottom: -4,
-            backgroundColor: "#000000",
+            backgroundColor: hub.shadow,
             borderRadius: 16,
           }}
         />
@@ -50,7 +52,7 @@ export function ReconnectingBanner() {
           style={{
             backgroundColor: HUB_CYAN,
             borderWidth: 4,
-            borderColor: "#000000",
+            borderColor: hub.border,
             borderRadius: 16,
             paddingHorizontal: 16,
             paddingVertical: 12,

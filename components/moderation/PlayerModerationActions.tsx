@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { useBlockedUserIds } from "../../hooks/useBlockedUsers";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { RootState } from "../../store/store";
 import { blockUserAndRemember, unblockUserAndRemember } from "../../utils/blockedUsers";
 import {
@@ -24,6 +25,7 @@ export function PlayerModerationActions({
   isSelf: boolean;
   compact?: boolean;
 }) {
+  const hub = useHubTheme();
   const matchKind = useSelector((state: RootState) => state.lobby.matchKind);
   const roomId = useSelector((state: RootState) => state.lobby.roomId);
   const blockedUserIds = useBlockedUserIds();
@@ -69,13 +71,13 @@ export function PlayerModerationActions({
           paddingHorizontal: compact ? 8 : 10,
           borderRadius: 12,
           borderWidth: 2,
-          borderColor: "#000000",
-          backgroundColor: "#ffffff",
+          borderColor: hub.border,
+          backgroundColor: hub.whiteFill,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <Text className="text-black font-black" style={{ fontSize: compact ? 16 : 18 }}>
+        <Text className={`${hub.inkClass} font-black`} style={{ fontSize: compact ? 16 : 18 }}>
           ⋯
         </Text>
       </Pressable>
@@ -107,11 +109,11 @@ export function PlayerModerationActions({
           if (!busy) setConfirmBlock(false);
         }}
       >
-        <Text className="text-black font-semibold" style={{ fontSize: 13, marginBottom: 8 }}>
+        <Text className={`${hub.inkClass} font-semibold`} style={{ fontSize: 13, marginBottom: 8 }}>
           Block {visibleName}? Their name will show as {BLOCKED_PLAYER_NAME} on this device.
         </Text>
         {error ? (
-          <Text className="text-black font-black uppercase text-center" style={{ fontSize: 12, marginBottom: 8 }}>
+          <Text className={`${hub.inkClass} font-black uppercase text-center`} style={{ fontSize: 12, marginBottom: 8 }}>
             {error}
           </Text>
         ) : null}

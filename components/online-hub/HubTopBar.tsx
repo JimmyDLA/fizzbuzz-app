@@ -1,8 +1,10 @@
 import { Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { RetroIconButton } from "../RetroIconButton";
 import { SettingsDropdown } from "../SettingsDropdown";
 
 export function HubTopBar({ onBack }: { onBack: () => void }) {
+  const hub = useHubTheme();
   return (
     <View style={{ minHeight: 72, marginBottom: 12 }}>
       <View style={{ position: "absolute", left: 0, top: 0, zIndex: 10 }}>
@@ -13,11 +15,11 @@ export function HubTopBar({ onBack }: { onBack: () => void }) {
       </View>
       <View style={{ alignItems: "center", paddingHorizontal: 52, paddingTop: 4 }}>
         <Text
-          className="text-black text-center font-black uppercase"
+          className={`${hub.chrome.wordmarkClass} text-center font-black uppercase`}
           style={{
             fontSize: 24,
             letterSpacing: 0.8,
-            textShadowColor: "#facc15",
+            textShadowColor: hub.chrome.wordmarkShadow,
             textShadowOffset: { width: 2, height: 2 },
             textShadowRadius: 0,
           }}
@@ -25,10 +27,10 @@ export function HubTopBar({ onBack }: { onBack: () => void }) {
           PLAY ONLINE
         </Text>
         <View
-          className="bg-black mt-2 px-4 py-1 rounded-xl border-2 border-black"
+          className={`${hub.pillWrapClass} mt-2 px-4 py-1 rounded-xl border-2`}
           accessibilityRole="text"
         >
-          <Text className="text-yellow-400 font-black tracking-widest text-xs uppercase text-center">
+          <Text className={`${hub.pillTextClass} font-black tracking-widest text-xs uppercase text-center`}>
             SINGLE PLAYER
           </Text>
         </View>

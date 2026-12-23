@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Text, TouchableOpacity, View } from "react-native";
 import { useClickSound } from "../../hooks/useClickSound";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import {
   LOW_COUNT_PARTY_LABEL,
   LOW_COUNT_PRACTICE_LABEL,
@@ -12,14 +13,17 @@ import { HUB_PALE_YELLOW, HUB_YELLOW, HardShadow } from "./chrome";
 function PromptAction({
   label,
   fill,
+  inkClass,
   testID,
   onPress,
 }: {
   label: string;
   fill: string;
+  inkClass: string;
   testID: string;
   onPress: () => void;
 }) {
+  const hub = useHubTheme();
   const playClickSound = useClickSound();
   return (
     <TouchableOpacity
@@ -43,7 +47,7 @@ function PromptAction({
           right: -3,
           bottom: -3,
           borderRadius: 12,
-          backgroundColor: "#000000",
+          backgroundColor: hub.shadow,
         }}
       />
       <View
@@ -51,14 +55,14 @@ function PromptAction({
           minHeight: 44,
           borderRadius: 12,
           borderWidth: 3,
-          borderColor: "#000000",
+          borderColor: hub.border,
           backgroundColor: fill,
           alignItems: "center",
           justifyContent: "center",
           paddingHorizontal: 8,
         }}
       >
-        <Text className="text-black font-black uppercase" style={{ fontSize: 12, letterSpacing: 0.4 }}>
+        <Text className={`${inkClass} font-black uppercase`} style={{ fontSize: 12, letterSpacing: 0.4 }}>
           {label}
         </Text>
       </View>
@@ -75,6 +79,7 @@ export function LowCountPrompt({
   onPartyMode: () => void;
   onPractice: () => void;
 }) {
+  const hub = useHubTheme();
   if (!visible) return null;
 
   return (
@@ -84,7 +89,7 @@ export function LowCountPrompt({
         style={{
           backgroundColor: HUB_PALE_YELLOW,
           borderWidth: 3,
-          borderColor: "#000000",
+          borderColor: hub.border,
           borderRadius: 16,
           paddingHorizontal: 14,
           paddingVertical: 12,
@@ -101,12 +106,14 @@ export function LowCountPrompt({
           <PromptAction
             label={LOW_COUNT_PARTY_LABEL}
             fill={HUB_YELLOW}
+            inkClass="text-black"
             testID="low-count-party"
             onPress={onPartyMode}
           />
           <PromptAction
             label={LOW_COUNT_PRACTICE_LABEL}
-            fill="#ffffff"
+            fill={hub.whiteFill}
+            inkClass={hub.isDark ? hub.inkClass : "text-black"}
             testID="low-count-practice"
             onPress={onPractice}
           />

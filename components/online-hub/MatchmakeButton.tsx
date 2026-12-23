@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { useClickSound } from "../../hooks/useClickSound";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { HUB_EMERALD, HardShadow } from "./chrome";
 
 /** Compact pill height; half of it sits above the card's top border. */
@@ -25,7 +26,6 @@ export const MATCHMAKE_CARD_STYLE = {
   minHeight: 96,
   borderRadius: 20,
   borderWidth: 4,
-  borderColor: "#000000",
   backgroundColor: HUB_EMERALD,
   alignItems: "center" as const,
   justifyContent: "center" as const,
@@ -45,9 +45,7 @@ export const MATCHMAKE_BADGE_STYLE = {
   right: 14,
   zIndex: 2,
   height: MATCHMAKE_BADGE_HEIGHT,
-  backgroundColor: "#FFFFFF",
   borderWidth: 2,
-  borderColor: "#000000",
   borderRadius: 999,
   paddingHorizontal: 8,
   alignItems: "center" as const,
@@ -77,6 +75,7 @@ export function MatchmakeButton({
   online: boolean;
   onPress: () => void;
 }) {
+  const hub = useHubTheme();
   const [pressed, setPressed] = useState(false);
   const playClickSound = useClickSound();
   const subtitle = online ? "PLAY WITH ANYONE ONLINE · 3–12 PLAYERS" : "NO CONNECTION";
@@ -108,12 +107,21 @@ export function MatchmakeButton({
             testID="matchmake-card"
             style={{
               ...MATCHMAKE_CARD_STYLE,
+              borderColor: hub.border,
               transform: [{ translateX: pressed ? 0 : -4 }, { translateY: pressed ? 0 : -4 }],
             }}
           >
-            <View testID="matchmake-badge" pointerEvents="none" style={MATCHMAKE_BADGE_STYLE}>
+            <View
+              testID="matchmake-badge"
+              pointerEvents="none"
+              style={{
+                ...MATCHMAKE_BADGE_STYLE,
+                backgroundColor: hub.isDark ? hub.whiteFill : "#FFFFFF",
+                borderColor: hub.border,
+              }}
+            >
               <Text
-                className="text-black font-black uppercase"
+                className={`${hub.isDark ? hub.inkClass : "text-black"} font-black uppercase`}
                 style={{ fontSize: 9, letterSpacing: 0.4, lineHeight: 12 }}
               >
                 AUTO-JOIN OR HOST

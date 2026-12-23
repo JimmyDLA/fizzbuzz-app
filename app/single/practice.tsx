@@ -6,6 +6,7 @@ import { PracticeModal } from "../../components/PracticeModal";
 import { RetroButton } from "../../components/RetroButton";
 import { RetroIconButton } from "../../components/RetroIconButton";
 import { HubBackdrop } from "../../components/online-hub/HubBackdrop";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { useOnlineHub } from "../../hooks/useOnlineHub";
 import { useScreenBack } from "../../hooks/useScreenBack";
 import { setPlayerName } from "../../store/lobbySlice";
@@ -27,6 +28,7 @@ export default function SinglePracticeScreen() {
   const dispatch = useDispatch();
   const hub = useOnlineHub();
   const playerName = useSelector((state: RootState) => state.lobby.playerName);
+  const hubTheme = useHubTheme();
   const [category, setCategory] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,11 +57,11 @@ export default function SinglePracticeScreen() {
             <RetroIconButton icon="chevron-back" accessibilityLabel="Back" onPress={onBack} />
           </View>
           <Text
-            className="text-black text-center font-black uppercase"
+            className={`${hubTheme.chrome.wordmarkClass} text-center font-black uppercase`}
             style={{
               flex: 1,
               fontSize: 24,
-              textShadowColor: "#facc15",
+              textShadowColor: hubTheme.chrome.wordmarkShadow,
               textShadowOffset: { width: 2, height: 2 },
               textShadowRadius: 0,
             }}
@@ -71,7 +73,7 @@ export default function SinglePracticeScreen() {
             style={{ width: PRACTICE_HEADER_BUTTON_SIZE, height: PRACTICE_HEADER_BUTTON_SIZE }}
           />
         </View>
-        <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 8, marginBottom: 12 }}>
+        <Text className={`${hubTheme.inkClass} font-semibold text-center`} style={{ fontSize: 14, marginTop: 8, marginBottom: 12 }}>
           Try a mini-game solo while you wait for a match.
         </Text>
         <ScrollView
