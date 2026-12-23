@@ -24,6 +24,7 @@ import {
   SINGLE_SIGN_IN_ROUTE,
   deriveMatchmakingStatus,
 } from "../../utils/matchmaking";
+import { dedupeLobbyPlayersByUserId } from "../../utils/onlineLobbyRoster";
 import {
   claimMatchmakingExit,
   dismissMatchmakingToHome,
@@ -54,7 +55,11 @@ export default function MatchmakingScreen() {
   } = useSelector((state: RootState) => state.lobby);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [waitingSinceMs, setWaitingSinceMs] = useState<number | null>(null);
-  const myPlayer = findLocalPlayer(players, sessionId, playerName);
+  const roster = useMemo(
+    () => dedupeLobbyPlayersByUserId(players, sessionId),
+    [players, sessionId],
+  );
+  const myPlayer = findLocalPlayer(roster, sessionId, playerName);
   const { visibleName } = useOnlineNameMask();
   const isReady = !!myPlayer?.isReady;
   const connecting = joinState.status === "connecting";
@@ -104,9 +109,9 @@ export default function MatchmakingScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
-  const playerCount = players.filter((player) => player.isConnected !== false).length;
-  const readyCount = players.filter((player) => player.isConnected !== false && player.isReady).length;
-  const anyDeadline = players.some((player) =>
+  const playerCount = roster.filter((player) => player.isConnected !== false).length;
+  const readyCount = roster.filter((player) => player.isConnected !== false && player.isReady).length;
+  const anyDeadline = roster.some((player) =>
     shouldShowReadyDeadline({
       isReady: !!player.isReady,
       isConnected: player.isConnected,
@@ -155,7 +160,7 @@ export default function MatchmakingScreen() {
     () =>
       deriveMatchmakingStatus({
         connecting,
-        players: players.map((player) => ({
+        players: roster.map((player) => ({
           id: player.id,
           name: player.name,
           isReady: player.isReady,
@@ -166,7 +171,7 @@ export default function MatchmakingScreen() {
         gamePhase,
         longWait,
       }),
-    [connecting, gamePhase, longWait, nowMs, players, startsAt],
+    [connecting, gamePhase, longWait, nowMs, roster, startsAt],
   );
 
   const showRoster = joinState.status === "joined" || playerCount > 0;
@@ -386,7 +391,7 @@ export default function MatchmakingScreen() {
 
             <ScrollView style={{ flex: 1, marginTop: 10 }} showsVerticalScrollIndicator={false}>
               {showRoster
-                ? players.map((player) => {
+                ? roster.map((player) => {
                     const remaining = readyDeadlineRemainingMs(player.readyDeadlineAt ?? 0, nowMs);
                     const showDeadline = shouldShowReadyDeadline({
                       isReady: !!player.isReady,
