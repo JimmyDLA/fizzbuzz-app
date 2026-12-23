@@ -57,6 +57,12 @@ nodeModule.prototype.require = function patchedRequire(this: unknown, id: string
   if (id.includes("/hooks/useClickSound") || id.includes("\\hooks\\useClickSound")) {
     return { useClickSound: () => () => undefined };
   }
+  if (id === "react-redux") {
+    return {
+      useSelector: (select: (state: { lobby: { theme: "light" } }) => unknown) =>
+        select({ lobby: { theme: "light" } }),
+    };
+  }
   return originalRequire.call(this, id);
 };
 

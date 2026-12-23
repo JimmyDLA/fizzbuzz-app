@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { getServerHttpUrl } from "../../utils/appServerUrl";
 import { validateDisplayName } from "../../utils/displayName";
-import { HardShadow, HUB_CREAM, HUB_CYAN } from "./chrome";
+import { HardShadow, HUB_CYAN } from "./chrome";
 import { DisplayNameForm } from "./DisplayNameForm";
 import { SheetAction } from "./HubSheet";
 
@@ -17,6 +18,7 @@ export function DisplayNameOnboardingModal({
   busy: boolean;
   onSave: (displayName: string) => Promise<void>;
 }) {
+  const hub = useHubTheme();
   const [value, setValue] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -55,14 +57,14 @@ export function DisplayNameOnboardingModal({
         <HardShadow offset={6} radius={24}>
           <View
             style={{
-              backgroundColor: HUB_CREAM,
+              backgroundColor: hub.sheet,
               borderWidth: 3,
-              borderColor: "#000000",
+              borderColor: hub.border,
               borderRadius: 24,
               overflow: "hidden",
             }}
           >
-            <View style={{ backgroundColor: HUB_CYAN, borderBottomWidth: 3, borderBottomColor: "#000000", padding: 16 }}>
+            <View style={{ backgroundColor: HUB_CYAN, borderBottomWidth: 3, borderBottomColor: hub.border, padding: 16 }}>
               <Text className="text-black font-black uppercase" style={{ fontSize: 20, letterSpacing: 0.5 }}>
                 Pick Your Display Name
               </Text>

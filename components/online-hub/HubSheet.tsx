@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { HardShadow } from "./chrome";
 
 export function HubSheet({
@@ -13,6 +14,7 @@ export function HubSheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const hub = useHubTheme();
   return (
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
       <Pressable
@@ -25,16 +27,16 @@ export function HubSheet({
           <HardShadow offset={6} radius={24}>
             <View
               style={{
-                backgroundColor: "#fffbeb",
+                backgroundColor: hub.sheet,
                 borderWidth: 3,
-                borderColor: "#000000",
+                borderColor: hub.border,
                 borderRadius: 24,
                 maxHeight: 640,
                 padding: 16,
               }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                <Text className="text-black font-black uppercase" style={{ flex: 1, fontSize: 18, letterSpacing: 0.6 }}>
+                <Text className={`${hub.inkClass} font-black uppercase`} style={{ flex: 1, fontSize: 18, letterSpacing: 0.6 }}>
                   {title}
                 </Text>
                 <Pressable
@@ -46,13 +48,13 @@ export function HubSheet({
                     height: 36,
                     borderRadius: 12,
                     borderWidth: 3,
-                    borderColor: "#000000",
-                    backgroundColor: "#ffffff",
+                    borderColor: hub.border,
+                    backgroundColor: hub.whiteFill,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Text className="text-black font-black" style={{ fontSize: 18 }}>
+                  <Text className={`${hub.inkClass} font-black`} style={{ fontSize: 18 }}>
                     ×
                   </Text>
                 </Pressable>
@@ -77,8 +79,10 @@ export function SheetAction({
   tone?: "yellow" | "white" | "rose" | "emerald";
   disabled?: boolean;
 }) {
+  const hub = useHubTheme();
   const backgroundColor =
-    tone === "rose" ? "#fda4af" : tone === "emerald" ? "#34d399" : tone === "white" ? "#ffffff" : "#facc15";
+    tone === "rose" ? "#fda4af" : tone === "emerald" ? "#34d399" : tone === "white" ? hub.whiteFill : "#facc15";
+  const labelClass = tone === "white" ? hub.inkClass : hub.onAccentInkClass;
   return (
     <Pressable
       accessibilityRole="button"
@@ -88,7 +92,7 @@ export function SheetAction({
       style={{
         backgroundColor,
         borderWidth: 3,
-        borderColor: "#000000",
+        borderColor: hub.border,
         borderRadius: 14,
         minHeight: 44,
         alignItems: "center",
@@ -98,7 +102,7 @@ export function SheetAction({
         marginTop: 8,
       }}
     >
-      <Text className="text-black font-black uppercase" style={{ fontSize: 13 }}>
+      <Text className={`${labelClass} font-black uppercase`} style={{ fontSize: 13 }}>
         {label}
       </Text>
     </Pressable>

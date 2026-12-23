@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Text, TouchableOpacity, View } from "react-native";
 import { useClickSound } from "../../hooks/useClickSound";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { HUB_CYAN, HUB_EMERALD, HUB_YELLOW, HardShadow } from "./chrome";
 import { InitialAvatar } from "./InitialAvatar";
 
@@ -14,6 +15,7 @@ export function PlayerCard({
   onAddFriend: () => void;
   onOpenProfile: () => void;
 }) {
+  const hub = useHubTheme();
   const playClickSound = useClickSound();
 
   return (
@@ -22,7 +24,7 @@ export function PlayerCard({
         style={{
           backgroundColor: HUB_CYAN,
           borderWidth: 3,
-          borderColor: "#000000",
+          borderColor: hub.border,
           borderRadius: 20,
           paddingHorizontal: 12,
           paddingVertical: 12,
@@ -49,7 +51,7 @@ export function PlayerCard({
                 borderRadius: 4,
                 backgroundColor: HUB_EMERALD,
                 borderWidth: 1,
-                borderColor: "#000000",
+                borderColor: hub.border,
               }}
             />
             <Text className="text-black font-black uppercase" style={{ fontSize: 11, letterSpacing: 0.6 }}>
@@ -69,7 +71,7 @@ export function PlayerCard({
           style={{
             backgroundColor: HUB_YELLOW,
             borderWidth: 2,
-            borderColor: "#000000",
+            borderColor: hub.border,
             borderRadius: 999,
             paddingHorizontal: 10,
             minHeight: 36,
@@ -101,7 +103,7 @@ export function PlayerCard({
               right: -3,
               bottom: -3,
               borderRadius: 12,
-              backgroundColor: "#000000",
+              backgroundColor: hub.shadow,
             }}
           />
           <View
@@ -110,13 +112,13 @@ export function PlayerCard({
               height: 36,
               borderRadius: 12,
               borderWidth: 3,
-              borderColor: "#000000",
-              backgroundColor: "#ffffff",
+              borderColor: hub.border,
+              backgroundColor: hub.whiteFill,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Ionicons name="person" size={18} color="#000000" />
+            <Ionicons name="person" size={18} color={hub.whiteInk} />
           </View>
         </TouchableOpacity>
       </View>

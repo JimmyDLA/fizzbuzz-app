@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import {
   REPORT_NOTE_MAX_LENGTH,
   REPORT_REASON_OPTIONS,
@@ -27,6 +28,7 @@ export function ReportPlayerSheet({
   onClose: () => void;
   submitReport?: typeof reportPlayer;
 }) {
+  const hub = useHubTheme();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export function ReportPlayerSheet({
 
   return (
     <HubSheet visible={visible} title="REPORT PLAYER" onClose={onClose}>
-      <Text className="text-black font-semibold" style={{ fontSize: 13, marginBottom: 10 }}>
+      <Text className={`${hub.inkClass} font-semibold`} style={{ fontSize: 13, marginBottom: 10 }}>
         {success ? REPORT_SUCCESS_MESSAGE : `Report ${playerName}. Pick a reason.`}
       </Text>
       {success ? (
@@ -84,7 +86,7 @@ export function ReportPlayerSheet({
               />
             );
           })}
-          <Text className="text-black font-black uppercase" style={{ fontSize: 11, marginTop: 14, letterSpacing: 0.5 }}>
+          <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 11, marginTop: 14, letterSpacing: 0.5 }}>
             NOTE (OPTIONAL)
           </Text>
           <TextInput
@@ -94,25 +96,25 @@ export function ReportPlayerSheet({
             maxLength={REPORT_NOTE_MAX_LENGTH}
             multiline
             placeholder="Add details if you want"
-            placeholderTextColor="#78716c"
+            placeholderTextColor={hub.placeholder}
             editable={!busy}
             style={{
               marginTop: 8,
               minHeight: 88,
               borderWidth: 3,
-              borderColor: "#000000",
+              borderColor: hub.border,
               borderRadius: 14,
               paddingHorizontal: 12,
               paddingVertical: 10,
-              backgroundColor: "#ffffff",
-              color: "#000000",
+              backgroundColor: hub.input,
+              color: hub.ink,
               fontWeight: "700",
               textAlignVertical: "top",
             }}
           />
           <Text
             accessibilityLabel={`${reportNoteCount(note)} of ${REPORT_NOTE_MAX_LENGTH} characters`}
-            className="text-black font-black"
+            className={`${hub.inkClass} font-black`}
             style={{ fontSize: 11, marginTop: 6, textAlign: "right" }}
           >
             {reportNoteCount(note)}/{REPORT_NOTE_MAX_LENGTH}
@@ -123,7 +125,7 @@ export function ReportPlayerSheet({
                 marginTop: 10,
                 backgroundColor: "#fda4af",
                 borderWidth: 3,
-                borderColor: "#000000",
+                borderColor: hub.border,
                 borderRadius: 12,
                 paddingHorizontal: 10,
                 paddingVertical: 8,

@@ -10,6 +10,7 @@ import { MatchmakingStatusCard } from "../../components/online-hub/MatchmakingSt
 import { MatchmakingTopBar } from "../../components/online-hub/MatchmakingTopBar";
 import { HardShadow, HUB_CYAN, HUB_EMERALD, HUB_YELLOW } from "../../components/online-hub/chrome";
 import { RetroButton } from "../../components/RetroButton";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { useOnlineMatchmaking } from "../../hooks/useOnlineMatchmaking";
 import { colyseusService } from "../../store/colyseusService";
 import { RootState } from "../../store/store";
@@ -44,6 +45,7 @@ import {
 export default function MatchmakingScreen() {
   const router = useRouter();
   const { joinState, retry } = useOnlineMatchmaking();
+  const hub = useHubTheme();
   const {
     players,
     playerName,
@@ -189,21 +191,21 @@ export default function MatchmakingScreen() {
           <HardShadow offset={6} radius={24}>
             <View
               style={{
-                backgroundColor: "#ffffff",
+                backgroundColor: hub.surface,
                 borderWidth: 3,
-                borderColor: "#000000",
+                borderColor: hub.border,
                 borderRadius: 24,
                 padding: 24,
                 alignItems: "center",
               }}
             >
-              <Text className="text-black font-black uppercase text-center" style={{ fontSize: 22 }}>
+              <Text className={`${hub.inkClass} font-black uppercase text-center`} style={{ fontSize: 22 }}>
                 {joinState.kind === "report" ? REPORT_COOLDOWN_TITLE : "You were removed for not readying up"}
               </Text>
-              <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 10 }}>
+              <Text className={`${hub.inkClass} font-semibold text-center`} style={{ fontSize: 14, marginTop: 10 }}>
                 {joinState.message}
               </Text>
-              <Text className="text-black font-black uppercase text-center" style={{ fontSize: 16, marginTop: 16 }}>
+              <Text className={`${hub.inkClass} font-black uppercase text-center`} style={{ fontSize: 16, marginTop: 16 }}>
                 {formatCooldownCountdown(cooldownLeft || joinState.remainingMs)}
               </Text>
               <View style={{ width: "100%", marginTop: 20 }}>
@@ -219,7 +221,7 @@ export default function MatchmakingScreen() {
                   variant="neutral"
                   size="md"
                   faceHeight={56}
-                  labelColorClass="text-black"
+                  labelColorClass={hub.isDark ? "text-white" : "text-black"}
                   onPress={leaveLobby}
                 />
               </View>
@@ -240,18 +242,18 @@ export default function MatchmakingScreen() {
             <HardShadow offset={6} radius={24}>
               <View
                 style={{
-                  backgroundColor: "#ffffff",
+                  backgroundColor: hub.surface,
                   borderWidth: 3,
-                  borderColor: "#000000",
+                  borderColor: hub.border,
                   borderRadius: 24,
                   padding: 24,
                   alignItems: "center",
                 }}
               >
-                <Text className="text-black font-black uppercase text-center" style={{ fontSize: 22 }}>
+                <Text className={`${hub.inkClass} font-black uppercase text-center`} style={{ fontSize: 22 }}>
                   Display name not allowed
                 </Text>
-                <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 10 }}>
+                <Text className={`${hub.inkClass} font-semibold text-center`} style={{ fontSize: 14, marginTop: 10 }}>
                   {joinState.message}
                 </Text>
                 <View style={{ width: "100%", marginTop: 20 }}>
@@ -266,7 +268,7 @@ export default function MatchmakingScreen() {
                     variant="neutral"
                     size="md"
                     faceHeight={56}
-                    labelColorClass="text-black"
+                    labelColorClass={hub.isDark ? "text-white" : "text-black"}
                     onPress={leaveLobby}
                   />
                 </View>
@@ -278,18 +280,18 @@ export default function MatchmakingScreen() {
             <HardShadow offset={6} radius={24}>
               <View
                 style={{
-                  backgroundColor: "#ffffff",
+                  backgroundColor: hub.surface,
                   borderWidth: 3,
-                  borderColor: "#000000",
+                  borderColor: hub.border,
                   borderRadius: 24,
                   padding: 24,
                   alignItems: "center",
                 }}
               >
-                <Text className="text-black font-black uppercase text-center" style={{ fontSize: 22 }}>
+                <Text className={`${hub.inkClass} font-black uppercase text-center`} style={{ fontSize: 22 }}>
                   {SIGN_IN_AGAIN_MESSAGE}
                 </Text>
-                <Text className="text-black font-semibold text-center" style={{ fontSize: 14, marginTop: 10 }}>
+                <Text className={`${hub.inkClass} font-semibold text-center`} style={{ fontSize: 14, marginTop: 10 }}>
                   Your online session expired or is missing. Sign in to keep matchmaking.
                 </Text>
                 <View style={{ width: "100%", marginTop: 20 }}>
@@ -311,7 +313,7 @@ export default function MatchmakingScreen() {
                   style={{
                     backgroundColor: status.bannerTone === "emerald" ? HUB_EMERALD : HUB_YELLOW,
                     borderWidth: 4,
-                    borderColor: "#000000",
+                    borderColor: hub.border,
                     borderRadius: 16,
                     paddingHorizontal: 28,
                     paddingVertical: 10,
@@ -336,7 +338,7 @@ export default function MatchmakingScreen() {
                   style={{
                     backgroundColor: HUB_CYAN,
                     borderWidth: 2,
-                    borderColor: "#000000",
+                    borderColor: hub.border,
                     borderRadius: 8,
                     paddingHorizontal: 8,
                     paddingVertical: 3,
@@ -346,7 +348,7 @@ export default function MatchmakingScreen() {
                     PUBLIC
                   </Text>
                 </View>
-                <Text className="text-black font-black uppercase" style={{ fontSize: 12, letterSpacing: 0.8 }}>
+                <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 12, letterSpacing: 0.8 }}>
                   PLAY WITH ANYONE ONLINE
                 </Text>
               </View>
@@ -360,7 +362,7 @@ export default function MatchmakingScreen() {
                   marginTop: 12,
                   backgroundColor: "#fda4af",
                   borderWidth: 3,
-                  borderColor: "#000000",
+                  borderColor: hub.border,
                   borderRadius: 14,
                   paddingHorizontal: 12,
                   paddingVertical: 10,
@@ -376,10 +378,10 @@ export default function MatchmakingScreen() {
             ) : null}
 
             <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 18, marginHorizontal: 4 }}>
-              <Text className="text-black font-black uppercase" style={{ fontSize: 12, letterSpacing: 0.8 }}>
+              <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 12, letterSpacing: 0.8 }}>
                 PLAYERS · {playerCount} / {ONLINE_MAX_PLAYERS}
               </Text>
-              <Text className="text-black font-black uppercase" style={{ fontSize: 12, letterSpacing: 0.8 }}>
+              <Text className={`${hub.inkClass} font-black uppercase`} style={{ fontSize: 12, letterSpacing: 0.8 }}>
                 {readyCount} / {playerCount} READY
               </Text>
             </View>
@@ -419,14 +421,14 @@ export default function MatchmakingScreen() {
                     minHeight: 56,
                     borderWidth: 3,
                     borderStyle: "dashed",
-                    borderColor: "rgba(0,0,0,0.35)",
+                    borderColor: hub.dashedBorder,
                     borderRadius: 20,
                     alignItems: "center",
                     justifyContent: "center",
                     marginBottom: 14,
                   }}
                 >
-                  <Text className="font-black uppercase" style={{ fontSize: 12, letterSpacing: 0.8, color: "rgba(0,0,0,0.6)" }}>
+                  <Text className="font-black uppercase" style={{ fontSize: 12, letterSpacing: 0.8, color: hub.mutedInk }}>
                     + OPEN SPOTS · UP TO 12 PLAYERS
                   </Text>
                 </View>
@@ -440,7 +442,7 @@ export default function MatchmakingScreen() {
                     marginBottom: 10,
                     backgroundColor: localUrgent ? "#fb7185" : HUB_YELLOW,
                     borderWidth: 3,
-                    borderColor: "#000000",
+                    borderColor: hub.border,
                     borderRadius: 14,
                     paddingHorizontal: 12,
                     paddingVertical: 10,

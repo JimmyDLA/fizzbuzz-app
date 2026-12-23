@@ -1,4 +1,5 @@
 import { Alert, Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import type { FriendListItem, StatsRow } from "../../utils/friends";
 import { presenceLabel } from "../../utils/onlinePresence";
 import { InitialAvatar } from "./InitialAvatar";
@@ -21,6 +22,7 @@ export function FriendDetailSheet({
   onClose: () => void;
   onRemove: () => void;
 }) {
+  const hub = useHubTheme();
   if (!friend) return null;
 
   const confirmRemove = () => {
@@ -41,7 +43,7 @@ export function FriendDetailSheet({
           badgeSize={22}
         />
         <Text
-          className="text-black font-black uppercase"
+          className={`${hub.inkClass} font-black uppercase`}
           numberOfLines={1}
           style={{ fontSize: 20, marginTop: 10 }}
         >
@@ -50,7 +52,7 @@ export function FriendDetailSheet({
         <View style={{ marginTop: 8 }}>
           <PresencePill status={friend.status} />
         </View>
-        <Text className="text-black font-semibold" style={{ marginTop: 6, fontSize: 13 }}>
+        <Text className={`${hub.inkClass} font-semibold`} style={{ marginTop: 6, fontSize: 13 }}>
           {presenceLabel(friend.status)}
         </Text>
       </View>

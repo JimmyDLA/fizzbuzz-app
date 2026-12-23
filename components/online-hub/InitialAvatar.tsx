@@ -1,14 +1,8 @@
 import { Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { displayInitial } from "../../utils/friends";
 import { type PresenceStatus } from "../../utils/onlinePresence";
-import { HUB_AMBER, HUB_EMERALD, HUB_OFFLINE_TEXT, HUB_ROSE } from "./chrome";
-
-const BADGE_FILL: Record<PresenceStatus, string> = {
-  online: HUB_EMERALD,
-  in_game: HUB_ROSE,
-  away: HUB_AMBER,
-  offline: "#ffffff",
-};
+import { HUB_AMBER, HUB_EMERALD, HUB_ROSE } from "./chrome";
 
 const BADGE_MARK: Record<PresenceStatus, string> = {
   online: "✓",
@@ -30,7 +24,14 @@ export function InitialAvatar({
   status?: PresenceStatus;
   badgeSize?: number;
 }) {
+  const hub = useHubTheme();
   const badge = badgeSize ?? Math.round(size * 0.4);
+  const badgeFill: Record<PresenceStatus, string> = {
+    online: HUB_EMERALD,
+    in_game: HUB_ROSE,
+    away: HUB_AMBER,
+    offline: hub.whiteFill,
+  };
   return (
     <View style={{ width: size, height: size }}>
       <View
@@ -39,7 +40,7 @@ export function InitialAvatar({
           height: size,
           borderRadius: size / 2,
           borderWidth: 3,
-          borderColor: "#000000",
+          borderColor: hub.border,
           backgroundColor: color,
           alignItems: "center",
           justifyContent: "center",
@@ -61,8 +62,8 @@ export function InitialAvatar({
             height: badge,
             borderRadius: badge / 2,
             borderWidth: 2,
-            borderColor: "#000000",
-            backgroundColor: BADGE_FILL[status],
+            borderColor: hub.border,
+            backgroundColor: badgeFill[status],
             alignItems: "center",
             justifyContent: "center",
             borderStyle: status === "offline" ? "dashed" : "solid",
@@ -72,7 +73,7 @@ export function InitialAvatar({
             className="font-black"
             style={{
               fontSize: Math.max(9, Math.round(badge * 0.5)),
-              color: status === "offline" ? HUB_OFFLINE_TEXT : "#000000",
+              color: status === "offline" ? hub.offlineInk : "#000000",
             }}
           >
             {BADGE_MARK[status]}

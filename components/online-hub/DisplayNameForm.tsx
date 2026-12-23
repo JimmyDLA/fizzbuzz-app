@@ -1,4 +1,5 @@
 import { Text, TextInput, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   DISPLAY_NAME_RULES_HINT,
@@ -17,13 +18,14 @@ export function DisplayNameForm({
   error?: string | null;
   disabled?: boolean;
 }) {
+  const hub = useHubTheme();
   const normalized = normalizeDisplayNameInput(value);
   const live = normalized ? validateDisplayNameLocal(value) : null;
   const liveError = error || (live && !live.ok ? live.message : null);
 
   return (
     <View>
-      <Text className="text-black font-semibold" style={{ fontSize: 12, marginBottom: 8 }}>
+      <Text className={`${hub.inkClass} font-semibold`} style={{ fontSize: 12, marginBottom: 8 }}>
         {DISPLAY_NAME_RULES_HINT}
       </Text>
       <TextInput
@@ -31,32 +33,32 @@ export function DisplayNameForm({
         onChangeText={onChange}
         editable={!disabled}
         placeholder="DISPLAY NAME"
-        placeholderTextColor="rgba(0,0,0,0.35)"
+        placeholderTextColor={hub.placeholder}
         autoCapitalize="none"
         autoCorrect={false}
         maxLength={32}
         accessibilityLabel="Display name"
         style={{
           borderWidth: 3,
-          borderColor: liveError ? "#dc2626" : "#000000",
+          borderColor: liveError ? "#dc2626" : hub.border,
           borderRadius: 14,
-          backgroundColor: disabled ? "#f5f5f4" : "#ffffff",
+          backgroundColor: disabled ? hub.inputDisabled : hub.input,
           minHeight: 48,
           paddingHorizontal: 12,
           fontSize: 16,
           fontWeight: "700",
-          color: "#000000",
+          color: hub.ink,
         }}
       />
       <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
         <Text
           accessibilityLiveRegion="polite"
           className="font-semibold"
-          style={{ flex: 1, fontSize: 12, color: liveError ? "#991b1b" : "#57534e", paddingRight: 8 }}
+          style={{ flex: 1, fontSize: 12, color: liveError ? hub.errorInk : hub.hintInk, paddingRight: 8 }}
         >
           {liveError ?? " "}
         </Text>
-        <Text className="text-black font-black" style={{ fontSize: 12 }}>
+        <Text className={`${hub.inkClass} font-black`} style={{ fontSize: 12 }}>
           {`${normalized.length}/${DISPLAY_NAME_MAX_LENGTH}`}
         </Text>
       </View>

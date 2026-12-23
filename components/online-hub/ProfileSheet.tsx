@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { getServerHttpUrl } from "../../utils/appServerUrl";
 import {
   displayNameCooldown,
@@ -38,6 +39,7 @@ export function ProfileSheet({
   onSignOut: () => void;
   onSaveDisplayName: (displayName: string) => Promise<void>;
 }) {
+  const hub = useHubTheme();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(displayName);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export function ProfileSheet({
       <View style={{ alignItems: "center", marginBottom: 8 }}>
         <InitialAvatar name={displayName} color={avatarColor || HUB_YELLOW} size={72} status="online" badgeSize={22} />
         <Text
-          className="text-black font-black uppercase"
+          className={`${hub.inkClass} font-black uppercase`}
           numberOfLines={1}
           style={{ fontSize: 20, marginTop: 10, letterSpacing: 0.5 }}
         >
@@ -99,7 +101,7 @@ export function ProfileSheet({
       </View>
       <StatsGrid stats={stats} />
 
-      <Text className="text-black font-black uppercase" style={{ marginTop: 18, fontSize: 13 }}>
+      <Text className={`${hub.inkClass} font-black uppercase`} style={{ marginTop: 18, fontSize: 13 }}>
         CHANGE DISPLAY NAME
       </Text>
       {cooldown.allowed ? (
@@ -137,7 +139,7 @@ export function ProfileSheet({
           />
         )
       ) : (
-        <Text className="text-black font-semibold" style={{ marginTop: 8, fontSize: 13 }}>
+        <Text className={`${hub.inkClass} font-semibold`} style={{ marginTop: 8, fontSize: 13 }}>
           {cooldownMessage}
         </Text>
       )}

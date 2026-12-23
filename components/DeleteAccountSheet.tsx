@@ -1,4 +1,5 @@
 import { Text } from "react-native";
+import { useHubTheme } from "../hooks/useHubTheme";
 import {
   DELETE_ACCOUNT_BUSY_LABEL,
   DELETE_ACCOUNT_CANCEL_LABEL,
@@ -27,6 +28,7 @@ export function DeleteAccountSheet({
   onCancel: () => void;
   onDone?: () => void;
 }) {
+  const hub = useHubTheme();
   return (
     <HubSheet
       visible={visible}
@@ -42,20 +44,20 @@ export function DeleteAccountSheet({
     >
       {success ? (
         <>
-          <Text className="text-black font-semibold" style={{ fontSize: 13, marginBottom: 10 }}>
+          <Text className={`${hub.inkClass} font-semibold`} style={{ fontSize: 13, marginBottom: 10 }}>
             {ACCOUNT_DELETED_MESSAGE}
           </Text>
           <SheetAction label={DELETE_ACCOUNT_DONE_LABEL} onPress={() => onDone?.()} />
         </>
       ) : (
         <>
-          <Text className="text-black font-semibold" style={{ fontSize: 13, marginBottom: 10 }}>
+          <Text className={`${hub.inkClass} font-semibold`} style={{ fontSize: 13, marginBottom: 10 }}>
             {DELETE_ACCOUNT_EXPLANATION}
           </Text>
           {error ? (
             <Text
               accessibilityRole="alert"
-              className="text-black font-black uppercase text-center"
+              className={`${hub.inkClass} font-black uppercase text-center`}
               style={{ fontSize: 12, marginBottom: 8 }}
             >
               {error}

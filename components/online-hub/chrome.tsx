@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 
 export const HUB_CREAM = "#fffbeb";
 export const HUB_CYAN = "#67e8f9";
@@ -22,6 +23,7 @@ export function HardShadow({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const hub = useHubTheme();
   return (
     <View style={[{ position: "relative" }, style]}>
       <View
@@ -33,7 +35,7 @@ export function HardShadow({
           right: -offset,
           bottom: -offset,
           borderRadius: radius,
-          backgroundColor: "#000000",
+          backgroundColor: hub.shadow,
         }}
       />
       {children}

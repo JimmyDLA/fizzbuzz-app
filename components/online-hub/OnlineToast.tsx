@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { clearOnlineToast } from "../../store/lobbySlice";
 import { RootState } from "../../store/store";
 import { ONLINE_TOAST_MS } from "../../utils/onlineEdgeCases";
@@ -9,6 +10,7 @@ import { HUB_YELLOW } from "./chrome";
 /** Non-blocking comic-pop toast for online countdown, join, and leave events. */
 export function OnlineToast() {
   const dispatch = useDispatch();
+  const hub = useHubTheme();
   const toast = useSelector((state: RootState) => state.lobby.onlineToast);
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function OnlineToast() {
             left: 4,
             right: -4,
             bottom: -4,
-            backgroundColor: "#000000",
+            backgroundColor: hub.shadow,
             borderRadius: 16,
           }}
         />
@@ -57,7 +59,7 @@ export function OnlineToast() {
           style={{
             backgroundColor: HUB_YELLOW,
             borderWidth: 4,
-            borderColor: "#000000",
+            borderColor: hub.border,
             borderRadius: 16,
             paddingHorizontal: 16,
             paddingVertical: 12,
