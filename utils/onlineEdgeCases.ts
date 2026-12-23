@@ -35,6 +35,7 @@ export const ONLINE_TOAST_MS = 2800;
 export type RosterSeat = {
   id: string;
   name: string;
+  userId?: string;
 };
 
 export type IdleKickNotice = {
@@ -249,14 +250,33 @@ export function playerLeftToast(name: string): string {
   return `${trimmed} left`;
 }
 
+function trimmedId(value: string | null | undefined): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function isLocalRosterSeat(
+  seat: RosterSeat,
+  localId?: string | null,
+  localUserId?: string | null,
+): boolean {
+  const sessionId = trimmedId(localId);
+  const userId = trimmedId(localUserId);
+  if (sessionId && trimmedId(seat.id) === sessionId) return true;
+  if (userId && trimmedId(seat.userId) === userId) return true;
+  return false;
+}
+
 /**
  * Join / leave toasts from a roster snapshot.
  * `previous == null` is the initial room snapshot and produces no toasts.
+ * The local player is matched by session id and by account `userId`, so a
+ * second seat of the same account never toasts `<YOU> joined`.
  */
 export function diffRosterToasts(
   previous: readonly RosterSeat[] | null,
   next: readonly RosterSeat[],
   localId?: string | null,
+  localUserId?: string | null,
 ): string[] {
   if (previous == null) return [];
   const prevMap = new Map(previous.map((seat) => [seat.id, seat.name]));
@@ -264,12 +284,12 @@ export function diffRosterToasts(
   const toasts: string[] = [];
   for (const seat of next) {
     if (!seat.id || prevMap.has(seat.id)) continue;
-    if (localId && seat.id === localId) continue;
+    if (isLocalRosterSeat(seat, localId, localUserId)) continue;
     toasts.push(playerJoinedToast(seat.name));
   }
   for (const seat of previous) {
     if (!seat.id || nextMap.has(seat.id)) continue;
-    if (localId && seat.id === localId) continue;
+    if (isLocalRosterSeat(seat, localId, localUserId)) continue;
     toasts.push(playerLeftToast(seat.name));
   }
   return toasts;

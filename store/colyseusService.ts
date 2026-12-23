@@ -60,6 +60,7 @@ import {
   claimMatchmakingExit,
   matchmakingExitGate,
 } from '../utils/matchmakingExitNavigation';
+import { onlineJoinLifecycle } from '../utils/onlineJoinLifecycle';
 import {
   IDLE_KICK_EVENT,
   IDLE_KICK_TITLE,
@@ -400,16 +401,20 @@ function noteIdleKick(payload: unknown) {
 
 function maybeToastRoster(players: { id: string; name: string; userId?: string }[]) {
   if (currentMatchKind() !== "online") {
-    rosterSnapshot = players.map((player) => ({ id: player.id, name: player.name }));
+    rosterSnapshot = players.map((player) => ({ id: player.id, name: player.name, userId: player.userId }));
     return;
   }
   const blocked = getBlockedUserIds();
   const next = players.map((player) => ({
     id: player.id,
     name: getVisiblePlayerName(player.userId, player.name, blocked),
+    userId: player.userId,
   }));
   const localId = store.getState().lobby.sessionId;
-  const toasts = diffRosterToasts(rosterSnapshot, next, localId);
+  const localUserId =
+    players.find((player) => player.id === localId)?.userId ??
+    store.getState().lobby.players.find((player) => player.id === localId)?.userId;
+  const toasts = diffRosterToasts(rosterSnapshot, next, localId, localUserId);
   rosterSnapshot = next;
   for (const message of toasts) {
     store.dispatch(pushOnlineToast(message));
@@ -449,6 +454,7 @@ function maybeEndOnlineMatchEarly(room: { reconnection?: { enabled: boolean } } 
     } catch (error) {
       console.log("[Colyseus] Early match end leave:", error);
       currentRoom = null;
+      onlineJoinLifecycle.release(liveRoom);
       store.dispatch(resetMatch());
       lastMatchKind = null;
       routeToOnlineExit(SINGLE_MATCH_ENDED_ROUTE);
@@ -661,6 +667,10 @@ export const colyseusService = {
    */
   async connectOnline(accessToken: string) {
     try {
+      await onlineJoinLifecycle.waitUntilIdle();
+      if (onlineJoinLifecycle.activeRoom() && currentRoom && store.getState().lobby.matchKind === "online") {
+        return currentRoom.roomId;
+      }
       clearGameOverHandoff();
       store.dispatch(clearServerShutdownNotice());
       rememberMatchKind("online");
@@ -675,15 +685,27 @@ export const colyseusService = {
       roomListenGeneration += 1;
       const client = getClient();
       client.auth.token = accessToken;
-      currentRoom = await client.joinOrCreate(ONLINE_ROOM_NAME, buildOnlineJoinOptions(accessToken));
-      noteOnlineQueueJoined();
-      this.setupRoomListeners(currentRoom);
+      const joined = await onlineJoinLifecycle.join(() =>
+        client.joinOrCreate(ONLINE_ROOM_NAME, buildOnlineJoinOptions(accessToken)),
+      );
+      if (!joined) {
+        return null;
+      }
+      const adopted = joined as Room;
+      const alreadyListening = currentRoom === adopted;
+      currentRoom = adopted;
+      if (!alreadyListening) {
+        noteOnlineQueueJoined();
+        this.setupRoomListeners(currentRoom);
+      }
       this.syncPlayersState(currentRoom);
       this.syncLocalOnlineName(currentRoom);
       return currentRoom?.roomId;
     } catch (e: any) {
-      store.dispatch(setMatchKind(null));
-      lastMatchKind = null;
+      if (!currentRoom && !onlineJoinLifecycle.activeRoom()) {
+        store.dispatch(setMatchKind(null));
+        lastMatchKind = null;
+      }
       console.error("Online Join Error:", e?.message || e?.name || e);
       throw e;
     }
@@ -707,10 +729,15 @@ export const colyseusService = {
     store.dispatch(setReconnecting(false));
     store.dispatch(clearOnlineExit());
     const consented = currentMatchKind() === "online";
-    if (currentRoom) {
-      currentRoom.reconnection.enabled = false;
-      currentRoom.leave(consented);
-      currentRoom = null;
+    const room = currentRoom;
+    const onlineRoom = onlineJoinLifecycle.activeRoom();
+    currentRoom = null;
+    // Abandon an in-flight joinOrCreate even when the seat has not landed yet.
+    // The stale room is left as soon as it resolves and is never stored.
+    void onlineJoinLifecycle.leave();
+    if (room && room !== onlineRoom) {
+      room.reconnection.enabled = false;
+      room.leave(consented);
     }
     store.dispatch(resetMatch());
   },
@@ -736,6 +763,7 @@ export const colyseusService = {
         console.log("[Colyseus] Leave after game over:", error);
       }
     }
+    onlineJoinLifecycle.release(room);
     store.dispatch(resetMatch());
   },
 
@@ -1112,6 +1140,7 @@ export const colyseusService = {
       if (listenGeneration !== roomListenGeneration) return;
       console.log(`[Colyseus] Disconnected with code: ${code}`);
       currentRoom = null;
+      onlineJoinLifecycle.release(room);
       clearDevAckTimer();
       endWheelHold();
       store.dispatch(setReconnecting(false));

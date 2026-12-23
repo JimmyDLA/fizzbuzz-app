@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Text, View } from "react-native";
 import { useHubTheme } from "../../hooks/useHubTheme";
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from "react-native";
 import { getServerHttpUrl } from "../../utils/appServerUrl";
 import { validateDisplayName } from "../../utils/displayName";
 import { HardShadow, HUB_CYAN } from "./chrome";
@@ -51,10 +51,10 @@ export function DisplayNameOnboardingModal({
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={() => undefined}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", paddingHorizontal: 20 }}
       >
-        <HardShadow offset={6} radius={24}>
+        <HardShadow offset={6} radius={24} style={{ maxHeight: "100%", flexShrink: 1 }}>
           <View
             style={{
               backgroundColor: hub.sheet,
@@ -62,6 +62,8 @@ export function DisplayNameOnboardingModal({
               borderColor: hub.border,
               borderRadius: 24,
               overflow: "hidden",
+              maxHeight: "100%",
+              flexShrink: 1,
             }}
           >
             <View style={{ backgroundColor: HUB_CYAN, borderBottomWidth: 3, borderBottomColor: hub.border, padding: 16 }}>
@@ -69,16 +71,18 @@ export function DisplayNameOnboardingModal({
                 Pick Your Display Name
               </Text>
             </View>
-            <View style={{ padding: 16 }}>
-              <DisplayNameForm value={value} onChange={setValue} error={error} disabled={saving || busy} />
-              <SheetAction
-                label={saving || busy ? "SAVING…" : "SAVE"}
-                disabled={saving || busy}
-                onPress={() => {
-                  void save();
-                }}
-              />
-            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }}>
+              <View style={{ padding: 16 }}>
+                <DisplayNameForm value={value} onChange={setValue} error={error} disabled={saving || busy} />
+                <SheetAction
+                  label={saving || busy ? "SAVING…" : "SAVE"}
+                  disabled={saving || busy}
+                  onPress={() => {
+                    void save();
+                  }}
+                />
+              </View>
+            </ScrollView>
           </View>
         </HardShadow>
       </KeyboardAvoidingView>

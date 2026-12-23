@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useHubTheme } from "../../hooks/useHubTheme";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { HardShadow } from "./chrome";
 
 export function HubSheet({
@@ -17,11 +17,9 @@ export function HubSheet({
   const hub = useHubTheme();
   return (
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-        onPress={onClose}
-        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" }}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{ flex: 1 }}
       >
         <Pressable onPress={() => undefined} style={{ paddingHorizontal: 16, paddingBottom: 24 }}>
           <HardShadow offset={6} radius={24}>
@@ -57,13 +55,34 @@ export function HubSheet({
                   <Text className={`${hub.inkClass} font-black`} style={{ fontSize: 18 }}>
                     ×
                   </Text>
-                </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close"
+                    onPress={onClose}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 12,
+                      borderWidth: 3,
+                      borderColor: "#000000",
+                      backgroundColor: "#ffffff",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text className="text-black font-black" style={{ fontSize: 18 }}>
+                      ×
+                    </Text>
+                  </Pressable>
+                </View>
+                <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }}>
+                  {children}
+                </ScrollView>
               </View>
-              <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
-            </View>
-          </HardShadow>
+            </HardShadow>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
