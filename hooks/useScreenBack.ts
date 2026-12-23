@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { BackHandler, Platform } from "react-native";
 import { screenBackAction } from "../utils/modeSelect";
+import { exitReplace } from "../utils/screenTransitions";
 
 /**
  * Top-left Back and the Android hardware button share one action.
@@ -12,7 +13,7 @@ export function useScreenBack(fallback: string, mode: "auto" | "replace" = "auto
   const onBack = useCallback(() => {
     const action = screenBackAction(mode, router.canGoBack(), fallback);
     if (action.type === "back") router.back();
-    else router.replace(action.href as never);
+    else exitReplace(router, action.href);
   }, [fallback, mode, router]);
 
   useEffect(() => {

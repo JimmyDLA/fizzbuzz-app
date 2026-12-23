@@ -210,7 +210,7 @@ export function CardAnnouncementPopup() {
     <Modal
       visible
       transparent
-      animationType="none"
+      animationType="fade"
       statusBarTranslucent
       onRequestClose={handleDismiss}
     >

@@ -21,6 +21,7 @@ import { postSignInRedirectGate } from "../../utils/postSignInNavigation";
 import { useHubTheme } from "../../hooks/useHubTheme";
 import { claimMatchmakeNavigation, releaseMatchmakeNavigation } from "../../utils/matchmakeNavigation";
 import { useScreenBack } from "../../hooks/useScreenBack";
+import { exitReplace } from "../../utils/screenTransitions";
 import { useOnlineHub } from "../../hooks/useOnlineHub";
 import { useOnlinePresence } from "../../hooks/useOnlinePresence";
 
@@ -56,7 +57,7 @@ export default function SinglePlayerHomeScreen() {
 
   useEffect(() => {
     if (!hub.ready) return;
-    if (!hub.session) router.replace("/single" as never);
+    if (!hub.session) exitReplace(router, "/single");
   }, [hub.ready, hub.session, router]);
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export default function SinglePlayerHomeScreen() {
     setSigningOut(true);
     const next = await hub.signOut();
     postSignInRedirectGate.reset();
-    router.replace(next as never);
+    exitReplace(router, next);
   };
 
   const saveDisplayName = async (nextName: string) => {

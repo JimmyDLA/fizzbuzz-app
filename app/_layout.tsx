@@ -17,6 +17,7 @@ import { authSession, startSupabaseAutoRefresh } from "../store/authSession";
 import { store } from "../store/store";
 import { hydrateAnalyticsConsent } from "../utils/analytics";
 import { stackAnimation } from "../utils/modeSelect";
+import { stackNavigatorOptions } from "../utils/screenTransitions";
 
 if (!(StyleSheet as any).absoluteFillObject) {
   (StyleSheet as any).absoluteFillObject = StyleSheet.absoluteFill;
@@ -48,28 +49,10 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <Provider store={store}>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: "fade",
-            gestureEnabled: false,
-          }}
-        >
+        <Stack screenOptions={() => stackNavigatorOptions(motion)}>
           <Stack.Screen name="index" />
-          <Stack.Screen
-            name="multiplayer"
-            options={{
-              animation: motion.animation,
-              animationDuration: motion.animationDuration,
-            }}
-          />
-          <Stack.Screen
-            name="single"
-            options={{
-              animation: motion.animation,
-              animationDuration: motion.animationDuration,
-            }}
-          />
+          <Stack.Screen name="multiplayer" />
+          <Stack.Screen name="single" />
           <Stack.Screen name="lobby" />
           <Stack.Screen name="chart" />
           <Stack.Screen name="game" />

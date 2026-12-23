@@ -11,6 +11,7 @@ import { memphisShapes } from "../constants/theme";
 import { colyseusService } from "../store/colyseusService";
 import { findLocalPlayer } from "../utils/localPlayer";
 import { clearLobbyError } from "../store/lobbySlice";
+import { forwardReplace } from "../utils/screenTransitions";
 import { RootState } from "../store/store";
 
 /**
@@ -46,7 +47,7 @@ export default function LobbyScreen() {
 
   useEffect(() => {
     if (gamePhase === "chart") {
-      router.replace("/chart");
+      forwardReplace(router, "/chart");
     }
   }, [gamePhase]);
 

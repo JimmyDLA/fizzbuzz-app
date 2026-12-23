@@ -198,7 +198,7 @@ export function CardAwardPopup() {
       : "ROUND REWARD";
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent>
+    <Modal visible transparent animationType="fade" statusBarTranslucent>
       {/* Backdrop */}
       <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
         <TouchableOpacity

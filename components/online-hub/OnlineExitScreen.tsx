@@ -9,6 +9,7 @@ import { colyseusService } from "../../store/colyseusService";
 import { clearOnlineExit } from "../../store/lobbySlice";
 import { RootState } from "../../store/store";
 import { SINGLE_HOME_ROUTE, SINGLE_MATCHMAKING_ROUTE } from "../../utils/matchmaking";
+import { exitTo, forwardReplace } from "../../utils/screenTransitions";
 import {
   IDLE_KICK_TITLE,
   MATCH_ENDED_BODY,
@@ -62,14 +63,14 @@ export function OnlineExitScreen({ kind }: { kind: OnlineExitKind }) {
   const goHome = () => {
     dispatch(clearOnlineExit());
     colyseusService.disconnect();
-    router.replace(SINGLE_HOME_ROUTE as never);
+    exitTo(router, SINGLE_HOME_ROUTE);
   };
 
   const requeue = () => {
     if (coolingDown) return;
     dispatch(clearOnlineExit());
     colyseusService.disconnect();
-    router.replace(SINGLE_MATCHMAKING_ROUTE as never);
+    forwardReplace(router, SINGLE_MATCHMAKING_ROUTE);
   };
 
   return (

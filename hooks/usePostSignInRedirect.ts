@@ -2,6 +2,7 @@ import { usePathname, useRouter, useIsFocused } from "expo-router";
 import { useEffect, useSyncExternalStore } from "react";
 import { authSession } from "../store/authSession";
 import { postSignInRedirectGate } from "../utils/postSignInNavigation";
+import { forwardReplace } from "../utils/screenTransitions";
 
 /**
  * Sends a signed-in player from Sign-In / Log In / Sign Up to Play Online once.
@@ -23,6 +24,6 @@ export function usePostSignInRedirect(): void {
       pathname,
       focused,
     });
-    if (next) router.replace(next as never);
+    if (next) forwardReplace(router, next);
   }, [focused, pathname, router, session]);
 }

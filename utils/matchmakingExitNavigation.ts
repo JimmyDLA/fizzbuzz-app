@@ -13,6 +13,7 @@
 
 import { SINGLE_HOME_ROUTE, SINGLE_MATCHMAKING_ROUTE } from "./matchmaking";
 import { isSingleHomePath, normalizeAppPathname } from "./postSignInNavigation";
+import { setPendingReplaceAnimation } from "./screenTransitions";
 
 export const MATCHMAKING_HOME_ROUTE = SINGLE_HOME_ROUTE;
 export const MATCHMAKING_ROUTE = SINGLE_MATCHMAKING_ROUTE;
@@ -69,6 +70,7 @@ export function claimMatchmakingHomeExit(
  * `/single/home`.
  */
 export function dismissMatchmakingToHome(router: MatchmakingHomeExitRouter): void {
+  setPendingReplaceAnimation("pop");
   router.dismissTo(MATCHMAKING_HOME_ROUTE as never);
 }
 

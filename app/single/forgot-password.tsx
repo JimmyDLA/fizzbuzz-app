@@ -6,6 +6,7 @@ import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
 import { RetroField } from "../../components/RetroField";
 import { useScreenBack } from "../../hooks/useScreenBack";
+import { exitTo } from "../../utils/screenTransitions";
 import { MODE_SINGLE_TITLE, SINGLE_ROUTE } from "../../utils/modeSelect";
 import {
   BACK_TO_SIGN_IN_A11Y,
@@ -67,7 +68,7 @@ export default function ForgotPasswordScreen() {
             title="BACK TO LOG IN"
             variant="primary"
             labelColorClass="text-black"
-            onPress={() => router.replace("/single/login" as never)}
+            onPress={() => exitTo(router, "/single/login")}
           />
         </View>
       ) : (

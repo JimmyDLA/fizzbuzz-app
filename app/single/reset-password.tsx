@@ -5,6 +5,7 @@ import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
 import { RetroField } from "../../components/RetroField";
 import { useScreenBack } from "../../hooks/useScreenBack";
+import { exitTo } from "../../utils/screenTransitions";
 import { MODE_SINGLE_TITLE, SINGLE_ROUTE } from "../../utils/modeSelect";
 import { updatePassword } from "../../utils/supabaseAuth";
 import {
@@ -69,7 +70,7 @@ export default function ResetPasswordScreen() {
             title="LOG IN"
             variant="primary"
             labelColorClass="text-black"
-            onPress={() => router.replace("/single/login" as never)}
+            onPress={() => exitTo(router, "/single/login")}
           />
         </View>
       ) : (

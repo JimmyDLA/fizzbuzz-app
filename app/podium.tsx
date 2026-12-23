@@ -14,6 +14,7 @@ import { colyseusService } from "../store/colyseusService";
 import { RootState } from "../store/store";
 import { findLocalPlayer } from "../utils/localPlayer";
 import { matchExitRoute } from "../utils/matchmaking";
+import { exitTo, forwardReplace } from "../utils/screenTransitions";
 import {
   LEAVE_LABEL,
   NON_HOST_LEAVE_MS,
@@ -80,12 +81,12 @@ export default function PodiumScreen() {
 
   const leaveOnlineMatch = () => {
     colyseusService.disconnect();
-    router.replace(matchExitRoute("online") as never);
+    exitTo(router, matchExitRoute("online"));
   };
 
   const playAgainOnline = () => {
     colyseusService.playAgainOnline();
-    router.replace("/single/matchmaking" as never);
+    forwardReplace(router, "/single/matchmaking");
   };
 
   const renderBackgroundDebris = () => {

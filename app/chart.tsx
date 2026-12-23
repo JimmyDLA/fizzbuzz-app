@@ -38,6 +38,7 @@ import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
 import { findLocalPlayer } from "../utils/localPlayer";
 import { matchExitRoute } from "../utils/matchmaking";
+import { exitTo } from "../utils/screenTransitions";
 import { wheelActionSlot } from "../utils/matchRoute";
 import {
   chartCoinCelebration,
@@ -341,7 +342,7 @@ export default function ChartScreen() {
           onPress: () => {
             isLeavingRef.current = true;
             colyseusService.disconnect();
-            router.replace(matchExitRoute(matchKind) as any);
+            exitTo(router, matchExitRoute(matchKind));
           },
         },
       ],

@@ -1,18 +1,12 @@
 import { Stack } from "expo-router";
 import { useReduceMotion } from "../../hooks/useReduceMotion";
 import { stackAnimation } from "../../utils/modeSelect";
+import { stackNavigatorOptions } from "../../utils/screenTransitions";
 
 export default function SinglePlayerLayout() {
   const motion = stackAnimation(useReduceMotion());
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        gestureEnabled: false,
-        animation: motion.animation,
-        animationDuration: motion.animationDuration,
-      }}
-    >
+    <Stack screenOptions={() => stackNavigatorOptions(motion)}>
       <Stack.Screen name="index" />
       <Stack.Screen name="signup" />
       <Stack.Screen name="login" />

@@ -60,6 +60,11 @@ import {
   claimMatchmakingExit,
   matchmakingExitGate,
 } from '../utils/matchmakingExitNavigation';
+import {
+  exitTo,
+  forwardReplace,
+  setPendingReplaceAnimation,
+} from '../utils/screenTransitions';
 import { onlineJoinLifecycle } from '../utils/onlineJoinLifecycle';
 import {
   IDLE_KICK_EVENT,
@@ -365,22 +370,17 @@ function rememberMatchKind(kind: "party" | "online") {
 function routeToMatchExit() {
   const href = matchExitRoute(currentMatchKind());
   import("expo-router").then(({ router }) => {
-    if (router.canDismiss()) {
-      router.dismissAll();
-    }
-    router.replace(href as never);
+    exitTo(router, href);
   });
 }
 
 function routeToOnlineExit(href: string) {
   // Idle kick / seat expiry / early match end own this leave. Matchmaking's
   // back handler and a following home `onLeave` must not also slide Play Online in.
+  // One replace lands on the exit screen; dismissAll + replace animated twice.
   matchmakingExitGate.claim();
   import("expo-router").then(({ router }) => {
-    if (router.canDismiss()) {
-      router.dismissAll();
-    }
-    router.replace(href as never);
+    forwardReplace(router, href);
   });
 }
 
@@ -516,7 +516,7 @@ function routeToWaitingLobby() {
   if (lobbyReturnRouted) return;
   lobbyReturnRouted = true;
   import("expo-router").then(({ router }) => {
-    router.replace(matchLobbyRoute(currentMatchKind()) as never);
+    exitTo(router, matchLobbyRoute(currentMatchKind()));
   });
 }
 
@@ -590,7 +590,7 @@ function openPodium() {
   if (podiumRouted) return;
   podiumRouted = true;
   import('expo-router').then(({ router }) => {
-    router.replace('/podium');
+    forwardReplace(router, '/podium');
   });
 }
 
@@ -1223,14 +1223,13 @@ export const colyseusService = {
       if (exitRoute === SINGLE_HOME_ROUTE) {
         if (!claimMatchmakingExit()) return;
         import('expo-router').then(({ router }) => {
+          setPendingReplaceAnimation("pop");
           router.dismissTo(exitRoute as never);
         });
         return;
       }
       import('expo-router').then(({ router }) => {
-        if (router.canGoBack() || true) {
-          router.replace(exitRoute as never);
-        }
+        exitTo(router, exitRoute);
       });
     });
   },

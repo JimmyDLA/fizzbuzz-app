@@ -31,6 +31,7 @@ import {
   dismissMatchmakingToHome,
   resetMatchmakingExit,
 } from "../../utils/matchmakingExitNavigation";
+import { exitReplace, exitTo, forwardReplace } from "../../utils/screenTransitions";
 import {
   REPORT_COOLDOWN_TITLE,
   SINGLE_PRACTICE_ROUTE,
@@ -88,7 +89,7 @@ export default function MatchmakingScreen() {
       return;
     }
     colyseusService.disconnect();
-    router.replace(SINGLE_HOME_RENAME_ROUTE as never);
+    exitTo(router, SINGLE_HOME_RENAME_ROUTE);
   };
 
   const tryPractice = () => {
@@ -97,7 +98,7 @@ export default function MatchmakingScreen() {
       return;
     }
     colyseusService.disconnect();
-    router.replace(SINGLE_PRACTICE_ROUTE as never);
+    forwardReplace(router, SINGLE_PRACTICE_ROUTE);
   };
 
   useEffect(() => {
@@ -148,7 +149,7 @@ export default function MatchmakingScreen() {
 
   useEffect(() => {
     if (gamePhase && gamePhase !== "lobby") {
-      router.replace("/chart");
+      forwardReplace(router, "/chart");
     }
   }, [gamePhase, router]);
 
@@ -304,7 +305,7 @@ export default function MatchmakingScreen() {
                     title="SIGN IN"
                     variant="primary"
                     labelColorClass="text-black"
-                    onPress={() => router.replace(SINGLE_SIGN_IN_ROUTE as never)}
+                    onPress={() => exitReplace(router, SINGLE_SIGN_IN_ROUTE)}
                   />
                 </View>
               </View>

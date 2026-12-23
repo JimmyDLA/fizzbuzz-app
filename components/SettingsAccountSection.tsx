@@ -26,6 +26,7 @@ import {
   setAnalyticsConsent,
   subscribeAnalyticsConsent,
 } from "../utils/analytics";
+import { exitReplace } from "../utils/screenTransitions";
 import { DeleteAccountSheet } from "./DeleteAccountSheet";
 import { SettingsLinkRow } from "./SettingsLinkRow";
 
@@ -109,7 +110,7 @@ export function SettingsAccountSection({
       onDeleted(nextRoute);
       return;
     }
-    if (nextRoute) router.replace(nextRoute as never);
+    if (nextRoute) exitReplace(router, nextRoute);
   };
 
   const confirmDelete = async () => {
