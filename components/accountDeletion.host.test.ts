@@ -59,6 +59,9 @@ function Modal(props: Props) {
 function ScrollView(props: Props) {
   return node("section", props, props.children as ReactNode);
 }
+function KeyboardAvoidingView(props: Props) {
+  return node("div", props, props.children as ReactNode);
+}
 
 const reactNative = {
   Text,
@@ -66,6 +69,8 @@ const reactNative = {
   Pressable,
   Modal,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform: { OS: "ios" },
   Linking: {
     openURL: async (url: string) => {
       openedUrls.push(url);
