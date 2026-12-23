@@ -4,11 +4,14 @@ import React, { useState } from "react";
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SettingsAccountSection } from "./SettingsAccountSection";
+import { SupportContactRow } from "./SupportContactRow";
 import { useDispatch, useSelector } from "react-redux";
 import {
   setAgeVerified,
@@ -124,7 +127,8 @@ export function SettingsDropdown({
               position: "absolute",
               top: 102,
               right: 24,
-              width: 240,
+              width: 260,
+              maxHeight: 520,
               zIndex: 9999,
             }}
           >
@@ -147,6 +151,7 @@ export function SettingsDropdown({
               }}
               className={isDark ? "bg-zinc-900" : "bg-amber-50"}
             >
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 500 }}>
               {/* Option 1: Dark Mode Toggle */}
               <TouchableOpacity
                 onPress={handleToggleTheme}
@@ -235,6 +240,10 @@ export function SettingsDropdown({
                 </View>
               </TouchableOpacity>
 
+              <SupportContactRow isDark={isDark} />
+
+              <SettingsAccountSection isDark={isDark} />
+
               {/* Option 3: Party / Drinking Mode Toggle */}
               {isHomeScreen && (
                 <TouchableOpacity
@@ -246,6 +255,7 @@ export function SettingsDropdown({
                     borderColor: isDark ? "#ffffff" : "#000000",
                     paddingHorizontal: 12,
                     paddingVertical: 10,
+                    marginTop: 6,
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "space-between",
@@ -279,6 +289,7 @@ export function SettingsDropdown({
                   </View>
                 </TouchableOpacity>
               )}
+              </ScrollView>
             </View>
           </View>
         </Modal>

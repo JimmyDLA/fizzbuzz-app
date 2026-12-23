@@ -1,19 +1,21 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { AppleSignInButton, GoogleSignInButton } from "../../components/AuthProviderButton";
 import { GoogleAuthRequest } from "../../components/GoogleAuthRequest";
 import { InlineErrorBanner } from "../../components/InlineErrorBanner";
 import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
+import { usePostSignInRedirect } from "../../hooks/usePostSignInRedirect";
 import { useScreenBack } from "../../hooks/useScreenBack";
-import { authClient, authSession } from "../../store/authSession";
+import { authSession } from "../../store/authSession";
 import { MODE_SELECT_ROUTE } from "../../utils/modeSelect";
 import {
   OAUTH_ERROR_MESSAGE,
   googleSignInConfigured,
+  logDevAuthFailure,
   phaseAfterProvider,
   readGoogleClientConfig,
   readGoogleIdToken,
@@ -23,17 +25,18 @@ import {
   type GoogleAuthResponse,
   type SignInPhase,
 } from "../../utils/singlePlayerAuth";
+import {
+  createAppleNoncePair,
+  signInWithAppleIdToken,
+  signInWithGoogleIdToken,
+} from "../../utils/supabaseAuth";
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function SingleSignInScreen() {
   const router = useRouter();
   const onBack = useScreenBack(MODE_SELECT_ROUTE);
-  const session = useSyncExternalStore(
-    authSession.subscribe,
-    authSession.getSnapshot,
-    authSession.getSnapshot,
-  );
+  usePostSignInRedirect();
   const model = signInCardModel(Platform.OS);
   const config = readGoogleClientConfig({
     EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
@@ -56,15 +59,10 @@ export default function SingleSignInScreen() {
   const waitingRef = useRef(0);
   const controls = signInControls(phase);
 
-  useEffect(() => {
-    if (session) router.replace("/single/home" as never);
-  }, [router, session]);
-
   const finish = async (outcome: Awaited<ReturnType<typeof runProviderSignIn>>) => {
     if (outcome.type === "success") {
-      await authSession.adopt({ token: outcome.token, user: outcome.user });
+      await authSession.hydrate();
       setPhase({ status: "idle" });
-      router.replace("/single/home" as never);
       return;
     }
     setPhase(phaseAfterProvider(outcome));
@@ -73,7 +71,7 @@ export default function SingleSignInScreen() {
   const completeGoogle = async (idToken: string) => {
     const outcome = await runProviderSignIn({
       prompt: async () => ({ status: "success", idToken }),
-      exchange: (prompted) => authClient.google({ idToken: prompted.idToken ?? "" }),
+      exchange: (prompted) => signInWithGoogleIdToken(prompted.idToken ?? ""),
     });
     await finish(outcome);
   };
@@ -133,6 +131,14 @@ export default function SingleSignInScreen() {
   const onApple = async () => {
     if (phase.status === "loading") return;
     setPhase({ status: "loading", provider: "apple" });
+    let nonce: { rawNonce: string; hashedNonce: string };
+    try {
+      nonce = await createAppleNoncePair();
+    } catch (error) {
+      logDevAuthFailure("Apple nonce", error);
+      setPhase({ status: "error", message: OAUTH_ERROR_MESSAGE });
+      return;
+    }
     const outcome = await runProviderSignIn({
       prompt: async () => {
         const credential = await AppleAuthentication.signInAsync({
@@ -140,6 +146,7 @@ export default function SingleSignInScreen() {
             AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
             AppleAuthentication.AppleAuthenticationScope.EMAIL,
           ],
+          nonce: nonce.hashedNonce,
         });
         if (!credential.identityToken) return { status: "error" };
         return {
@@ -150,8 +157,9 @@ export default function SingleSignInScreen() {
         };
       },
       exchange: (prompted) =>
-        authClient.apple({
+        signInWithAppleIdToken({
           identityToken: prompted.identityToken ?? "",
+          nonce: nonce.rawNonce,
           email: prompted.email,
           fullName: prompted.fullName,
         }),

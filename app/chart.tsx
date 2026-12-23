@@ -26,8 +26,8 @@ import {
   SpecialtyCard,
   SpecialtyCardModal,
 } from "../components/SpecialtyCardModal";
-import { StakeYourClaimUI } from "../components/games/StakeYourClaimUI";
 import { useMatchRoute } from "../hooks/useMatchRoute";
+import { useOnlineNameMask } from "../hooks/useOnlineNameMask";
 import { colyseusService } from "../store/colyseusService";
 import { clearLobbyError } from "../store/lobbySlice";
 import {
@@ -36,6 +36,8 @@ import {
 } from "../store/selectors";
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
+import { findLocalPlayer } from "../utils/localPlayer";
+import { matchExitRoute } from "../utils/matchmaking";
 import { wheelActionSlot } from "../utils/matchRoute";
 import {
   chartCoinCelebration,
@@ -48,7 +50,8 @@ import {
   type DevCommandNotice,
 } from "../utils/devMenu";
 import { isExpoGo } from "../utils/environment";
-import { STAKE_YOUR_CLAIM, wheelCategories } from "../utils/miniGameCatalog";
+import { wheelCategories } from "../utils/miniGameCatalog";
+import { showsChartSitOutBanner } from "../utils/roundSurface";
 import {
   playButtonClickSound,
   playSpinSound,
@@ -72,6 +75,8 @@ export default function ChartScreen() {
   const {
     roomId,
     playerName,
+    sessionId,
+    matchKind,
     players: reduxPlayers,
     gamePhase,
     timer,
@@ -106,11 +111,11 @@ export default function ChartScreen() {
     [selectedPlayers],
   );
 
-  const myPlayer = players.find((p: any) => p.name === playerName);
+  const myPlayer = findLocalPlayer(players, sessionId, playerName);
+  const onlineMatch = matchKind === "online";
+  const { visibleName } = useOnlineNameMask();
   const isReady = myPlayer?.isReady || false;
   const amISelected = selectedPlayersList.includes(myPlayer?.id) || false;
-  const spectatingClaim =
-    gamePhase === "playing" && !amISelected && currentCategory === STAKE_YOUR_CLAIM;
   const connectedPlayers = players.filter((p: any) => p.isConnected !== false);
   const displayReadyCount =
     typeof readyCount === "number"
@@ -336,7 +341,7 @@ export default function ChartScreen() {
           onPress: () => {
             isLeavingRef.current = true;
             colyseusService.disconnect();
-            router.replace("/" as any);
+            router.replace(matchExitRoute(matchKind) as any);
           },
         },
       ],
@@ -587,7 +592,7 @@ export default function ChartScreen() {
             <Text
               className={`font-black text-xs tracking-widest ${isDark ? "text-yellow-300" : "text-yellow-400"}`}
             >
-              ROOM: {roomId}
+              {onlineMatch ? "ONLINE MATCH" : `ROOM: ${roomId}`}
             </Text>
           </View>
           {!showWheelModal && (
@@ -607,8 +612,7 @@ export default function ChartScreen() {
       </View>
 
       <ScrollView
-        className="mb-6 px-6 pt-3"
-        style={spectatingClaim ? { maxHeight: 168, flexGrow: 0 } : { flex: 1 }}
+        className="flex-1 mb-6 px-6 pt-3"
         showsVerticalScrollIndicator={false}
       >
         <BettingRoundBanner />
@@ -628,9 +632,9 @@ export default function ChartScreen() {
             return (
               <RetroPlayerCard
                 key={p.id}
-                name={p.name}
+                name={visibleName(p)}
                 isMe={p.id === myPlayer?.id}
-                isHost={p.isHost}
+                isHost={onlineMatch ? false : p.isHost}
                 rank={currentRank}
                 score={p.score}
                 isReady={gamePhase === "chart" ? !!p.isReady : undefined}
@@ -685,10 +689,10 @@ export default function ChartScreen() {
             onPress={handleReadyToggle}
             style={wheelHold ? { opacity: 0.45 } : undefined}
           />
-          {__DEV__ && myPlayer?.isHost && devNotice && !showDevModal && (
+          {__DEV__ && !onlineMatch && myPlayer?.isHost && devNotice && !showDevModal && (
             <DevCommandBanner notice={devNotice} />
           )}
-          {__DEV__ && myPlayer?.isHost && (
+          {__DEV__ && !onlineMatch && myPlayer?.isHost && (
             <TouchableOpacity
               onPress={openDevModal}
               style={{
@@ -728,17 +732,7 @@ export default function ChartScreen() {
         </View>
       )}
 
-      {spectatingClaim && (
-        <View
-          key="stake-spectator"
-          className="w-full px-3 pb-6"
-          style={{ flex: 1, minHeight: Math.max(260, Math.round(windowHeight * 0.42)) }}
-        >
-          <StakeYourClaimUI />
-        </View>
-      )}
-
-      {gamePhase !== "chart" && !amISelected && !spectatingClaim && (
+      {showsChartSitOutBanner(gamePhase, amISelected) && (
         <View key="sit-out-banner" className="pb-10 pt-4 w-full px-6">
           <View className="relative w-full mb-4">
             <View
@@ -858,7 +852,7 @@ export default function ChartScreen() {
                           className={`bg-cyan-300 px-5 py-2.5 rounded-xl border-3 ${isDark ? "shadow-[3px_3px_0px_0px_#fff]" : "shadow-[3px_3px_0px_0px_#000]"}`}
                         >
                           <Text className="text-black font-black text-lg">
-                            {selectedPs[0].name} & {selectedPs[1].name}
+                            {visibleName(selectedPs[0])} & {visibleName(selectedPs[1])}
                           </Text>
                         </View>
                         <Text
@@ -878,7 +872,7 @@ export default function ChartScreen() {
                           className={`bg-yellow-300 px-5 py-2.5 rounded-xl border-3 ${isDark ? "shadow-[3px_3px_0px_0px_#fff]" : "shadow-[3px_3px_0px_0px_#000]"}`}
                         >
                           <Text className="text-black font-black text-lg">
-                            {selectedPs[2].name} & {selectedPs[3].name}
+                            {visibleName(selectedPs[2])} & {visibleName(selectedPs[3])}
                           </Text>
                         </View>
                       </View>
@@ -894,7 +888,7 @@ export default function ChartScreen() {
                       <Text
                         className={`font-black text-lg ${isDark ? "text-white" : "text-black"}`}
                       >
-                        {p.name}
+                        {visibleName(p)}
                       </Text>
                     </View>
                   ));

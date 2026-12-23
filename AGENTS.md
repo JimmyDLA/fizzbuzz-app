@@ -34,7 +34,7 @@ npm test
 
 ## Local server
 
-This client has no env var for the server URL. `store/colyseusService.ts` sets `ENDPOINT` to `ws://${host}:2567`. `host` is Expo `hostUri`, then `experienceUrl`, then `debuggerHost`, otherwise `localhost` (`10.0.2.2` on Android). Run `fizzbuzz-server` with `npm start` so `PORT` (default **2567**) matches that URL.
+`EXPO_PUBLIC_SERVER_URL` sets the Colyseus and auth server. It accepts `wss://`, `https://`, `ws://`, or `http://`, strips trailing slashes, keeps an explicit port, and does not append `:2567` to a standard `wss://` / `https://` domain. When it is unset, a `__DEV__` build still auto-detects the LAN host: Expo `hostUri`, then `experienceUrl`, then `debuggerHost`, otherwise `localhost` (`10.0.2.2` on Android), and connects to `ws://<host>:2567`. Preview and production builds throw a configuration error instead of falling back to localhost. Run `fizzbuzz-server` with `npm start` so `PORT` (default **2567**) matches the local URL. See `.env.example`.
 
 Server host tools (`dev_start_wheel`, `dev_award_card`, `dev_force_betting`) run only when `ALLOW_DEV_TOOLS=1` and `NODE_ENV` is `development` or `test`. A test server is `ALLOW_DEV_TOOLS=1 NODE_ENV=test` on a `PORT` other than 2567, so it does not take the app's port. This client still connects to 2567.
 

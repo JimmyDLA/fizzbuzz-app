@@ -82,6 +82,8 @@ export interface CardAnnouncement {
 export interface LobbyPlayer {
   id: string;
   name: string;
+  /** Verified online account id. Empty in Party Mode. */
+  userId?: string;
   isReady: boolean;
   isHost: boolean;
   /** False while the seat is disconnected. Missing on an older server means connected. */
@@ -102,6 +104,11 @@ export interface LobbyPlayer {
   betNet: number;
   /** 1-based rank. Ties share the best rank. 0 until the pot is paid, and 0 on a refund. */
   betRank: number;
+  /**
+   * Epoch ms when this online player will be idle-kicked for not readying up.
+   * `0` when ready, paused during the start countdown, disconnected, or in-game.
+   */
+  readyDeadlineAt: number;
 }
 
 export interface BettingWagerView {
@@ -148,6 +155,23 @@ export interface BettingStateFields {
 
 export interface LobbyErrorNotice {
   code: string;
+  message: string;
+}
+
+export interface ServerShutdownNotice {
+  message: string;
+  graceMs: number | null;
+}
+
+export interface OnlineToast {
+  id: number;
+  message: string;
+}
+
+export type OnlineExitKind = "idle-kick" | "seat-expired" | "match-ended";
+
+export interface OnlineExitNotice {
+  kind: OnlineExitKind;
   message: string;
 }
 
@@ -205,6 +229,11 @@ const initialState = {
   readyCount: null as number | null,
   connectedCount: null as number | null,
   lobbyError: null as LobbyErrorNotice | null,
+  /**
+   * Set when the server broadcasts `server_shutting_down`.
+   * Kept after `resetMatch` so the disconnect is explained on the home screen.
+   */
+  serverShutdownNotice: null as ServerShutdownNotice | null,
   wheelHold: null as WheelHold | null,
   /**
    * Server `LobbyState.wheelLanded`.
@@ -238,6 +267,27 @@ const initialState = {
    * Not a server field.
    */
   clientMatchGeneration: 0,
+  /**
+   * Party rooms use a typed name and a 4-digit code.
+   * Online rooms come from `/single/matchmaking` and have no host controls.
+   */
+  matchKind: null as "party" | "online" | null,
+  /** OnlineRoom `startsAt`. Epoch ms when the ready-up countdown ends. 0 when idle. */
+  startsAt: 0,
+  /** Last `countdown_cancelled` reason. Cleared when a new countdown starts. */
+  countdownCancelReason: null as string | null,
+  /** Non-blocking online toast (countdown cancelled, join, leave). */
+  onlineToast: null as OnlineToast | null,
+  onlineToastSeq: 0,
+  /** True while an online room is attempting to rejoin after a drop. */
+  reconnecting: false,
+  /**
+   * Full-screen online exit. Kept across `resetMatch` so the kicked / removed
+   * / match-ended screen can still explain why the room is gone.
+   */
+  onlineExit: null as OnlineExitNotice | null,
+  /** Epoch ms when a re-queue cooldown ends. 0 when none. Kept across `resetMatch`. */
+  requeueCooldownUntil: 0,
 };
 
 export const lobbySlice = createSlice({
@@ -445,6 +495,39 @@ export const lobbySlice = createSlice({
       if (state.sessionId === action.payload) return;
       state.sessionId = action.payload;
     },
+    setMatchKind: (state, action: PayloadAction<"party" | "online" | null>) => {
+      state.matchKind = action.payload;
+    },
+    setStartsAt: (state, action: PayloadAction<number>) => {
+      const next = typeof action.payload === "number" && Number.isFinite(action.payload) ? action.payload : 0;
+      state.startsAt = next > 0 ? next : 0;
+      if (state.startsAt > 0) state.countdownCancelReason = null;
+    },
+    setCountdownCancelReason: (state, action: PayloadAction<string | null>) => {
+      state.countdownCancelReason = action.payload;
+    },
+    pushOnlineToast: (state, action: PayloadAction<string>) => {
+      const message = action.payload.trim();
+      if (!message) return;
+      state.onlineToastSeq += 1;
+      state.onlineToast = { id: state.onlineToastSeq, message };
+    },
+    clearOnlineToast: (state) => {
+      state.onlineToast = null;
+    },
+    setReconnecting: (state, action: PayloadAction<boolean>) => {
+      state.reconnecting = action.payload;
+    },
+    setOnlineExit: (state, action: PayloadAction<OnlineExitNotice | null>) => {
+      state.onlineExit = action.payload;
+    },
+    clearOnlineExit: (state) => {
+      state.onlineExit = null;
+    },
+    setRequeueCooldownUntil: (state, action: PayloadAction<number>) => {
+      const next = typeof action.payload === "number" && Number.isFinite(action.payload) ? action.payload : 0;
+      state.requeueCooldownUntil = next > 0 ? next : 0;
+    },
     setReadyCount: (state, action) => {
       state.readyCount = action.payload;
     },
@@ -456,6 +539,12 @@ export const lobbySlice = createSlice({
     },
     clearLobbyError: (state) => {
       state.lobbyError = null;
+    },
+    setServerShutdownNotice: (state, action: PayloadAction<ServerShutdownNotice>) => {
+      state.serverShutdownNotice = action.payload;
+    },
+    clearServerShutdownNotice: (state) => {
+      state.serverShutdownNotice = null;
     },
     setWheelHold: (state, action) => {
       state.wheelHold = action.payload;
@@ -510,6 +599,11 @@ export const lobbySlice = createSlice({
       state.scorePopBlocked = false;
       state.chartCoinNets = null;
       state.clientMatchGeneration = 0;
+      state.matchKind = null;
+      state.startsAt = 0;
+      state.countdownCancelReason = null;
+      state.onlineToast = null;
+      state.reconnecting = false;
     },
   },
 });
@@ -553,10 +647,21 @@ export const {
   setPodium,
   setGameOver,
   setSessionId,
+  setMatchKind,
+  setStartsAt,
+  setCountdownCancelReason,
+  pushOnlineToast,
+  clearOnlineToast,
+  setReconnecting,
+  setOnlineExit,
+  clearOnlineExit,
+  setRequeueCooldownUntil,
   setReadyCount,
   setConnectedCount,
   setLobbyError,
   clearLobbyError,
+  setServerShutdownNotice,
+  clearServerShutdownNotice,
   setWheelHold,
   clearWheelHold,
   setWheelLanded,

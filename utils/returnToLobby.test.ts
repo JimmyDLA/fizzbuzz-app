@@ -72,6 +72,7 @@ function seat(partial: Pick<LobbyPlayer, "id" | "name"> & Partial<LobbyPlayer>):
     betPayout: partial.betPayout ?? 0,
     betNet: partial.betNet ?? 0,
     betRank: partial.betRank ?? 0,
+    readyDeadlineAt: partial.readyDeadlineAt ?? 0,
   };
 }
 
@@ -322,6 +323,18 @@ export function runReturnToLobbyTests(): void {
   assertEqual(stillReady.isReady, true, "ready true is copied");
   assertEqual(stillReady.isHost, true, "host true is copied");
   assertEqual(stillReady.isConnected, true, "missing isConnected means connected");
+  assertEqual(stillReady.userId, undefined, "party seats omit a missing user id");
+  const onlineSeat = readSeatSnapshot({
+    id: "sess-2",
+    name: "Bea",
+    userId: "22222222-2222-4222-8222-222222222222",
+    isReady: false,
+    isHost: false,
+    score: 5,
+    cards: [],
+    gameData: "",
+  });
+  assertEqual(onlineSeat.userId, "22222222-2222-4222-8222-222222222222", "online seats copy userId");
   const cleared = readSeatSnapshot(
     {
       isReady: false,

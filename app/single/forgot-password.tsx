@@ -6,7 +6,6 @@ import { PartyScreen } from "../../components/PartyScreen";
 import { RetroButton } from "../../components/RetroButton";
 import { RetroField } from "../../components/RetroField";
 import { useScreenBack } from "../../hooks/useScreenBack";
-import { authClient } from "../../store/authSession";
 import { MODE_SINGLE_TITLE, SINGLE_ROUTE } from "../../utils/modeSelect";
 import {
   BACK_TO_SIGN_IN_A11Y,
@@ -17,6 +16,7 @@ import {
   OAUTH_ERROR_MESSAGE,
   runForgotPassword,
 } from "../../utils/singlePlayerAuth";
+import { requestPasswordReset } from "../../utils/supabaseAuth";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -34,7 +34,7 @@ export default function ForgotPasswordScreen() {
     setBanner(null);
     const result = await runForgotPassword({
       email,
-      request: (body) => authClient.forgotPassword(body),
+      request: (body) => requestPasswordReset(body.email),
     });
     setBusy(false);
     if (result.type === "sent") {

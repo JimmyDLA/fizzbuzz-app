@@ -45,9 +45,24 @@ export const EMAIL_EXISTS_LINK = "Log in";
 export const EMAIL_EXISTS_TAIL = "instead.";
 export const INVALID_CREDENTIALS_MESSAGE = "Email or password is incorrect.";
 export const FORGOT_PASSWORD_MESSAGE = "Check your email for a reset link.";
+export const CONFIRM_EMAIL_MESSAGE = "Check your email to confirm your account.";
+export const EMAIL_NOT_CONFIRMED_MESSAGE = "Confirm your email before logging in.";
 export const PASSWORD_UPDATED_MESSAGE = "Password updated.";
 export const RESET_LINK_INVALID_MESSAGE = "This reset link is invalid or has expired.";
 export const OAUTH_ERROR_MESSAGE = "COULDN'T SIGN IN. CHECK YOUR CONNECTION AND TRY AGAIN.";
+
+function isDevBuild(): boolean {
+  return typeof __DEV__ !== "undefined" && __DEV__;
+}
+
+/** Dev-only auth failure log. Never pass tokens, nonces, or other secrets. */
+export function logDevAuthFailure(scope: string, error: unknown): void {
+  if (!isDevBuild()) return;
+  const name = error instanceof Error ? error.name : typeof error;
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(`[single-auth] ${scope} failed: ${name}: ${message}`);
+}
+
 export const COMING_SOON_TITLE = "SOLO PLAY IS ON THE WAY";
 export const COMING_SOON_BODY = "Quick mini-games are coming soon.";
 
@@ -245,6 +260,7 @@ export type EmailExistsError = {
 
 export type FormSubmitResult =
   | { type: "success"; token: string; user: AuthUser; next: typeof SINGLE_HOME_ROUTE }
+  | { type: "confirm"; message: typeof CONFIRM_EMAIL_MESSAGE }
   | { type: "fields"; errors: FieldErrors; emailExists?: EmailExistsError }
   | { type: "message"; message: string }
   | { type: "banner"; message: string };
@@ -278,6 +294,9 @@ export function presentAuthError(error: unknown): FormSubmitResult {
     if (error.code === "INVALID_CREDENTIALS") {
       return { type: "message", message: error.message || INVALID_CREDENTIALS_MESSAGE };
     }
+    if (error.code === "EMAIL_NOT_CONFIRMED") {
+      return { type: "message", message: error.message || EMAIL_NOT_CONFIRMED_MESSAGE };
+    }
     const fields = fieldErrorForCode(error.code, error.message);
     if (fields) return { type: "fields", errors: fields };
     if (error.code === "INVALID_OR_EXPIRED_TOKEN") {
@@ -298,7 +317,9 @@ export function presentAuthError(error: unknown): FormSubmitResult {
 export async function runEmailSignup(input: {
   email: string;
   password: string;
-  signup: (body: { email: string; password: string }) => Promise<{ token: string; user: AuthUser }>;
+  signup: (
+    body: { email: string; password: string },
+  ) => Promise<{ token: string; user: AuthUser } | { confirm: true }>;
 }): Promise<FormSubmitResult> {
   const errors = validateSignup(input.email, input.password);
   if (errors.email || errors.password) return { type: "fields", errors };
@@ -307,6 +328,7 @@ export async function runEmailSignup(input: {
       email: normalizeEmail(input.email),
       password: input.password,
     });
+    if ("confirm" in session) return { type: "confirm", message: CONFIRM_EMAIL_MESSAGE };
     return { type: "success", ...session, next: SINGLE_HOME_ROUTE };
   } catch (error) {
     return presentAuthError(error);
@@ -384,6 +406,7 @@ export async function runProviderSignIn(input: {
     prompted = await input.prompt();
   } catch (error) {
     if (readAppleError(error as { code?: string }) === "cancel") return { type: "cancel" };
+    logDevAuthFailure("provider prompt", error);
     return { type: "error", message: OAUTH_ERROR_MESSAGE };
   }
   const gate = outcomeFromPrompt(prompted);
@@ -393,6 +416,7 @@ export async function runProviderSignIn(input: {
     const session = await input.exchange(prompted as ProviderPromptResult & { status: "success" });
     return { type: "success", token: session.token, user: session.user };
   } catch (error) {
+    logDevAuthFailure("provider exchange", error);
     return { type: "error", message: oauthBanner(error) };
   }
 }
@@ -461,9 +485,10 @@ export type AuthFormModel = {
   legalNote: null;
   showsForgotPassword: boolean;
   forgotPasswordRoute: typeof FORGOT_PASSWORD_ROUTE;
-  footerLead: string;
-  footerLink: string;
-  footerRoute: typeof SIGNUP_ROUTE | typeof LOGIN_ROUTE;
+  showsFooter: boolean;
+  footerLead: string | null;
+  footerLink: string | null;
+  footerRoute: typeof SIGNUP_ROUTE | typeof LOGIN_ROUTE | null;
   backAccessibilityLabel: typeof BACK_TO_SIGN_IN_A11Y;
   backFallback: typeof SINGLE_ROUTE;
 };
@@ -481,6 +506,7 @@ export function signupFormModel(): AuthFormModel {
     legalNote: null,
     showsForgotPassword: false,
     forgotPasswordRoute: FORGOT_PASSWORD_ROUTE,
+    showsFooter: true,
     footerLead: "Already have an account? ",
     footerLink: "Log in",
     footerRoute: LOGIN_ROUTE,
@@ -502,9 +528,10 @@ export function loginFormModel(): AuthFormModel {
     legalNote: null,
     showsForgotPassword: true,
     forgotPasswordRoute: FORGOT_PASSWORD_ROUTE,
-    footerLead: "Need an account? ",
-    footerLink: "Sign up",
-    footerRoute: SIGNUP_ROUTE,
+    showsFooter: false,
+    footerLead: null,
+    footerLink: null,
+    footerRoute: null,
     backAccessibilityLabel: BACK_TO_SIGN_IN_A11Y,
     backFallback: SINGLE_ROUTE,
   };

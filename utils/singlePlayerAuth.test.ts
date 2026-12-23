@@ -2,6 +2,8 @@ import { AuthRequestError, type AuthUser } from "./authApi";
 import {
   APPLE_LABEL,
   EMAIL_CTA_LINES,
+  CONFIRM_EMAIL_MESSAGE,
+  EMAIL_NOT_CONFIRMED_MESSAGE,
   FORGOT_PASSWORD_MESSAGE,
   GOOGLE_LABEL,
   INVALID_CREDENTIALS_MESSAGE,
@@ -75,6 +77,8 @@ assertEqual(signup.emailPlaceholder, "you@example.com", "email placeholder");
 assertEqual(signup.passwordPlaceholder, "8+ characters", "signup password placeholder");
 assertEqual(signup.passwordContentType, "newPassword", "signup password content type");
 assertEqual(signup.showsForgotPassword, false, "signup has no forgot link");
+assertEqual(signup.showsFooter, true, "signup keeps the log-in footer");
+assertEqual(signup.footerLead, "Already have an account? ", "signup footer lead");
 assertEqual(signup.footerLink, "Log in", "signup footer");
 assertEqual(signup.footerRoute, "/single/login", "signup footer route");
 assertEqual(signup.backAccessibilityLabel, "Back to sign in", "signup back label");
@@ -86,8 +90,11 @@ assertEqual(login.passwordPlaceholder, "Your password", "login password placehol
 assertEqual(login.passwordContentType, "password", "login password content type");
 assertEqual(login.showsForgotPassword, true, "login shows forgot password");
 assertEqual(login.forgotPasswordRoute, "/single/forgot-password", "forgot route");
-assertEqual(login.footerLink, "Sign up", "login footer");
-assertEqual(login.footerRoute, "/single/signup", "login footer route");
+assertEqual(login.showsFooter, false, "login hides the sign-up footer");
+assertEqual(login.footerLead, null, "login has no footer lead");
+assertEqual(login.footerLink, null, "login has no footer link");
+assertEqual(login.footerRoute, null, "login has no footer route");
+assertEqual(login.cta, "LOG IN", "login cta");
 assertEqual(login.showsLegalNote, false, "login has no terms note");
 
 assertEqual(emailError("not-an-email"), "Enter a valid email address.", "bad email");
@@ -158,6 +165,17 @@ async function main(): Promise<void> {
   assertEqual(created.type, "success", "signup success");
   if (created.type === "success") assertEqual(created.next, "/single/home", "signup goes home");
 
+  const pending = await runEmailSignup({
+    email: "player@example.com",
+    password: "long-enough",
+    signup: async () => ({ confirm: true }),
+  });
+  assertDeepEqual(
+    pending,
+    { type: "confirm", message: CONFIRM_EMAIL_MESSAGE },
+    "signup confirmation copy",
+  );
+
   const invalid = await runEmailSignup({
     email: "nope",
     password: "short",
@@ -199,6 +217,19 @@ async function main(): Promise<void> {
     },
   });
   assertDeepEqual(badLogin, { type: "message", message: INVALID_CREDENTIALS_MESSAGE }, "login failure copy");
+
+  const unconfirmed = await runEmailLogin({
+    email: "player@example.com",
+    password: "long-enough",
+    login: async () => {
+      throw new AuthRequestError("EMAIL_NOT_CONFIRMED", EMAIL_NOT_CONFIRMED_MESSAGE, 400);
+    },
+  });
+  assertDeepEqual(
+    unconfirmed,
+    { type: "message", message: EMAIL_NOT_CONFIRMED_MESSAGE },
+    "unconfirmed login copy",
+  );
 
   const known = await runForgotPassword({
     email: "player@example.com",

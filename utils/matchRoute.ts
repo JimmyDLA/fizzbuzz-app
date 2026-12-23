@@ -5,7 +5,9 @@
  * and only replaces the roster, so it must not swap routes. The game screen
  * is for players who are in the round once it has left the wheel.
  */
-export type MatchScreen = "/lobby" | "/chart" | "/game";
+export type MatchScreen = "/lobby" | "/chart" | "/game" | "/single/matchmaking";
+
+export type MatchKind = "party" | "online";
 
 export type SeatRole = "playing" | "sitting-out";
 
@@ -20,8 +22,12 @@ export function seatRole(
   return selectedPlayers.includes(playerId) ? "playing" : "sitting-out";
 }
 
-export function screenForSeat(phase: string, role: SeatRole): MatchScreen | null {
-  if (phase === "lobby") return "/lobby";
+export function lobbyScreenFor(kind?: MatchKind | null): "/lobby" | "/single/matchmaking" {
+  return kind === "online" ? "/single/matchmaking" : "/lobby";
+}
+
+export function screenForSeat(phase: string, role: SeatRole, kind?: MatchKind | null): MatchScreen | null {
+  if (phase === "lobby") return lobbyScreenFor(kind);
   // Respin runs here. Everyone, including players who will sit out, stays
   // on the chart until the round actually starts.
   if (phase === "chart" || phase === "wheel") return "/chart";
@@ -53,8 +59,9 @@ export function navigationTarget(
   pathname: string | null | undefined,
   phase: string,
   role: SeatRole,
+  kind?: MatchKind | null,
 ): MatchScreen | null {
-  const next = screenForSeat(phase, role);
+  const next = screenForSeat(phase, role, kind);
   if (!next || !pathname) return null;
   if (pathnameMatchesScreen(pathname, next)) return null;
   return next;

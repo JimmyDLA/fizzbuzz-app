@@ -177,6 +177,8 @@ export function decideNonHostLeave(input: {
 export interface SeatSnapshot {
   id: string;
   name: string;
+  /** Verified online account id when the server sends it. Empty in Party Mode. */
+  userId?: string;
   isReady: boolean;
   isHost: boolean;
   isConnected: boolean;
@@ -191,11 +193,13 @@ export interface SeatSnapshot {
   betPayout: number;
   betNet: number;
   betRank: number;
+  readyDeadlineAt: number;
 }
 
 export interface SeatSource {
   id?: unknown;
   name?: unknown;
+  userId?: unknown;
   isReady?: unknown;
   isHost?: unknown;
   isConnected?: unknown;
@@ -210,6 +214,7 @@ export interface SeatSource {
   betPayout?: unknown;
   betNet?: unknown;
   betRank?: unknown;
+  readyDeadlineAt?: unknown;
 }
 
 function readCount(value: unknown): number {
@@ -247,9 +252,11 @@ function readCards(cards: unknown): string[] {
  */
 export function readSeatSnapshot(player: SeatSource, fallbackId = ""): SeatSnapshot {
   const id = typeof player.id === "string" && player.id ? player.id : fallbackId;
+  const userId = typeof player.userId === "string" ? player.userId.trim() : "";
   return {
     id,
     name: typeof player.name === "string" ? player.name : "",
+    ...(userId ? { userId } : {}),
     isReady: !!player.isReady,
     isHost: !!player.isHost,
     isConnected: player.isConnected !== false,
@@ -264,6 +271,7 @@ export function readSeatSnapshot(player: SeatSource, fallbackId = ""): SeatSnaps
     betPayout: readCount(player.betPayout),
     betNet: readCount(player.betNet),
     betRank: readCount(player.betRank),
+    readyDeadlineAt: readCount(player.readyDeadlineAt),
   };
 }
 

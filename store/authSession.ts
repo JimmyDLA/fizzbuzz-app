@@ -1,19 +1,29 @@
 import * as SecureStore from "expo-secure-store";
-import Constants from "expo-constants";
 import { Platform } from "react-native";
-import { createAuthClient } from "../utils/authApi";
+import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
+import { AuthRequestError, type AuthClient } from "../utils/authApi";
 import { createAuthSessionController, type AuthSessionController } from "../utils/authSession";
 import { createKeyValueSessionStorage, memorySessionStorage } from "../utils/sessionStorage";
-import { colyseusEndpointForHost, httpBaseFromSocketUrl, resolveServerHost } from "../utils/serverUrl";
+import { createSupabaseSessionBridge, type SupabaseSessionBridge } from "../utils/supabaseSession";
 
-function httpBaseUrl(): string {
-  const host = resolveServerHost({
-    hostUri: Constants.expoConfig?.hostUri,
-    experienceUrl: Constants.experienceUrl,
-    debuggerHost: (Constants as { debuggerHost?: string }).debuggerHost,
-    platform: Platform.OS,
-  });
-  return httpBaseFromSocketUrl(colyseusEndpointForHost(host));
+function removedServerAuthClient(): AuthClient {
+  const fail = async (): Promise<never> => {
+    throw new AuthRequestError(
+      "NETWORK",
+      "Single Player sign-in uses Supabase Auth.",
+      0,
+    );
+  };
+  return {
+    signup: fail,
+    login: fail,
+    google: fail,
+    apple: fail,
+    forgotPassword: fail,
+    resetPassword: fail,
+    me: fail,
+    logout: async () => {},
+  };
 }
 
 function deviceStorage() {
@@ -39,9 +49,64 @@ function deviceStorage() {
   });
 }
 
-export const authClient = createAuthClient({ baseUrl: httpBaseUrl() });
-
-export const authSession: AuthSessionController = createAuthSessionController({
+const localSession: AuthSessionController = createAuthSessionController({
   storage: deviceStorage(),
-  client: authClient,
+  client: removedServerAuthClient(),
 });
+
+function createConfiguredSupabaseBridge(): SupabaseSessionBridge | null {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    return createSupabaseSessionBridge(getSupabaseClient().auth);
+  } catch {
+    return null;
+  }
+}
+
+const supabaseBridge = createConfiguredSupabaseBridge();
+
+export const authSession: AuthSessionController = {
+  getSnapshot() {
+    return supabaseBridge?.getSnapshot() ?? localSession.getSnapshot();
+  },
+  subscribe(listener) {
+    const unsubscribeLocal = localSession.subscribe(listener);
+    const unsubscribeSupabase = supabaseBridge?.subscribe(listener);
+    return () => {
+      unsubscribeLocal();
+      unsubscribeSupabase?.();
+    };
+  },
+  async hydrate() {
+    if (supabaseBridge) {
+      return supabaseBridge.restore();
+    }
+    return localSession.hydrate();
+  },
+  async adopt(session) {
+    if (supabaseBridge) {
+      const restored = await supabaseBridge.restore();
+      if (restored) return restored;
+    }
+    return localSession.adopt(session);
+  },
+  async signOut() {
+    if (supabaseBridge) {
+      await supabaseBridge.signOut();
+    }
+    return localSession.signOut();
+  },
+};
+
+export function startSupabaseAutoRefresh(): () => void {
+  if (!isSupabaseConfigured()) return () => {};
+  try {
+    const client = getSupabaseClient();
+    void client.auth.startAutoRefresh();
+    return () => {
+      void client.auth.stopAutoRefresh();
+    };
+  } catch {
+    return () => {};
+  }
+}
