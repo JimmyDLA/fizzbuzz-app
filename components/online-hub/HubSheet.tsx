@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
-import { useHubTheme } from "../../hooks/useHubTheme";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useHubTheme } from "../../hooks/useHubTheme";
 import { HardShadow } from "./chrome";
 
 export function HubSheet({
@@ -21,39 +21,31 @@ export function HubSheet({
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
-        <Pressable onPress={() => undefined} style={{ paddingHorizontal: 16, paddingBottom: 24 }}>
-          <HardShadow offset={6} radius={24}>
-            <View
-              style={{
-                backgroundColor: hub.sheet,
-                borderWidth: 3,
-                borderColor: hub.border,
-                borderRadius: 24,
-                maxHeight: 640,
-                padding: 16,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-                <Text className={`${hub.inkClass} font-black uppercase`} style={{ flex: 1, fontSize: 18, letterSpacing: 0.6 }}>
-                  {title}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                  onPress={onClose}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 12,
-                    borderWidth: 3,
-                    borderColor: hub.border,
-                    backgroundColor: hub.whiteFill,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text className={`${hub.inkClass} font-black`} style={{ fontSize: 18 }}>
-                    ×
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={onClose}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)", justifyContent: "flex-end" }}
+        >
+          <Pressable
+            onPress={() => undefined}
+            style={{ paddingHorizontal: 16, paddingBottom: 24, maxHeight: "100%", flexShrink: 1 }}
+          >
+            <HardShadow offset={6} radius={24} style={{ maxHeight: "100%", flexShrink: 1 }}>
+              <View
+                style={{
+                  backgroundColor: hub.sheet,
+                  borderWidth: 3,
+                  borderColor: hub.border,
+                  borderRadius: 24,
+                  maxHeight: 640,
+                  flexShrink: 1,
+                  padding: 16,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+                  <Text className={`${hub.inkClass} font-black uppercase`} style={{ flex: 1, fontSize: 18, letterSpacing: 0.6 }}>
+                    {title}
                   </Text>
                   <Pressable
                     accessibilityRole="button"
@@ -64,13 +56,13 @@ export function HubSheet({
                       height: 36,
                       borderRadius: 12,
                       borderWidth: 3,
-                      borderColor: "#000000",
-                      backgroundColor: "#ffffff",
+                      borderColor: hub.border,
+                      backgroundColor: hub.whiteFill,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
-                    <Text className="text-black font-black" style={{ fontSize: 18 }}>
+                    <Text className={`${hub.inkClass} font-black`} style={{ fontSize: 18 }}>
                       ×
                     </Text>
                   </Pressable>
