@@ -139,7 +139,7 @@ Each mini-game tests a distinct physical or mental skill.
 ### 10. Screen Painting
 - **Component**: [`ScreenPaintingUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/ScreenPaintingUI.tsx)
 - **Concept**: Finger painting coverage sprint powered by Skia 2D Canvas.
-- **How to Play**: Vigorously swipe across your touch screen to cover as much surface area with paint as possible. First player to reach the required percentage threshold wins.
+- **How to Play**: Vigorously swipe across your touch screen to cover as much surface area with paint as possible. First player to reach the required percentage threshold wins. Screen Painting is Battle Royale only.
 
 ### 11. Perfection
 - **Component**: [`PerfectionUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/PerfectionUI.tsx)
@@ -198,7 +198,7 @@ The Shield card is FizzBuzz's most infamous social weapon: (full rules: [final_s
 - All connected players compete against each other simultaneously.
 - Only 1st place earns +3 points; every other player drinks.
 - High energy and maximum room engagement.
-- Used for 2, 3, or 5+ players, and for Hot Potato, Simon Says, and Perfection.
+- Used for 2, 3, or 5+ players, and for Hot Potato, Simon Says, Perfection, and Screen Painting.
 
 ### 2v2 Team Clash
 - Available only when exactly 4 players are connected and the game supports 2v2.

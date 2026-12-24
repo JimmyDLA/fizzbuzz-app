@@ -45,11 +45,15 @@ const TWO_V_TWO_GAMES = [
   "Cyclone",
   "Balloon Inflate",
   "Scrabble",
-  "Screen Painting",
   STAKE_YOUR_CLAIM,
 ] as const;
 
-const BR_ONLY_GAMES = ["Hot Potato", "Simon Says", "Perfection"] as const;
+const BR_ONLY_GAMES = [
+  "Hot Potato",
+  "Simon Says",
+  "Perfection",
+  "Screen Painting",
+] as const;
 
 /** Catalog, Wild Card, and DEV MODE mode rules. Run via `npm test`. */
 export function runMiniGameCatalogTests(): void {
@@ -91,8 +95,8 @@ export function runMiniGameCatalogTests(): void {
   }
   assertEqual(
     categorySupports2v2("Screen Painting"),
-    true,
-    "Screen Painting stays 2v2-capable, matching the server",
+    false,
+    "Screen Painting is BR-only, matching the server",
   );
 
   assertDeepEqual(
@@ -102,8 +106,8 @@ export function runMiniGameCatalogTests(): void {
   );
   assertDeepEqual(
     selectableMatchModes(4, "Screen Painting"),
-    ["2v2", "BR"],
-    "4 players can play Screen Painting as 2v2",
+    ["BR"],
+    "4 players still play Screen Painting as BR",
   );
   assertDeepEqual(
     selectableMatchModes(4, "Hot Potato"),
@@ -123,6 +127,11 @@ export function runMiniGameCatalogTests(): void {
     selectableMatchModes(4, "Perfection"),
     ["BR"],
     "Perfection stays BR even with 4 players",
+  );
+  assertEqual(
+    resolveMatchMode("2v2", 4, "Screen Painting"),
+    "BR",
+    "Screen Painting falls back to BR",
   );
 
   assertEqual(resolveMatchMode("2v2", 4, "Tapping Race"), "2v2", "legal 2v2 is kept");
@@ -161,6 +170,7 @@ export function runMiniGameCatalogTests(): void {
   const gameSource = readRepo("app/game.tsx");
   const practiceSource = readRepo("components/PracticeModal.tsx");
   const specialtySource = readRepo("constants/specialtyCards.ts");
+  const devMenuSource = readRepo("utils/devMenu.ts");
 
   for (const [label, source] of [
     ["catalog", catalogSource],
@@ -195,8 +205,24 @@ export function runMiniGameCatalogTests(): void {
     "Wild Card copy no longer mentions picking players",
   );
 
-  assert(chartSource.includes("selectableMatchModes"), "DEV MODE reads shared mode options");
-  assert(chartSource.includes("everyonePlaysRoster"), "DEV MODE seats every connected player");
+  assert(chartSource.includes("devMenuModeOptions"), "DEV MODE reads shared mode options");
+  assert(chartSource.includes("devMenuRoster"), "DEV MODE seats every connected player");
+  assert(
+    catalogSource.includes('"Screen Painting"'),
+    "catalog still lists Screen Painting",
+  );
+  assert(
+    EXCLUDED_2V2_CATEGORIES.includes("Screen Painting"),
+    "catalog excludes Screen Painting from 2v2",
+  );
+  assert(
+    cardDockSource.includes("EXCLUDED_2V2_CATEGORIES"),
+    "Wild Card hides BR-only games when 2v2 is selected",
+  );
+  assert(
+    devMenuSource.includes("devMenuModeOptions"),
+    "DEV MODE helpers live in devMenu",
+  );
   assert(!chartSource.includes("toggleDevPlayer"), "DEV MODE has no partial-roster picker");
   assert(
     chartSource.includes("showsChartSitOutBanner"),

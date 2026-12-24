@@ -169,7 +169,8 @@ export function CardDock() {
     const nextType = resolveMatchMode(type, connectedCount, selectedCategory);
     setSelectedType(nextType);
 
-    // If 2v2 selected and current category is invalid for 2v2, reset category
+    // If 2v2 selected and current category is invalid for 2v2, reset category.
+    // Screen Painting, Hot Potato, Simon Says, and Perfection are BR-only.
     if (nextType === "2v2" && EXCLUDED_2V2_CATEGORIES.includes(selectedCategory)) {
       setSelectedCategory("Tapping Race");
     }

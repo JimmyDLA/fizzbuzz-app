@@ -170,7 +170,7 @@ Active mini-games include:
 7. **Balloon Inflate**: Reach 100% to win, with air leak decay.
 8. **Simon Says**: Sequence memorization with progressive speed curves and elimination rules.
 9. **Scrabble**: Anagram and word assembly validated against `an-array-of-english-words` (`^2.0.0`).
-10. **Screen Painting**: Canvas coverage competition with real-time percentage thresholds.
+10. **Screen Painting**: Canvas coverage competition with real-time percentage thresholds. Battle Royale only; it has no team scoring.
 11. **Perfection**: Drag-and-drop geometric shape matching against board cutouts.
 12. **Stake Your Claim**: Four rounds on an 8×12 territory grid. Claim one section; larger sections pay 5, 3, 2, then 1, and a shared claim pays in full. The reveal lasts 5 seconds. Battle Royale, and 2v2 when exactly 4 players are connected.
 

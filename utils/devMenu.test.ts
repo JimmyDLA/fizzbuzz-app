@@ -10,8 +10,11 @@ import {
   devCommandNotSentMessage,
   devForceBettingNotice,
   devForceBettingResultMessage,
+  devMenuModeOptions,
+  devMenuRoster,
   devStartWheelMessage,
   devToolsIgnoredMessage,
+  resolveDevMenuMode,
   publishDevCommandNotice,
   readCardList,
   readDevForceBettingStatus,
@@ -38,6 +41,37 @@ export function runDevMenuTests(): void {
     devStartWheelMessage("BR", "Tapping Race", ["host", "guest"]),
     { type: "BR", category: "Tapping Race", selectedPlayers: ["host", "guest"] },
     "force start payload",
+  );
+  assertDeepEqual(
+    devMenuModeOptions(4, "Tapping Race"),
+    ["2v2", "BR"],
+    "DEV MODE offers 2v2 at exactly 4 players for a 2v2 game",
+  );
+  assertDeepEqual(
+    devMenuModeOptions(4, "Screen Painting"),
+    ["BR"],
+    "DEV MODE keeps Screen Painting on BR even with 4 players",
+  );
+  assertDeepEqual(
+    devMenuModeOptions(4, "Hot Potato"),
+    ["BR"],
+    "DEV MODE keeps Hot Potato on BR",
+  );
+  assertDeepEqual(devMenuModeOptions(3, "Tapping Race"), ["BR"], "3 players are BR only");
+  assertDeepEqual(devMenuModeOptions(5, "Lumber Cut"), ["BR"], "5 players are BR only");
+  assertEqual(
+    resolveDevMenuMode("2v2", 4, "Screen Painting"),
+    "BR",
+    "DEV MODE coerces Screen Painting 2v2 to BR",
+  );
+  assertDeepEqual(
+    devMenuRoster([
+      { id: "host" },
+      { id: "guest", isConnected: false },
+      { id: "ada", isConnected: true },
+    ]),
+    ["host", "ada"],
+    "DEV MODE seats every connected player",
   );
   assertDeepEqual(
     devAwardCardMessage("guest", "DOUBLE POINTS"),

@@ -46,17 +46,14 @@ import {
 } from "../utils/chartCoins";
 import {
   DEV_FORCE_BETTING,
+  devMenuModeOptions,
+  devMenuRoster,
+  resolveDevMenuMode,
   subscribeDevCommandNotice,
   type DevCommandNotice,
 } from "../utils/devMenu";
 import { isExpoGo } from "../utils/environment";
-import {
-  connectedPlayerIds,
-  everyonePlaysRoster,
-  resolveMatchMode,
-  selectableMatchModes,
-  wheelCategories,
-} from "../utils/miniGameCatalog";
+import { wheelCategories } from "../utils/miniGameCatalog";
 import { showsChartSitOutBanner } from "../utils/roundSurface";
 import {
   playButtonClickSound,
@@ -351,16 +348,15 @@ export default function ChartScreen() {
     );
   };
 
-  const connectedIds = connectedPlayerIds(players);
-  const devConnectedCount = connectedIds.length;
-  const devModeOptions = selectableMatchModes(devConnectedCount, devCategory);
-  const resolvedDevType = resolveMatchMode(devType, devConnectedCount, devCategory);
-  const devRoster = everyonePlaysRoster(connectedIds);
+  const devRoster = devMenuRoster(players);
+  const devConnectedCount = devRoster.length;
+  const devModeOptions = devMenuModeOptions(devConnectedCount, devCategory);
+  const resolvedDevType = resolveDevMenuMode(devType, devConnectedCount, devCategory);
 
   const openDevModal = () => {
     const openingCategory = CATS[0];
     setDevCategory(openingCategory);
-    setDevType(resolveMatchMode("BR", devConnectedCount, openingCategory));
+    setDevType(resolveDevMenuMode("BR", devConnectedCount, openingCategory));
     setDevAwardTargetPlayer(myPlayer?.id || players[0]?.id || "");
     setDevNotice(null);
     setShowDevModal(true);
@@ -382,7 +378,7 @@ export default function ChartScreen() {
 
   const handleDevCategoryChange = (c: string) => {
     setDevCategory(c);
-    setDevType(resolveMatchMode(devType, devConnectedCount, c));
+    setDevType(resolveDevMenuMode(devType, devConnectedCount, c));
   };
 
   const handleDevTypeChange = (t: string) => {
