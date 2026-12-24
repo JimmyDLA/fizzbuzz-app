@@ -8,7 +8,7 @@
  * border, claim nothing. A tap anywhere else in a section sends that id.
  *
  * Picks stay local until reveal. Scores on the top bar are each player's
- * total in 1v1 and Battle Royale, and each team's sum in 2v2
+ * total in Battle Royale, and each team's sum in 2v2
  * (`selectedPlayers` 0+1 vs 2+3).
  */
 

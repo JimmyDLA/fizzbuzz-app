@@ -61,11 +61,10 @@ Each round follows a clear three-phase sequence:
 ### Phase 1: The Wheel Spin
 Each round starts on the chart. Every connected player taps **Ready to Spin**. When all of them are ready, the wheel spins on its own and decides three variables:
 1. **Match Type**:
-   - **1v1**: Two selected players go head-to-head.
-   - **2v2**: Four players split into two co-op teams.
-   - **Battle Royale (BR)**: All players in the room compete simultaneously.
-2. **Mini-Game Category**: One of the 13 mini-games is randomly drawn.
-3. **Contestants**: The server selects which players must take the stage.
+   - **Battle Royale (BR)**: All connected players compete simultaneously. This is the mode for 2, 3, or 5+ players, and for games that do not support 2v2.
+   - **2v2**: Available only when exactly 4 players are connected and the drawn game supports 2v2. Those four players split into two co-op teams.
+2. **Mini-Game Category**: One of the 12 mini-games is randomly drawn.
+3. **Contestants**: Every connected player takes the stage.
 
 ### Phase 2: Practice Mode or Play
 - **Practice Mode ("Try It")**: Any player can tap "Try It" before the match launches to test controls in an isolated sandbox powered by [`PracticeRoom.ts`](file:///Users/jimmydla/Code/fizzbuzz-server/src/rooms/PracticeRoom.ts) without risk of penalties.
@@ -78,7 +77,7 @@ Each round starts on the chart. Every connected player taps **Ready to Spin**. W
 ### Phase 4: Resolution & Penalties
 - **Points Awarded**: Round winners receive **+3 points** toward the overall leaderboard.
 - **Drink Penalties**: Losers receive a drink penalty (e.g., 1 drink/sip).
-- **Ties**: If a mini-game ends in a tie, all tied players win. Rock Paper Scissors is the exception: RPS ties go to a sudden-death rematch until someone wins, and tied rounds give no score and no drink.
+- **Ties**: If a mini-game ends in a tie, all tied players win.
 - **Specialty Cards**: Every 3 completed rounds, the server awards specialty cards, with the rarest card going to the player in last place. Each player can hold a maximum of 2 cards. If you would earn a third card while already at the cap, you choose which card to discard.
 
 ---
@@ -117,45 +116,40 @@ Each mini-game tests a distinct physical or mental skill.
   - In **2v2**: Teammates must alternate push and pull strokes in a smooth cadence to saw through the log. Pulling while your partner pushes jams the blade!
   - In **BR**: Solo rapid rhythm cutting.
 
-### 6. Rock Paper Scissors
-- **Component**: [`RockPaperScissorsUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/RockPaperScissorsUI.tsx)
-- **Concept**: Mind games and psychological reads.
-- **How to Play**: Lock in Rock, Paper, or Scissors before the countdown ends. The game reveals choices simultaneously with retro animated sound effects. Ties trigger an immediate sudden-death tiebreaker: the round replays until someone wins, and tied rounds give no score and no drink.
-
-### 7. Cyclone
+### 6. Cyclone
 - **Component**: [`CycloneUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/CycloneUI.tsx)
 - **Concept**: Arcade reflex and timing precision.
 - **How to Play**: A light travels rapidly around a circular track. Tap your screen at the precise millisecond the light hits the target bullseye zone. Closest distance wins.
 
-### 8. Balloon Inflate
+### 7. Balloon Inflate
 - **Concept**: A race to fill your balloon to 100%.
 - **Component**: [`BalloonInflateUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/BalloonInflateUI.tsx)
 - **How to Play**: Tap to pump air into your balloon. Reaching 100% wins immediately. If time expires first, the biggest balloon wins.
 
-### 9. Simon Says
+### 8. Simon Says
 - **Component**: [`SimonSaysUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/SimonSaysUI.tsx)
 - **Concept**: Short-term visual and acoustic memory.
 - **How to Play**: Watch the pattern of colored pads light up with sound cues, then repeat the exact sequence. Each successful round lengthens the chain and increases the speed.
 
-### 10. Scrabble (Anagram Sprint)
+### 9. Scrabble (Anagram Sprint)
 - **Component**: [`ScrabbleUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/ScrabbleUI.tsx)
 - **Concept**: Vocabulary, pattern recognition, and anagram solving.
 - **How to Play**: Unscramble randomized letter tiles to assemble valid English words. Validated instantly against a dictionary of over 270,000 words.
 
-### 11. Screen Painting
+### 10. Screen Painting
 - **Component**: [`ScreenPaintingUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/ScreenPaintingUI.tsx)
 - **Concept**: Finger painting coverage sprint powered by Skia 2D Canvas.
 - **How to Play**: Vigorously swipe across your touch screen to cover as much surface area with paint as possible. First player to reach the required percentage threshold wins.
 
-### 12. Perfection
+### 11. Perfection
 - **Component**: [`PerfectionUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/PerfectionUI.tsx)
 - **Concept**: Shape recognition and manual dexterity.
 - **How to Play**: Drag randomized geometric shapes into their exact board cutouts before the mechanical pop timer springs all pieces into the air.
 
-### 13. Stake Your Claim
+### 12. Stake Your Claim
 - **Component**: [`StakeYourClaimUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/StakeYourClaimUI.tsx)
 - **Concept**: Claim one territory on a shared grid. Bigger territories pay more, and a shared claim pays in full.
-- **How to Play**: Four rounds. Each round shows an 8×12 grid split into four territories. Tap a territory to claim it before the timer ends. A 5-second reveal keeps every claim marked, counts the cells, then shows that count with its rank and points. The largest pays 5, then 3, 2, and 1. 1v1 and Battle Royale score each player. 2v2 adds the two teammates together. Works in all three modes.
+- **How to Play**: Four rounds. Each round shows an 8×12 grid split into four territories. Tap a territory to claim it before the timer ends. A 5-second reveal keeps every claim marked, counts the cells, then shows that count with its rank and points. The largest pays 5, then 3, 2, and 1. Battle Royale scores each player. 2v2 adds the two teammates together. Works in Battle Royale and, with exactly 4 connected players, 2v2.
 
 ---
 
@@ -163,7 +157,7 @@ Each mini-game tests a distinct physical or mental skill.
 
 Specialty cards add game theory depth and revenge dynamics. They are awarded automatically **every 3 rounds**, with the rarest card going to the player in last place. Each player can hold a maximum of **2 cards** at a time. If you would earn a third card while already at the cap, you choose which card to discard.
 
-Cards are stored in your personal dock on [`ChartScreen`](file:///Users/jimmydla/Code/fizzbuzz/app/chart.tsx). A Wild Card can be played on the chart, including while players are tapping Ready to Spin, and again after the wheel lands, until the 5-second countdown starts. Playing one after the wheel replaces the landed mini-game, mode, and contestants. The countdown does not start until that play resolves and the selected contestants ready up.
+Cards are stored in your personal dock on [`ChartScreen`](file:///Users/jimmydla/Code/fizzbuzz/app/chart.tsx). A Wild Card can be played on the chart, including while players are tapping Ready to Spin, and again after the wheel lands, until the 5-second countdown starts. Playing one after the wheel replaces the landed mini-game and mode. Every connected player still plays. The countdown does not start until that play resolves and the contestants ready up.
 
 ```
 +------------------+-------------------------------------------------------+
@@ -183,8 +177,9 @@ Cards are stored in your personal dock on [`ChartScreen`](file:///Users/jimmydla
 | DOUBLE POINTS    | Multiplies your round victory reward from             |
 | (Amber)          | +3 points to +6 points.                               |
 |                  |                                                       |
-| WILD CARD        | Override the wheel completely. Pick the mini-game,    |
-| (Purple)         | the game mode, and the participating players.         |
+| WILD CARD        | Override the wheel completely. Pick the mini-game.    |
+| (Purple)         | With exactly 4 players and a 2v2 game, also pick BR   |
+|                  | or 2v2. Every connected player plays.                 |
 +------------------+-------------------------------------------------------+
 ```
 
@@ -203,14 +198,11 @@ The Shield card is FizzBuzz's most infamous social weapon: (full rules: [final_s
 - All connected players compete against each other simultaneously.
 - Only 1st place earns +3 points; every other player drinks.
 - High energy and maximum room engagement.
-
-### 1v1 Showdown
-- Two players are singled out by the wheel to duel.
-- The rest of the room acts as the cheering, jeering audience.
-- Winner claims bragging rights; loser drinks.
+- Used for 2, 3, or 5+ players, and for Hot Potato, Simon Says, and Perfection.
 
 ### 2v2 Team Clash
-- Players are randomly paired into two teams of two.
+- Available only when exactly 4 players are connected and the game supports 2v2.
+- Those four players are paired into two teams of two. Everyone connected plays.
 - Requires verbal communication and cooperative coordination (especially in Lumber Cut and team challenges).
 - Both members of the losing team take the drinking penalty.
 

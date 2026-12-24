@@ -10,7 +10,6 @@ import { HotPotatoUI } from "./games/HotPotatoUI";
 import { LumberCutUI } from "./games/LumberCutUI";
 import { MathProblemUI } from "./games/MathProblemUI";
 import { PerfectionUI } from "./games/PerfectionUI";
-import { RockPaperScissorsUI } from "./games/RockPaperScissorsUI";
 import { ScrabbleUI } from "./games/ScrabbleUI";
 import { ScreenPaintingUI } from "./games/ScreenPaintingUI";
 import { SimonSaysUI } from "./games/SimonSaysUI";
@@ -61,8 +60,6 @@ export function PracticeModal({
         return <LumberCutUI />;
       case "Trivia":
         return <TriviaUI />;
-      case "Rock Paper Scissors":
-        return <RockPaperScissorsUI />;
       case "Cyclone":
         return <CycloneUI />;
       case "Balloon Inflate":

@@ -35,8 +35,8 @@ function assertDeepEqual(actual: unknown, expected: unknown, label: string): voi
 /** DEV MODE payloads and the silent-server warning. Run via `npm test`. */
 export function runDevMenuTests(): void {
   assertDeepEqual(
-    devStartWheelMessage("1v1", "Tapping Race", ["host", "guest"]),
-    { type: "1v1", category: "Tapping Race", selectedPlayers: ["host", "guest"] },
+    devStartWheelMessage("BR", "Tapping Race", ["host", "guest"]),
+    { type: "BR", category: "Tapping Race", selectedPlayers: ["host", "guest"] },
     "force start payload",
   );
   assertDeepEqual(

@@ -7,7 +7,7 @@ import { visibleRoundNumber } from "./rounds";
 
 /**
  * Fields that decide the mode label for the round on screen.
- * `currentGameType` can still say "1v1" or "2v2" on the chart before a
+ * `currentGameType` can still say "2v2" or "BR" on the chart before a
  * betting round, because the server does not clear it until the wheel starts.
  */
 export interface GameTypeSource {
@@ -67,7 +67,7 @@ export function roundIsBetting(source: GameTypeSource): boolean {
 /**
  * Mode label for the round on screen.
  * A betting round is always "BATTLE ROYALE". Any other round keeps the short code
- * the server stored (`1v1`, `2v2`, or `BR`).
+ * the server stored (`2v2` or `BR`).
  */
 export function displayedGameType(source: GameTypeSource): string {
   return displayMode(source.currentGameType, roundIsBetting(source));

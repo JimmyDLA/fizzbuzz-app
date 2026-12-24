@@ -111,7 +111,8 @@ export const SPECIALTY_CARDS: Record<SpecialtyCardType, SpecialtyCardConfig> = {
     hexColor: "#AE48FC",
     iconName: "cards-playing-outline",
     iconFamily: "MaterialCommunityIcons",
-    description: "HAND-PICK THE NEXT MINIGAME, GAME MODE, AND PLAYERS",
+    description:
+      "HAND-PICK THE NEXT MINIGAME. WITH 4 PLAYERS AND A 2V2 GAME, ALSO PICK BR OR 2V2. EVERY CONNECTED PLAYER PLAYS",
     phaseText: "Match Setup Phase",
     activationHint:
       "Play it on the chart, or after the wheel lands, until the countdown starts.",

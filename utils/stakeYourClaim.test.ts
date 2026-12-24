@@ -611,7 +611,7 @@ export function runStakeYourClaimTests(): void {
 
   assert(MINI_GAME_CATEGORIES.includes(STAKE_YOUR_CLAIM), "wheel pool includes Stake Your Claim");
   assertEqual(MINI_GAME_SCREEN[STAKE_YOUR_CLAIM], "StakeYourClaimUI", "registry screen");
-  assertEqual(categoryAllowsMode(STAKE_YOUR_CLAIM, "1v1"), true, "1v1 is legal");
+  assertEqual(categoryAllowsMode(STAKE_YOUR_CLAIM, "1v1"), false, "1v1 is not a mode");
   assertEqual(categoryAllowsMode(STAKE_YOUR_CLAIM, "2v2"), true, "2v2 is legal");
   assertEqual(categoryAllowsMode(STAKE_YOUR_CLAIM, "BR"), true, "BR is legal");
   assertEqual(EXCLUDED_2V2_CATEGORIES.includes(STAKE_YOUR_CLAIM), false, "2v2 is not excluded");

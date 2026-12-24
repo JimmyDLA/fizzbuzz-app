@@ -192,7 +192,7 @@ flowchart TD
 
 ### Monetization Channels
 1. **The Free Tier (Core Experience):**
-   * Access to 4 out of 12 mini-games (e.g., Tapping Race, Rock Paper Scissors, Simon Says, Math Problem).
+   * Access to 4 out of 12 mini-games (e.g., Tapping Race, Simon Says, Math Problem, Trivia).
    * Up to 5 players per room.
    * Moderate, non-intrusive banner ads displayed *only* in the lobby (removed permanently for all players if the host is a premium user).
 2. **Expansion Game Packs ($2.99 each - One-time Purchase):**
