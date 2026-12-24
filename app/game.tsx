@@ -852,7 +852,7 @@ export default function GameScreen() {
           </View>
         )}
 
-        <CardDock key={clientMatchGeneration} />
+        <CardDock key={clientMatchGeneration} surface="game" />
         <CardAwardPopup />
         <CardAnnouncementPopup />
       </SafeAreaView>

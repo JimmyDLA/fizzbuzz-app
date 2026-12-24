@@ -1157,7 +1157,11 @@ export default function ChartScreen() {
         onDrawNew={drawRandomSpecialtyCard}
       />
 
-      <CardDock key={clientMatchGeneration} />
+      <CardDock
+        key={clientMatchGeneration}
+        surface="chart"
+        reserveDevControls={Boolean(__DEV__ && !onlineMatch && myPlayer?.isHost)}
+      />
       <CardAwardPopup />
       <CardAnnouncementPopup />
     </View>
