@@ -190,7 +190,7 @@ export function AgeGateModal() {
           <ModeCard
             title="PARTY MODE"
             iconName="party-popper"
-            description="ALL AGES & SOBER FRIENDLY. Games, trivia, and group fun!"
+            description="ALL AGES. Games, trivia, and group fun!"
             bgColorClass="bg-cyan-300"
             onPress={handleSelectPartyMode}
             className="mb-6"

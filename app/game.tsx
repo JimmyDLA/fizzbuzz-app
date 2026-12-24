@@ -77,8 +77,9 @@ export default function GameScreen() {
     matchLengthSupported,
     clientMatchGeneration,
     matchKind,
+    gameMode,
   } = useSelector((state: any) => state.lobby);
-  const alcoholPenaltyArt = showsAlcoholPenaltyArt(matchKind);
+  const alcoholPenaltyArt = showsAlcoholPenaltyArt(matchKind, gameMode);
   const modeLabel = useSelector(selectDisplayedGameType);
   const bettingOnScreen = useSelector(selectRoundIsBetting);
 
@@ -713,7 +714,7 @@ export default function GameScreen() {
                       SHIELD TARGET
                     </Text>
                     <Text className="text-zinc-500 font-bold text-xs uppercase text-center mb-4">
-                      {shieldTargetPrompt(matchKind)}
+                      {shieldTargetPrompt(matchKind, gameMode)}
                     </Text>
 
                     <View className="w-full gap-2 mb-4">
@@ -735,7 +736,7 @@ export default function GameScreen() {
                             activeOpacity={0.8}
                           >
                             <Text className="text-white font-black text-sm uppercase">
-                              PASS {passPenaltyPhrase(drinksToPass, matchKind)} TO {visibleName(p)}
+                              PASS {passPenaltyPhrase(drinksToPass, matchKind, gameMode)} TO {visibleName(p)}
                             </Text>
                           </TouchableOpacity>
                         ))}
@@ -767,12 +768,12 @@ export default function GameScreen() {
                       <Text
                         className={`font-black text-3xl uppercase tracking-widest text-center ${isDark ? "text-rose-400" : "text-black"}`}
                       >
-                        {resolutionHeadline(matchKind)}
+                        {resolutionHeadline(matchKind, gameMode)}
                       </Text>
                       {myDrinkCount > 1 && (
                         <View className="bg-amber-400 border-2 border-black px-3 py-0.5 rounded-full mt-1.5 shadow-[2px_2px_0px_0px_#000]">
                           <Text className="text-black font-black text-xs uppercase tracking-wider text-center">
-                            {stackedPenaltyLabel(myDrinkCount, matchKind)}
+                            {stackedPenaltyLabel(myDrinkCount, matchKind, gameMode)}
                           </Text>
                         </View>
                       )}
@@ -818,7 +819,7 @@ export default function GameScreen() {
                       </View>
                     </View>
 
-                    {/* Lottie Beer Can Animation — party / drinking only */}
+                    {/* Lottie Beer Can Animation — Drinking Mode only */}
                     {alcoholPenaltyArt ? (
                       <View pointerEvents="none">
                         <LottieView

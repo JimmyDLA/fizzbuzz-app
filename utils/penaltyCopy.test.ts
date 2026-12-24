@@ -17,51 +17,164 @@ function assertEqual(actual: unknown, expected: unknown, label: string): void {
   }
 }
 
-/** Online Mode Guideline 1.4.3 copy. Run with `npx tsx utils/penaltyCopy.test.ts`. */
+function assertNoAlcoholCopy(value: string, label: string): void {
+  const upper = value.toUpperCase();
+  if (upper.includes("DRINK") || upper.includes("BEER") || upper.includes("SOBER")) {
+    throw new Error(`${label}: party copy still has alcohol wording: ${value}`);
+  }
+}
+
+/** Party, Drinking, and Online penalty copy. Run with `npx tsx utils/penaltyCopy.test.ts`. */
 export function runPenaltyCopyTests(): void {
   assertEqual(usesOnlinePenaltyCopy("online"), true, "online uses penalty copy");
-  assertEqual(usesOnlinePenaltyCopy("party"), false, "party keeps drink copy");
-  assertEqual(usesOnlinePenaltyCopy(null), false, "unset match kind keeps drink copy");
+  assertEqual(usesOnlinePenaltyCopy("party"), false, "local party match is not online");
+  assertEqual(usesOnlinePenaltyCopy(null), false, "unset match kind is not online");
 
-  assertEqual(resolutionHeadline("online"), "PENALTY!", "online resolution headline");
-  assertEqual(resolutionHeadline("party"), "DRINK UP!", "party resolution headline stays");
-
-  assertEqual(stackedPenaltyLabel(3, "online"), "3X PENALTY", "online stacked penalty");
-  assertEqual(stackedPenaltyLabel(3, "party"), "3X DRINKS PENALTY", "party stacked drinks");
-
-  assertEqual(passPenaltyPhrase(1, "online"), "PENALTY", "online single pass");
-  assertEqual(passPenaltyPhrase(3, "online"), "3X PENALTY", "online stacked pass");
-  assertEqual(passPenaltyPhrase(1, "party"), "DRINK", "party single pass");
-  assertEqual(passPenaltyPhrase(3, "party"), "3X DRINKS", "party stacked pass");
-
+  // Party Mode — Sips copy, no alcohol art
+  assertEqual(resolutionHeadline("party", "party"), "SIP UP!", "party resolution headline");
   assertEqual(
-    shieldTargetPrompt("online"),
-    "Select a player to receive your penalty:",
-    "online shield prompt",
+    stackedPenaltyLabel(1, "party", "party"),
+    "TAKE 1 SIP OF WATER!",
+    "party stacked sip singular",
   );
   assertEqual(
-    shieldUnavailableReason("online"),
-    "Only playable when receiving a penalty",
-    "online shield lock reason",
+    stackedPenaltyLabel(3, "party", "party"),
+    "TAKE 3 SIPS OF WATER!",
+    "party stacked sips plural",
+  );
+  assertEqual(passPenaltyPhrase(1, "party", "party"), "SIP", "party single pass");
+  assertEqual(passPenaltyPhrase(3, "party", "party"), "3X SIPS", "party stacked pass");
+  assertEqual(
+    shieldTargetPrompt("party", "party"),
+    "Select a player to receive your sip penalty:",
+    "party shield prompt",
   );
   assertEqual(
-    shieldCardDescription("online"),
-    "NEGATE YOUR PENALTY AND PASS IT TO ANOTHER PLAYER",
-    "online shield description",
+    shieldUnavailableReason("party", "party"),
+    "Only playable when receiving a sip penalty",
+    "party shield lock reason",
   );
   assertEqual(
-    shieldActivationHint("online"),
-    "Activate when receiving a penalty.",
-    "online shield hint",
+    shieldCardDescription("party", "party"),
+    "NEGATE YOUR SIP PENALTY AND PASS IT TO ANOTHER PLAYER",
+    "party shield description",
   );
   assertEqual(
-    shieldCardDescription("party").includes("DRINK"),
+    shieldActivationHint("party", "party"),
+    "Activate when receiving a sip penalty.",
+    "party shield hint",
+  );
+  assertEqual(
+    showsAlcoholPenaltyArt("party", "party"),
+    false,
+    "party hides beer art and sound",
+  );
+  assertNoAlcoholCopy(resolutionHeadline("party", "party"), "party headline");
+  assertNoAlcoholCopy(stackedPenaltyLabel(1, "party", "party"), "party stacked 1");
+  assertNoAlcoholCopy(stackedPenaltyLabel(3, "party", "party"), "party stacked 3");
+  assertNoAlcoholCopy(passPenaltyPhrase(1, "party", "party"), "party pass 1");
+  assertNoAlcoholCopy(passPenaltyPhrase(3, "party", "party"), "party pass 3");
+  assertNoAlcoholCopy(shieldTargetPrompt("party", "party"), "party shield prompt");
+  assertNoAlcoholCopy(shieldUnavailableReason("party", "party"), "party shield lock");
+  assertNoAlcoholCopy(shieldCardDescription("party", "party"), "party shield description");
+  assertNoAlcoholCopy(shieldActivationHint("party", "party"), "party shield hint");
+
+  // Unset gameMode is treated as Party Mode so match UI stays alcohol-free.
+  assertEqual(resolutionHeadline("party", null), "SIP UP!", "null gameMode uses sips headline");
+  assertEqual(
+    showsAlcoholPenaltyArt("party", null),
+    false,
+    "null gameMode hides beer art and sound",
+  );
+
+  // Drinking Mode — existing drink copy and beer art
+  assertEqual(
+    resolutionHeadline("party", "drinking"),
+    "DRINK UP!",
+    "drinking resolution headline",
+  );
+  assertEqual(
+    stackedPenaltyLabel(3, "party", "drinking"),
+    "3X DRINKS PENALTY",
+    "drinking stacked drinks",
+  );
+  assertEqual(passPenaltyPhrase(1, "party", "drinking"), "DRINK", "drinking single pass");
+  assertEqual(passPenaltyPhrase(3, "party", "drinking"), "3X DRINKS", "drinking stacked pass");
+  assertEqual(
+    shieldTargetPrompt("party", "drinking"),
+    "Select a player to receive your drink penalty:",
+    "drinking shield prompt",
+  );
+  assertEqual(
+    shieldUnavailableReason("party", "drinking"),
+    "Only playable when receiving a drink penalty",
+    "drinking shield lock reason",
+  );
+  assertEqual(
+    shieldCardDescription("party", "drinking"),
+    "NEGATE YOUR DRINK PENALTY AND PASS IT TO ANOTHER PLAYER",
+    "drinking shield description",
+  );
+  assertEqual(
+    shieldActivationHint("party", "drinking"),
+    "Activate when receiving a drink penalty.",
+    "drinking shield hint",
+  );
+  assertEqual(
+    showsAlcoholPenaltyArt("party", "drinking"),
     true,
-    "party shield description still mentions drink",
+    "drinking keeps beer art and sound",
   );
 
-  assertEqual(showsAlcoholPenaltyArt("online"), false, "online hides beer art and sound");
-  assertEqual(showsAlcoholPenaltyArt("party"), true, "party keeps beer art and sound");
+  // Online Mode — penalty copy regardless of gameMode
+  for (const gameMode of ["party", "drinking", null] as const) {
+    assertEqual(
+      resolutionHeadline("online", gameMode),
+      "PENALTY!",
+      `online resolution headline (${String(gameMode)})`,
+    );
+    assertEqual(
+      stackedPenaltyLabel(3, "online", gameMode),
+      "3X PENALTY",
+      `online stacked penalty (${String(gameMode)})`,
+    );
+    assertEqual(
+      passPenaltyPhrase(1, "online", gameMode),
+      "PENALTY",
+      `online single pass (${String(gameMode)})`,
+    );
+    assertEqual(
+      passPenaltyPhrase(3, "online", gameMode),
+      "3X PENALTY",
+      `online stacked pass (${String(gameMode)})`,
+    );
+    assertEqual(
+      shieldTargetPrompt("online", gameMode),
+      "Select a player to receive your penalty:",
+      `online shield prompt (${String(gameMode)})`,
+    );
+    assertEqual(
+      shieldUnavailableReason("online", gameMode),
+      "Only playable when receiving a penalty",
+      `online shield lock reason (${String(gameMode)})`,
+    );
+    assertEqual(
+      shieldCardDescription("online", gameMode),
+      "NEGATE YOUR PENALTY AND PASS IT TO ANOTHER PLAYER",
+      `online shield description (${String(gameMode)})`,
+    );
+    assertEqual(
+      shieldActivationHint("online", gameMode),
+      "Activate when receiving a penalty.",
+      `online shield hint (${String(gameMode)})`,
+    );
+    assertEqual(
+      showsAlcoholPenaltyArt("online", gameMode),
+      false,
+      `online hides beer art and sound (${String(gameMode)})`,
+    );
+  }
+
   assertEqual(ONLINE_STATS_PENALTY_LABEL, "PENALTIES", "online stats label is penalties");
 }
 

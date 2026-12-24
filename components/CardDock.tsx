@@ -95,6 +95,7 @@ export function CardDock({
     roundCount,
     wheelLanded,
     matchKind,
+    gameMode,
     theme,
   } = useSelector((state: RootState) => state.lobby);
   const isBettingRound = useSelector(selectRoundIsBetting);
@@ -428,7 +429,7 @@ export function CardDock({
       return {
         playable: false,
         locked: false,
-        reason: shieldUnavailableReason(matchKind),
+        reason: shieldUnavailableReason(matchKind, gameMode),
       };
     }
 
@@ -770,7 +771,7 @@ export function CardDock({
                 </Text>
                 <Text className="text-zinc-300 font-bold text-xs text-center uppercase">
                   {getCardConfig(selectedCardId).id === "shield"
-                    ? shieldActivationHint(matchKind)
+                    ? shieldActivationHint(matchKind, gameMode)
                     : getCardConfig(selectedCardId).activationHint}
                 </Text>
               </View>
@@ -996,7 +997,7 @@ export function CardDock({
               SHIELD ACTIVATED
             </Text>
             <Text className="text-zinc-400 font-bold text-xs uppercase text-center mb-4">
-              {shieldTargetPrompt(matchKind)}
+              {shieldTargetPrompt(matchKind, gameMode)}
             </Text>
 
             <View className="w-full gap-2 mb-6">
@@ -1009,7 +1010,7 @@ export function CardDock({
                     className="w-full bg-pink-500/20 border-2 border-pink-500 py-3 rounded-2xl items-center"
                   >
                     <Text className="text-pink-300 font-black text-sm uppercase">
-                      PASS {passPenaltyPhrase(drinksToPass, matchKind)} TO {p.name}
+                      PASS {passPenaltyPhrase(drinksToPass, matchKind, gameMode)} TO {p.name}
                     </Text>
                   </TouchableOpacity>
                 ))}
