@@ -44,15 +44,15 @@ const TWO_V_TWO_GAMES = [
   "Trivia",
   "Cyclone",
   "Balloon Inflate",
+  "Simon Says",
   "Scrabble",
+  "Screen Painting",
   STAKE_YOUR_CLAIM,
 ] as const;
 
 const BR_ONLY_GAMES = [
   "Hot Potato",
-  "Simon Says",
   "Perfection",
-  "Screen Painting",
 ] as const;
 
 /** Catalog, Wild Card, and DEV MODE mode rules. Run via `npm test`. */
@@ -95,9 +95,11 @@ export function runMiniGameCatalogTests(): void {
   }
   assertEqual(
     categorySupports2v2("Screen Painting"),
-    false,
-    "Screen Painting is BR-only, matching the server",
+    true,
+    "Screen Painting supports 2v2",
   );
+  assertEqual(categorySupports2v2("Simon Says"), true, "Simon Says supports 2v2");
+  assertEqual(TWO_V_TWO_GAMES.length, 10, "ten games support 2v2");
 
   assertDeepEqual(
     selectableMatchModes(4, "Tapping Race"),
@@ -106,8 +108,8 @@ export function runMiniGameCatalogTests(): void {
   );
   assertDeepEqual(
     selectableMatchModes(4, "Screen Painting"),
-    ["BR"],
-    "4 players still play Screen Painting as BR",
+    ["2v2", "BR"],
+    "4 players can play Screen Painting as 2v2",
   );
   assertDeepEqual(
     selectableMatchModes(4, "Hot Potato"),
@@ -120,8 +122,8 @@ export function runMiniGameCatalogTests(): void {
   assertDeepEqual(selectableMatchModes(6, "Lumber Cut"), ["BR"], "6 players are BR only");
   assertDeepEqual(
     selectableMatchModes(4, "Simon Says"),
-    ["BR"],
-    "Simon Says stays BR even with 4 players",
+    ["2v2", "BR"],
+    "Simon Says offers 2v2 with 4 players",
   );
   assertDeepEqual(
     selectableMatchModes(4, "Perfection"),
@@ -130,8 +132,8 @@ export function runMiniGameCatalogTests(): void {
   );
   assertEqual(
     resolveMatchMode("2v2", 4, "Screen Painting"),
-    "BR",
-    "Screen Painting falls back to BR",
+    "2v2",
+    "Screen Painting keeps a legal 2v2 request",
   );
 
   assertEqual(resolveMatchMode("2v2", 4, "Tapping Race"), "2v2", "legal 2v2 is kept");
@@ -211,9 +213,20 @@ export function runMiniGameCatalogTests(): void {
     catalogSource.includes('"Screen Painting"'),
     "catalog still lists Screen Painting",
   );
-  assert(
+  assertEqual(
     EXCLUDED_2V2_CATEGORIES.includes("Screen Painting"),
-    "catalog excludes Screen Painting from 2v2",
+    false,
+    "catalog allows Screen Painting in 2v2",
+  );
+  assertEqual(
+    EXCLUDED_2V2_CATEGORIES.includes("Simon Says"),
+    false,
+    "catalog allows Simon Says in 2v2",
+  );
+  assertDeepEqual(
+    [...EXCLUDED_2V2_CATEGORIES],
+    ["Perfection", "Hot Potato"],
+    "only Hot Potato and Perfection stay excluded from 2v2",
   );
   assert(
     cardDockSource.includes("EXCLUDED_2V2_CATEGORIES"),

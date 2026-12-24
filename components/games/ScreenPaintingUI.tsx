@@ -14,6 +14,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import { findLocalPlayer } from "../../utils/localPlayer";
+import { screenPaintControlsLocked } from "../../utils/screenPainting";
 import {
   playPaintSplat1Sound,
   playPaintSplat2Sound,
@@ -38,7 +39,7 @@ const COLORS = [
 
 export function ScreenPaintingUI() {
   const insets = useSafeAreaInsets();
-  const { players, playerName, sessionId } = useSelector((state: any) => state.lobby);
+  const { players, playerName, sessionId, currentGameType } = useSelector((state: any) => state.lobby);
   const myPlayer = findLocalPlayer(players as any[], sessionId, playerName);
   const theme = useSelector((state: any) => state.lobby.theme) || "light";
   const isDark = theme === "dark";
@@ -116,6 +117,16 @@ export function ScreenPaintingUI() {
 
   const myColor = COLORS[gameData.colorIndex ?? 0] ?? COLORS[0];
   const activeStrokeWidth = isTurbo ? 90 : 60; // 1.5x stroke width for Turbo
+  const paintLocked = screenPaintControlsLocked({
+    mode: currentGameType,
+    playerId: myPlayer?.id,
+    localFinished: isFinished.current,
+    coverage: currentCoverage,
+    gameFinished: gameData.finished,
+    matchFinished: gameData.matchFinished,
+    finishedPlayerIds: gameData.finishedPlayerIds,
+    timeoutWinners: gameData.timeoutWinners,
+  });
 
   // Layout calculations considering SafeArea and actual view dimensions dynamically
   const canvasWidth = dimensions.width || SCREEN_WIDTH;
@@ -125,7 +136,7 @@ export function ScreenPaintingUI() {
   const checkCoverage = useCallback(
     (pathsToDraw: SkPath[]) => {
       if (
-        isFinished.current ||
+        paintLocked ||
         dimensions.width === 0 ||
         dimensions.height === 0
       )
@@ -205,14 +216,14 @@ export function ScreenPaintingUI() {
         console.warn("Coverage check failed:", e);
       }
     },
-    [dimensions, canvasWidth, canvasHeight, myColor],
+    [dimensions, canvasWidth, canvasHeight, myColor, paintLocked],
   );
 
   const pan = Gesture.Pan()
     .runOnJS(true)
     .minDistance(0)
     .onStart((e) => {
-      if (isFinished.current || gameData.finished) return;
+      if (paintLocked) return;
       const builder = Skia.PathBuilder.Make();
       builder.moveTo(e.x, e.y);
       currentBuilder.current = builder;
@@ -220,7 +231,7 @@ export function ScreenPaintingUI() {
       updatePaths((prev) => [...prev, initialPath]);
     })
     .onUpdate((e) => {
-      if (isFinished.current || gameData.finished || !currentBuilder.current)
+      if (paintLocked || !currentBuilder.current)
         return;
       currentBuilder.current.lineTo(e.x, e.y);
       const updatedPath = currentBuilder.current.build();
@@ -244,7 +255,7 @@ export function ScreenPaintingUI() {
       }
     })
     .onEnd(() => {
-      if (isFinished.current || gameData.finished) return;
+      if (paintLocked) return;
       if (currentBuilder.current) {
         const finalPath = currentBuilder.current.detach();
         currentBuilder.current = null;

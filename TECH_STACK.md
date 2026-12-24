@@ -167,12 +167,14 @@ Active mini-games include:
 4. **Hot Potato**: Random potato assignment with pass mechanics and explosive end timers.
 5. **Lumber Cut**: Cooperative 2-player saw rhythm mechanics for 2v2 and solo cutting for BR.
 6. **Cyclone**: Arcade timing challenge measuring distance from the bullseye.
-7. **Balloon Inflate**: Reach 100% to win, with air leak decay.
-8. **Simon Says**: Sequence memorization with progressive speed curves and elimination rules.
+7. **Balloon Inflate**: Reach 100% to win, with air leak decay. Battle Royale ends on the first pop. 2v2 uses both-finish rules: a popped balloon stays done while the teammate keeps pumping, and both winning teammates are crowned.
+8. **Simon Says**: Sequence memorization with progressive speed curves and elimination rules. Battle Royale, and 2v2 when exactly 4 players are connected.
 9. **Scrabble**: Anagram and word assembly validated against `an-array-of-english-words` (`^2.0.0`).
-10. **Screen Painting**: Canvas coverage competition with real-time percentage thresholds. Battle Royale only; it has no team scoring.
-11. **Perfection**: Drag-and-drop geometric shape matching against board cutouts.
+10. **Screen Painting**: Canvas coverage competition with real-time percentage thresholds. Battle Royale ends when the first canvas finishes. 2v2 uses both-finish rules and team scoring. Available in 2v2 when exactly 4 players are connected.
+11. **Perfection**: Drag-and-drop geometric shape matching against board cutouts. Battle Royale only.
 12. **Stake Your Claim**: Four rounds on an 8×12 territory grid. Claim one section; larger sections pay 5, 3, 2, then 1, and a shared claim pays in full. The reveal lasts 5 seconds. Battle Royale, and 2v2 when exactly 4 players are connected.
+
+2v2 `lastGameResult` payloads include `mode: "2v2"` and a `teams` array. The results screen then shows one team card per team, both teammates, a single team score, and a WINNER badge. Battle Royale keeps the per-player leaderboard and timeline.
 
 ### 3.4 Specialty Card Engine
 
