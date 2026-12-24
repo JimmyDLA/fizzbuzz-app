@@ -29,7 +29,7 @@ export function runRoundSurfaceTests(): void {
   assertEqual(
     seatRole(SIT_OUT, CONTESTANTS),
     "sitting-out",
-    "Daniela sits out the Stake Your Claim duel",
+    "Daniela sits out the Stake Your Claim round",
   );
   assertEqual(
     seatRole("jimmydla90", CONTESTANTS),

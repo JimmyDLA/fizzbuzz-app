@@ -3,6 +3,14 @@
  * tools are off; a disabled server drops the message and sends nothing back.
  */
 
+import {
+  connectedPlayerIds,
+  everyonePlaysRoster,
+  resolveMatchMode,
+  selectableMatchModes,
+  type MatchMode,
+} from "./miniGameCatalog";
+
 export const DEV_START_WHEEL = "dev_start_wheel";
 export const DEV_AWARD_CARD = "dev_award_card";
 /** `room.send(DEV_FORCE_BETTING)` — the server takes no payload. */
@@ -40,6 +48,33 @@ export function devStartWheelMessage(
   selectedPlayers: readonly string[],
 ): DevStartWheelPayload {
   return { type, category, selectedPlayers: [...selectedPlayers] };
+}
+
+/**
+ * DEV MODE mode buttons. 2v2 is offered only with exactly 4 connected
+ * players and a 2v2-capable game. Screen Painting, Hot Potato, Simon Says,
+ * and Perfection stay Battle Royale.
+ */
+export function devMenuModeOptions(
+  connectedCount: number,
+  category: string,
+): MatchMode[] {
+  return selectableMatchModes(connectedCount, category);
+}
+
+export function resolveDevMenuMode(
+  requested: string,
+  connectedCount: number,
+  category: string,
+): MatchMode {
+  return resolveMatchMode(requested, connectedCount, category);
+}
+
+/** DEV MODE always seats every connected player. */
+export function devMenuRoster(
+  players: readonly { id: string; isConnected?: boolean }[],
+): string[] {
+  return everyonePlaysRoster(connectedPlayerIds(players));
 }
 
 /** Same object `room.send("dev_award_card", …)` puts on the wire. */

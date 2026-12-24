@@ -46,6 +46,9 @@ import {
 } from "../utils/chartCoins";
 import {
   DEV_FORCE_BETTING,
+  devMenuModeOptions,
+  devMenuRoster,
+  resolveDevMenuMode,
   subscribeDevCommandNotice,
   type DevCommandNotice,
 } from "../utils/devMenu";
@@ -58,7 +61,7 @@ import {
   stopSpinSound,
 } from "../utils/sound";
 
-const TYPES = ["1v1", "2v2", "BR"];
+const TYPES = ["2v2", "BR"];
 const CATS = wheelCategories(isExpoGo);
 
 const DEV_SPECIALTY_CARDS = [
@@ -203,9 +206,8 @@ export default function ChartScreen() {
 
   // Dev Modal State
   const [showDevModal, setShowDevModal] = useState(false);
-  const [devType, setDevType] = useState(TYPES[0]);
+  const [devType, setDevType] = useState("BR");
   const [devCategory, setDevCategory] = useState(CATS[0]);
-  const [devPlayers, setDevPlayers] = useState<string[]>([]);
   const [devAwardTargetPlayer, setDevAwardTargetPlayer] = useState<string>("");
   const [devNotice, setDevNotice] = useState<DevCommandNotice | null>(null);
 
@@ -253,9 +255,7 @@ export default function ChartScreen() {
       const bettingSpin = bettingOnScreenRef.current;
       let requiredCount = playersRef.current.length;
       if (!bettingSpin) {
-        requiredCount = 2;
         const type = currentGameTypeRef.current;
-        if (type === "1v1") requiredCount = 2;
         if (type === "2v2") requiredCount = 4;
         if (type === "BR") requiredCount = playersRef.current.length;
       }
@@ -348,13 +348,15 @@ export default function ChartScreen() {
     );
   };
 
+  const devRoster = devMenuRoster(players);
+  const devConnectedCount = devRoster.length;
+  const devModeOptions = devMenuModeOptions(devConnectedCount, devCategory);
+  const resolvedDevType = resolveDevMenuMode(devType, devConnectedCount, devCategory);
+
   const openDevModal = () => {
-    const initialType = TYPES[0];
-    setDevType(initialType);
-    setDevCategory(CATS[0]);
-    // Pre-select players so host does not have to manually click each player every time
-    const defaultPlayers = players.map((p: any) => p.id).slice(0, 2);
-    setDevPlayers(defaultPlayers);
+    const openingCategory = CATS[0];
+    setDevCategory(openingCategory);
+    setDevType(resolveDevMenuMode("BR", devConnectedCount, openingCategory));
     setDevAwardTargetPlayer(myPlayer?.id || players[0]?.id || "");
     setDevNotice(null);
     setShowDevModal(true);
@@ -374,81 +376,34 @@ export default function ChartScreen() {
     colyseusService.sendDevAwardCard(targetId, cardId);
   };
 
-  const toggleDevPlayer = (id: string) => {
-    if (devPlayers.includes(id)) {
-      setDevPlayers(devPlayers.filter((p) => p !== id));
-    } else {
-      setDevPlayers([...devPlayers, id]);
-    }
-  };
-
   const handleDevCategoryChange = (c: string) => {
     setDevCategory(c);
-    // Enforce 1v1 for RPS
-    if (c === "Rock Paper Scissors") {
-      setDevType("1v1");
-      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
-    }
-    // Enforce no 2v2 for Hot Potato
-    if (c === "Hot Potato" && devType === "2v2") {
-      setDevType("1v1");
-      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
-    }
-    if (c === "Screen Painting" && devType === "2v2") {
-      setDevType("BR");
-      setDevPlayers(players.map((p: any) => p.id));
-    }
+    setDevType(resolveDevMenuMode(devType, devConnectedCount, c));
   };
 
   const handleDevTypeChange = (t: string) => {
-    if (devCategory === "Rock Paper Scissors" && t !== "1v1") {
-      return; // RPS is strictly 1v1
-    }
-    if (devCategory === "Screen Painting" && t === "2v2") {
-      return; // Screen Painting is 1v1 or BR
-    }
-    if (devCategory === "Hot Potato" && t === "2v2") {
-      return; // Hot Potato doesn't do 2v2
+    if (!devModeOptions.includes(t as "2v2" | "BR")) {
+      return;
     }
     setDevType(t);
-    if (t === "BR") {
-      setDevPlayers(players.map((p: any) => p.id));
-    } else if (t === "2v2") {
-      setDevPlayers(players.map((p: any) => p.id).slice(0, 4));
-    } else if (t === "1v1") {
-      setDevPlayers(players.map((p: any) => p.id).slice(0, 2));
-    }
   };
 
   const handleDevStart = () => {
-    let finalPlayers = [...devPlayers];
-    if (finalPlayers.length === 0) {
-      if (devType === "BR") {
-        finalPlayers = players.map((p: any) => p.id);
-      } else if (devType === "2v2") {
-        finalPlayers = players.map((p: any) => p.id).slice(0, 4);
-      } else {
-        finalPlayers = players.map((p: any) => p.id).slice(0, 2);
-      }
-    }
-
     const isValid =
-      players.length <= 1
-        ? finalPlayers.length >= 1
-        : devType === "1v1"
-          ? finalPlayers.length === 2
-          : devType === "2v2"
-            ? finalPlayers.length === 4
-            : finalPlayers.length >= 2;
+      devConnectedCount <= 1
+        ? devConnectedCount >= 1
+        : resolvedDevType === "2v2"
+          ? devConnectedCount === 4
+          : devConnectedCount >= 2;
 
     if (!isValid) {
       Alert.alert(
         "Invalid Selection",
-        `Expected ${devType === "1v1" ? 2 : devType === "2v2" ? 4 : "2+"} players for this mode!`,
+        `Expected ${resolvedDevType === "2v2" ? 4 : "2+"} connected players for this mode!`,
       );
       return;
     }
-    colyseusService.sendDevStart(devType, devCategory, finalPlayers);
+    colyseusService.sendDevStart(resolvedDevType, devCategory, devRoster);
     setShowDevModal(false);
   };
 
@@ -1008,28 +963,23 @@ export default function ChartScreen() {
                 GAME TYPE
               </Text>
               <View className="flex-row gap-2 mb-6">
-                {TYPES.map((t) => {
-                  const isBlocked =
-                    (devCategory === "Rock Paper Scissors" && t !== "1v1") ||
-                    (devCategory === "Hot Potato" && t === "2v2");
-                  return (
-                    <Pressable
-                      key={t}
-                      onPress={() => handleDevTypeChange(t)}
-                      style={{
-                        borderWidth: 3,
-                        borderColor: "#000000",
-                        height: 48,
-                        borderRadius: 14,
-                        justifyContent: "center",
-                        alignItems: "center",
-                      }}
-                      className={`flex-1 ${devType === t ? "bg-cyan-300" : "bg-white"} ${isBlocked ? "opacity-35" : ""}`}
-                    >
-                      <Text className="font-black text-black text-lg">{t}</Text>
-                    </Pressable>
-                  );
-                })}
+                {devModeOptions.map((t) => (
+                  <Pressable
+                    key={t}
+                    onPress={() => handleDevTypeChange(t)}
+                    style={{
+                      borderWidth: 3,
+                      borderColor: "#000000",
+                      height: 48,
+                      borderRadius: 14,
+                      justifyContent: "center",
+                      alignItems: "center",
+                    }}
+                    className={`flex-1 ${resolvedDevType === t ? "bg-cyan-300" : "bg-white"}`}
+                  >
+                    <Text className="font-black text-black text-lg">{t}</Text>
+                  </Pressable>
+                ))}
               </View>
 
               <Text className="text-white font-black opacity-80 text-xl tracking-widest mb-3 ml-2">
@@ -1060,30 +1010,12 @@ export default function ChartScreen() {
               </View>
 
               <Text className="text-white font-black opacity-80 text-xl tracking-widest mb-3 ml-2">
-                PLAYERS ({devPlayers.length} SELECTED)
+                PLAYERS ({devRoster.length} CONNECTED)
               </Text>
-              <View className="flex-row flex-wrap gap-3 mb-8">
-                {players.map((p: any) => {
-                  const isSelected = devPlayers.includes(p.id);
-                  return (
-                    <Pressable
-                      key={p.id}
-                      onPress={() => toggleDevPlayer(p.id)}
-                      style={{
-                        borderWidth: 3,
-                        borderColor: "#000000",
-                        borderRadius: 20,
-                        paddingHorizontal: 16,
-                        paddingVertical: 8,
-                      }}
-                      className={isSelected ? "bg-emerald-400" : "bg-white"}
-                    >
-                      <Text className="font-black text-black text-sm">
-                        {p.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+              <View className="mb-8 px-2">
+                <Text className="text-white font-bold text-sm">
+                  Every connected player plays. DEV MODE does not pick a partial roster.
+                </Text>
               </View>
 
               <View className="pt-4 gap-4 pb-12 pl-1">

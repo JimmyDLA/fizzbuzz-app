@@ -14,7 +14,7 @@ This document details the 5 finalized Specialty Cards for the FizzBuzz party gam
 | **2. Turbo**         | ⚡ Rare      | Next Minigame Phase     | All inputs and scores count as 1.5x. In Math and Trivia, Turbo gives +1 point instead. |
 | **3. Respin**        | 🔄 Common    | Wheel Selection Phase   | Skips the current minigame selection and forces a wheel respin.           |
 | **4. Double Points** | 🌟 Epic      | Next Minigame Phase     | If you win the next game, your earned score points are doubled (2x).      |
-| **5. Wild Card**     | 🃏 Legendary | Pre-Wheel / Match Setup | You choose the next minigame, the game mode, and the participating players. |
+| **5. Wild Card**     | 🃏 Legendary | Pre-Wheel / Match Setup | You choose the next minigame. With exactly 4 players and a 2v2 game, you can also choose BR or 2v2. Every connected player plays. |
 
 ---
 
@@ -71,4 +71,4 @@ This document details the 5 finalized Specialty Cards for the FizzBuzz party gam
 - **Rarity**: Legendary 🟡
 - **Activation Phase**: _Pre-Wheel / Match Setup Phase_
 - **Special Ability**:
-  - Ultimate lobby control: bypasses the wheel draw entirely, allowing you to hand-pick the exact minigame, choose the game mode, and manually select which players participate in the match!
+  - Ultimate lobby control: bypasses the wheel draw entirely, allowing you to hand-pick the exact minigame. With exactly 4 connected players and a 2v2-capable game, you can also choose Battle Royale or 2v2. Every connected player plays. There is no partial player picker.

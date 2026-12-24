@@ -25,6 +25,10 @@ import {
 import {
   EXCLUDED_2V2_CATEGORIES,
   MINI_GAME_CATEGORIES,
+  connectedPlayerIds,
+  everyonePlaysRoster,
+  resolveMatchMode,
+  selectableMatchModes,
 } from "../utils/miniGameCatalog";
 import { respinUseButton } from "../utils/respin";
 import { holderDrinksToPass } from "../utils/shieldPass";
@@ -40,13 +44,7 @@ import { SpecialtyCard } from "./SpecialtyCard";
 
 const ALL_CATEGORIES = MINI_GAME_CATEGORIES;
 
-const EXCLUDED_TURBO_GAMES = [
-  "Hot Potato",
-  "Rock Paper Scissors",
-  "Simon Says",
-];
-
-const GAME_TYPES = ["1v1", "2v2", "BR"];
+const EXCLUDED_TURBO_GAMES = ["Hot Potato", "Simon Says"];
 
 export function CardDock() {
   const {
@@ -83,11 +81,18 @@ export function CardDock() {
   const [showWildModal, setShowWildModal] = useState(false);
   const [showShieldModal, setShowShieldModal] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES[0]);
-  const [selectedType, setSelectedType] = useState("1v1");
-  const [selectedWildPlayers, setSelectedWildPlayers] = useState<string[]>([]);
-  const [activeAccordion, setActiveAccordion] = useState<
-    "type" | "category" | "players"
-  >("type");
+  const [selectedType, setSelectedType] = useState("BR");
+  const [activeAccordion, setActiveAccordion] = useState<"type" | "category">(
+    "type",
+  );
+
+  const connectedIds = connectedPlayerIds(players);
+  const connectedCount = connectedIds.length;
+  const wildModeOptions = selectableMatchModes(connectedCount, selectedCategory);
+  const wildRoster = everyonePlaysRoster(connectedIds);
+  const wildType = isBettingRound
+    ? "BR"
+    : resolveMatchMode(selectedType, connectedCount, selectedCategory);
 
   if (!myPlayer) return null;
 
@@ -127,17 +132,17 @@ export function CardDock() {
     }
 
     if (cardKey === "wild_card" || cardKey === "wildcard") {
+      const openingCategory = ALL_CATEGORIES[0];
+      setSelectedCategory(openingCategory);
       if (isBettingRound) {
         setSelectedType("BR");
-        setSelectedWildPlayers(players.map((p) => p.id));
         setActiveAccordion("category");
       } else {
-        const defaultPlayers = players.map((p) => p.id).slice(0, 2);
-        setSelectedWildPlayers(defaultPlayers);
-        setSelectedType("1v1");
+        setSelectedType(
+          resolveMatchMode("BR", connectedCount, openingCategory),
+        );
         setActiveAccordion("type");
       }
-      setSelectedCategory(ALL_CATEGORIES[0]);
       setSelectedCardIndex(null);
       setShowWildModal(true);
       return;
@@ -161,74 +166,30 @@ export function CardDock() {
 
   const handleSelectType = (type: string) => {
     playButtonClickSound();
-    setSelectedType(type);
+    const nextType = resolveMatchMode(type, connectedCount, selectedCategory);
+    setSelectedType(nextType);
 
-    // If 2v2 selected and current category is invalid for 2v2, reset category
-    if (type === "2v2" && EXCLUDED_2V2_CATEGORIES.includes(selectedCategory)) {
+    // If 2v2 selected and current category is invalid for 2v2, reset category.
+    // Screen Painting, Hot Potato, Simon Says, and Perfection are BR-only.
+    if (nextType === "2v2" && EXCLUDED_2V2_CATEGORIES.includes(selectedCategory)) {
       setSelectedCategory("Tapping Race");
-    }
-
-    // Adjust selected players count to match required type
-    if (type === "1v1") {
-      setSelectedWildPlayers(players.map((p) => p.id).slice(0, 2));
-    } else if (type === "2v2") {
-      setSelectedWildPlayers(players.map((p) => p.id).slice(0, 4));
-    } else {
-      setSelectedWildPlayers(players.map((p) => p.id));
     }
   };
 
   const handleSelectCategory = (cat: string) => {
     playButtonClickSound();
     setSelectedCategory(cat);
+    setSelectedType(resolveMatchMode(selectedType, connectedCount, cat));
   };
 
-  const toggleWildPlayerSelect = (playerId: string) => {
-    playButtonClickSound();
-    if (selectedType === "1v1") {
-      if (selectedWildPlayers.includes(playerId)) {
-        setSelectedWildPlayers(
-          selectedWildPlayers.filter((id) => id !== playerId),
-        );
-      } else {
-        if (selectedWildPlayers.length < 2) {
-          setSelectedWildPlayers([...selectedWildPlayers, playerId]);
-        } else {
-          // Replace second player
-          setSelectedWildPlayers([selectedWildPlayers[0], playerId]);
-        }
-      }
-    } else if (selectedType === "2v2") {
-      if (selectedWildPlayers.includes(playerId)) {
-        setSelectedWildPlayers(
-          selectedWildPlayers.filter((id) => id !== playerId),
-        );
-      } else {
-        if (selectedWildPlayers.length < 4) {
-          setSelectedWildPlayers([...selectedWildPlayers, playerId]);
-        }
-      }
-    } else {
-      // BR
-      if (selectedWildPlayers.includes(playerId)) {
-        setSelectedWildPlayers(
-          selectedWildPlayers.filter((id) => id !== playerId),
-        );
-      } else {
-        setSelectedWildPlayers([...selectedWildPlayers, playerId]);
-      }
-    }
-  };
-
-  const isWildPlayerCountValid = (): boolean => {
-    if (isBettingRound) return players.length >= 2;
-    if (selectedType === "1v1") return selectedWildPlayers.length === 2;
-    if (selectedType === "2v2") return selectedWildPlayers.length === 4;
-    return selectedWildPlayers.length >= 2;
+  const isWildSelectionValid = (): boolean => {
+    if (connectedCount < 2) return false;
+    if (wildType === "2v2") return connectedCount === 4;
+    return true;
   };
 
   const handleConfirmWildCard = () => {
-    if (!isWildPlayerCountValid()) return;
+    if (!isWildSelectionValid()) return;
     playButtonClickSound();
     if (
       !hasUsableCopy(myCards, earnedRounds, "wild_card", gamePhase, roundCount)
@@ -239,10 +200,8 @@ export function CardDock() {
     }
     colyseusService.useCard("WILD CARD", {
       category: selectedCategory,
-      type: isBettingRound ? "BR" : selectedType,
-      selectedPlayers: isBettingRound
-        ? players.map((p) => p.id)
-        : selectedWildPlayers,
+      type: wildType,
+      selectedPlayers: wildRoster,
     });
     setShowWildModal(false);
     setSelectedCardIndex(null);
@@ -389,7 +348,7 @@ export function CardDock() {
   const respinUseDisabled = selectedIsRespin && respinUse.disabled;
 
   const availableCategories =
-    selectedType === "2v2"
+    wildType === "2v2"
       ? ALL_CATEGORIES.filter((cat) => !EXCLUDED_2V2_CATEGORIES.includes(cat))
       : ALL_CATEGORIES;
 
@@ -593,7 +552,7 @@ export function CardDock() {
         </Modal>
       )}
 
-      {/* Wild Card Selector Modal with 3 Accordions */}
+      {/* Wild Card Selector Modal: category, and mode only when 2v2 is legal. */}
       <Modal
         visible={showWildModal}
         transparent
@@ -626,7 +585,7 @@ export function CardDock() {
                 >
                   <Text className="text-white font-black text-xs uppercase tracking-wider">
                     1. GAME TYPE (
-                    {isBettingRound ? "BATTLE ROYALE" : selectedType})
+                    {isBettingRound ? "BATTLE ROYALE" : wildType})
                   </Text>
                   <Ionicons
                     name={
@@ -650,13 +609,26 @@ export function CardDock() {
                   </View>
                 )}
 
-                {activeAccordion === "type" && !isBettingRound && (
+                {activeAccordion === "type" && !isBettingRound && wildModeOptions.length === 1 && (
+                  <View className="p-3">
+                    <View className="bg-amber-400 border-2 border-black rounded-xl py-2.5 items-center">
+                      <Text className="text-black font-black text-xs uppercase">
+                        Battle Royale
+                      </Text>
+                    </View>
+                    <Text className="text-amber-200 font-bold text-[11px] text-center mt-2 uppercase">
+                      Every connected player plays. 2v2 needs exactly 4 players and a 2v2 game.
+                    </Text>
+                  </View>
+                )}
+
+                {activeAccordion === "type" && !isBettingRound && wildModeOptions.length > 1 && (
                   <View className="p-3 flex-row gap-2">
-                    {GAME_TYPES.map((t) => (
+                    {wildModeOptions.map((t) => (
                       <TouchableOpacity
                         key={t}
                         onPress={() => handleSelectType(t)}
-                        className={`flex-1 py-2.5 rounded-xl border-2 border-black items-center ${selectedType === t ? "bg-amber-400" : "bg-zinc-700"}`}
+                        className={`flex-1 py-2.5 rounded-xl border-2 border-black items-center ${wildType === t ? "bg-amber-400" : "bg-zinc-700"}`}
                       >
                         <Text className="text-black font-black text-xs uppercase">
                           {t}
@@ -673,9 +645,7 @@ export function CardDock() {
                   onPress={() => {
                     playButtonClickSound();
                     setActiveAccordion(
-                      activeAccordion === "category"
-                        ? ("players" as any)
-                        : "category",
+                      activeAccordion === "category" ? "type" : "category",
                     );
                   }}
                   className="flex-row justify-between items-center px-4 py-3 bg-zinc-800"
@@ -711,69 +681,10 @@ export function CardDock() {
                 )}
               </View>
 
-              {/* Accordion 3: Player Selection */}
-              <View className="border-2 border-zinc-700 rounded-2xl overflow-hidden bg-zinc-800/80">
-                <TouchableOpacity
-                  onPress={() => {
-                    playButtonClickSound();
-                    setActiveAccordion(
-                      activeAccordion === "players"
-                        ? ("type" as any)
-                        : "players",
-                    );
-                  }}
-                  className="flex-row justify-between items-center px-4 py-3 bg-zinc-800"
-                >
-                  <Text className="text-white font-black text-xs uppercase tracking-wider">
-                    3. PLAYERS (
-                    {isBettingRound
-                      ? "EVERYONE"
-                      : `${selectedWildPlayers.length}/${
-                          selectedType === "1v1"
-                            ? 2
-                            : selectedType === "2v2"
-                              ? 4
-                              : "min 2"
-                        }`}
-                    )
-                  </Text>
-                  <Ionicons
-                    name={
-                      activeAccordion === "players"
-                        ? "chevron-up"
-                        : "chevron-down"
-                    }
-                    size={18}
-                    color="#ffffff"
-                  />
-                </TouchableOpacity>
-
-                {activeAccordion === "players" && isBettingRound && (
-                  <View className="p-3">
-                    <Text className="text-amber-200 font-bold text-[11px] text-center uppercase">
-                      Every player is in. The mode stays Battle Royale.
-                    </Text>
-                  </View>
-                )}
-
-                {activeAccordion === "players" && !isBettingRound && (
-                  <View className="p-3 flex-row flex-wrap gap-2">
-                    {players.map((p) => {
-                      const isSelected = selectedWildPlayers.includes(p.id);
-                      return (
-                        <TouchableOpacity
-                          key={p.id}
-                          onPress={() => toggleWildPlayerSelect(p.id)}
-                          className={`px-3 py-2 rounded-xl border-2 border-black ${isSelected ? "bg-emerald-400" : "bg-zinc-700"}`}
-                        >
-                          <Text className="text-black font-black text-xs uppercase">
-                            {p.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
+              <View className="border-2 border-zinc-700 rounded-2xl overflow-hidden bg-zinc-800/80 px-4 py-3">
+                <Text className="text-amber-200 font-bold text-[11px] text-center uppercase">
+                  Every connected player plays. There is no player picker.
+                </Text>
               </View>
             </ScrollView>
 
@@ -792,9 +703,9 @@ export function CardDock() {
                 title="LOCK IN GAME"
                 variant="success"
                 size="md"
-                disabled={!isWildPlayerCountValid()}
+                disabled={!isWildSelectionValid()}
                 onPress={handleConfirmWildCard}
-                style={{ flex: 1, opacity: isWildPlayerCountValid() ? 1 : 0.5 }}
+                style={{ flex: 1, opacity: isWildSelectionValid() ? 1 : 0.5 }}
               />
             </View>
           </View>

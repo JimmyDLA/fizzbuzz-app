@@ -61,7 +61,7 @@ graph TD
 
 - **The Theory:** In isolated, single-round games, players are highly incentivized to betray. In repeated games (like a multi-round FizzBuzz party lobby), players remember past actions and will actively punish betrayals in subsequent rounds.
 - **The FizzBuzz Application (The Revenge Mechanic):**
-  - When a player is forced to drink by another player's action (e.g., in Rock Paper Scissors), they receive a one-off **Revenge Card** (or "Spill Card") in their inventory.
+  - When a player is forced to drink by another player's action (e.g., a Shield pass), they receive a one-off **Revenge Card** (or "Spill Card") in their inventory.
   - In the next round, they can play this card to force their nemesis to take a sip, or slightly decrease their opponent's time limit in a mini-game.
 - **Why it Engages:** It fosters rivalries and long-term narrative arcs across a single game session.
 

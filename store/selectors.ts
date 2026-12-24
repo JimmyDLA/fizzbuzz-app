@@ -19,7 +19,7 @@ function gameTypeSource(state: RootState): GameTypeSource {
 /**
  * Mode label for the round on screen.
  * Betting rounds read "BATTLE ROYALE" even when `currentGameType` is still
- * the previous round's "1v1" or "2v2".
+ * the previous round's "2v2" or "BR".
  */
 export function selectDisplayedGameType(state: RootState): string {
   return displayedGameType(gameTypeSource(state));

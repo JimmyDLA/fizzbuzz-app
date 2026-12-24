@@ -26,7 +26,7 @@ export interface RespinPlayState {
  * this client does not lock Respin before that server change is deployed.
  * When `phase` is passed, today's chart/wheel window still applies.
  *
- * The rule does not look at the mode. 1v1, 2v2, Battle Royale, and betting
+ * The rule does not look at the mode. 2v2, Battle Royale, and betting
  * rounds share it. An earned-this-round lock is a separate dim on top.
  */
 export function canPlayRespin(state: RespinPlayState): boolean {

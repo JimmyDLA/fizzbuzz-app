@@ -53,7 +53,7 @@ export function runDisplayedGameTypeTests(): void {
   assertEqual(roundIsBetting(chartBeforeFive), true, "round 5 chart falls back to the number");
   assertEqual(displayedGameType(chartBeforeFive), "BATTLE ROYALE", "2v2 hidden before the spin");
   assertEqual(
-    displayedGameType(source({ currentGameType: "1v1", isBettingRound: true })),
+    displayedGameType(source({ currentGameType: "BR", isBettingRound: true })),
     "BATTLE ROYALE",
     "server flag on round 5",
   );
@@ -66,25 +66,25 @@ export function runDisplayedGameTypeTests(): void {
   // dev_force_betting sets isBettingRound on the chart before the spin.
   // Round 1 is roundCount 0. It is not a multiple of 5.
   assertEqual(
-    roundIsBetting(source({ roundCount: 0, currentGameType: "1v1", isBettingRound: true })),
+    roundIsBetting(source({ roundCount: 0, currentGameType: "BR", isBettingRound: true })),
     true,
     "forced round 1 is betting before the spin",
   );
   assertEqual(
-    displayedGameType(source({ roundCount: 0, currentGameType: "1v1", isBettingRound: true })),
+    displayedGameType(source({ roundCount: 0, currentGameType: "BR", isBettingRound: true })),
     "BATTLE ROYALE",
     "forced round 1 reads Battle Royale",
   );
   assertEqual(
     displayedGameType(
-      source({ phase: "wheel", roundCount: 0, currentGameType: "1v1", isBettingRound: true }),
+      source({ phase: "wheel", roundCount: 0, currentGameType: "BR", isBettingRound: true }),
     ),
     "BATTLE ROYALE",
     "forced round 1 wheel",
   );
   assertEqual(
     displayedGameType(
-      source({ phase: "resolution", roundCount: 1, currentGameType: "1v1", isBettingRound: true }),
+      source({ phase: "resolution", roundCount: 1, currentGameType: "BR", isBettingRound: true }),
     ),
     "BATTLE ROYALE",
     "forced round 1 resolution",
@@ -100,14 +100,14 @@ export function runDisplayedGameTypeTests(): void {
     "forced round 2 reads Battle Royale",
   );
   assertEqual(
-    displayedGameType(source({ roundCount: 0, currentGameType: "1v1", isBettingRound: false })),
-    "1v1",
+    displayedGameType(source({ roundCount: 0, currentGameType: "BR", isBettingRound: false })),
+    "BR",
     "server says round 1 is not betting",
   );
   assertEqual(
-    displayedGameType(source({ roundCount: 0, currentGameType: "1v1" })),
-    "1v1",
-    "first round stays 1v1 without a flag",
+    displayedGameType(source({ roundCount: 0, currentGameType: "BR" })),
+    "BR",
+    "first round stays BR without a flag",
   );
 
   // A normal round keeps the stored short code, including a stored "BR".
@@ -123,7 +123,7 @@ export function runDisplayedGameTypeTests(): void {
     "wheel of round 5",
   );
   assertEqual(
-    displayedGameType(source({ phase: "playing", roundCount: 4, currentGameType: "1v1" })),
+    displayedGameType(source({ phase: "playing", roundCount: 4, currentGameType: "BR" })),
     "BATTLE ROYALE",
     "playing round 5",
   );
@@ -138,8 +138,8 @@ export function runDisplayedGameTypeTests(): void {
     "resolution of round 5",
   );
   assertEqual(
-    displayedGameType(source({ phase: "resolution", roundCount: 4, currentGameType: "1v1" })),
-    "1v1",
+    displayedGameType(source({ phase: "resolution", roundCount: 4, currentGameType: "BR" })),
+    "BR",
     "resolution of round 4",
   );
   assertEqual(
@@ -148,8 +148,8 @@ export function runDisplayedGameTypeTests(): void {
     "game over on round 10",
   );
   assertEqual(
-    displayedGameType(source({ phase: "gameover", roundCount: 9, currentGameType: "1v1" })),
-    "1v1",
+    displayedGameType(source({ phase: "gameover", roundCount: 9, currentGameType: "BR" })),
+    "BR",
     "game over on round 9",
   );
 

@@ -12,7 +12,7 @@
  *
  * Taps are sent while the phase is `go` or `input`, from the moment GO is
  * shown through the countdown. `watch` and an unknown phase send nothing.
- * The server counts a tap in either open phase. 1v1, 2v2, and BR share this gate.
+ * The server counts a tap in either open phase. 2v2 and BR share this gate.
  *
  * A server that is not sending `phase` yet (or sends a value this client
  * does not know) keeps today's circle: the countdown was drawn only while

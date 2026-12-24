@@ -30,7 +30,6 @@ import { HotPotatoUI } from "../components/games/HotPotatoUI";
 import { LumberCutUI } from "../components/games/LumberCutUI";
 import { MathProblemUI } from "../components/games/MathProblemUI";
 import { PerfectionUI } from "../components/games/PerfectionUI";
-import { RockPaperScissorsUI } from "../components/games/RockPaperScissorsUI";
 import { ScrabbleUI } from "../components/games/ScrabbleUI";
 import { ScreenPaintingUI } from "../components/games/ScreenPaintingUI";
 import { SimonSaysUI } from "../components/games/SimonSaysUI";
@@ -369,8 +368,6 @@ export default function GameScreen() {
         return <LumberCutUI />;
       case "Trivia":
         return <TriviaUI />;
-      case "Rock Paper Scissors":
-        return <RockPaperScissorsUI />;
       case "Cyclone":
         return <CycloneUI />;
       case "Balloon Inflate":
