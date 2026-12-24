@@ -1,20 +1,25 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   Modal,
+  PanResponder,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
 import { getCardConfig, SpecialtyCardType } from "../constants/specialtyCards";
+import { useReduceMotion } from "../hooks/useReduceMotion";
 import { colyseusService } from "../store/colyseusService";
 import { setCardError } from "../store/lobbySlice";
 import { selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
-import { findLocalPlayer } from "../utils/localPlayer";
 import {
   EARNED_THIS_ROUND_MESSAGE,
   hasUsableCopy,
@@ -22,6 +27,30 @@ import {
   readEarnedRounds,
   USABLE_NEXT_ROUND_HINT,
 } from "../utils/cardRound";
+import {
+  CARD_DOCK_BORDER_WIDTH,
+  CARD_DOCK_DRAWER_INITIAL,
+  CARD_DOCK_HANDLE_WIDTH,
+  CARD_DOCK_SHADOW_OFFSET,
+  CARD_DOCK_TAB_HEIGHT,
+  CARD_DOCK_TAB_RADIUS,
+  CARD_DOCK_TAB_WIDTH,
+  CARD_DOCK_TRAY_RADIUS,
+  CARD_DOCK_Z_INDEX,
+  cardDockAnimationMs,
+  cardDockBottomOffset,
+  cardDockChipOpacity,
+  cardDockCountLabel,
+  cardDockIsVisible,
+  cardDockSwipeCloses,
+  cardDockSwipeOpens,
+  cardDockThemeTokens,
+  cardDockTrayWidth,
+  reduceCardDockDrawer,
+  type CardDockSurface,
+} from "../utils/cardDockDrawer";
+import { colorThemeFromStore } from "../utils/hubTheme";
+import { findLocalPlayer } from "../utils/localPlayer";
 import {
   EXCLUDED_2V2_CATEGORIES,
   MINI_GAME_CATEGORIES,
@@ -46,7 +75,13 @@ const ALL_CATEGORIES = MINI_GAME_CATEGORIES;
 
 const EXCLUDED_TURBO_GAMES = ["Hot Potato", "Simon Says"];
 
-export function CardDock() {
+export function CardDock({
+  surface = "chart",
+  reserveDevControls = false,
+}: {
+  surface?: CardDockSurface;
+  reserveDevControls?: boolean;
+}) {
   const {
     players,
     playerName,
@@ -60,6 +95,7 @@ export function CardDock() {
     roundCount,
     wheelLanded,
     matchKind,
+    theme,
   } = useSelector((state: RootState) => state.lobby);
   const isBettingRound = useSelector(selectRoundIsBetting);
   const dispatch = useDispatch();
@@ -67,6 +103,24 @@ export function CardDock() {
   const myPlayer = findLocalPlayer(players, sessionId, playerName);
   const myCards: string[] = myPlayer?.cards || [];
   const earnedRounds = readEarnedRounds(myPlayer?.earnedRounds);
+
+  const colorTheme = colorThemeFromStore(theme);
+  const tokens = cardDockThemeTokens(colorTheme);
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
+  const trayWidth = cardDockTrayWidth(windowWidth);
+  const bottomOffset = cardDockBottomOffset({
+    surface,
+    bottomInset: insets.bottom,
+    gamePhase,
+    reserveDevControls,
+  });
+  const dockVisible = cardDockIsVisible(myCards.length, gamePhase);
+  const countLabel = cardDockCountLabel(myCards.length);
+
+  const [drawer, setDrawer] = useState(CARD_DOCK_DRAWER_INITIAL);
+  const slide = useRef(new Animated.Value(0)).current;
 
   const [selectedCardIndex, setSelectedCardIndex] = useState<number | null>(
     null,
@@ -93,6 +147,54 @@ export function CardDock() {
   const wildType = isBettingRound
     ? "BR"
     : resolveMatchMode(selectedType, connectedCount, selectedCategory);
+
+  useEffect(() => {
+    if (!dockVisible || (myCards.length > 2 && !pendingCardAward)) {
+      setDrawer((current) => reduceCardDockDrawer(current, { type: "hide" }));
+    }
+  }, [dockVisible, myCards.length, pendingCardAward]);
+
+  useEffect(() => {
+    Animated.timing(slide, {
+      toValue: drawer.expanded ? 1 : 0,
+      duration: cardDockAnimationMs(reduceMotion),
+      useNativeDriver: true,
+    }).start();
+  }, [drawer.expanded, reduceMotion, slide]);
+
+  const tabPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_, gesture) => {
+          if (cardDockSwipeOpens(gesture.dx)) {
+            playButtonClickSound();
+            setDrawer((current) =>
+              reduceCardDockDrawer(current, { type: "open" }),
+            );
+          }
+        },
+      }),
+    [],
+  );
+
+  const trayPan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_, gesture) => {
+          if (cardDockSwipeCloses(gesture.dx)) {
+            playButtonClickSound();
+            setDrawer((current) =>
+              reduceCardDockDrawer(current, { type: "collapse" }),
+            );
+          }
+        },
+      }),
+    [],
+  );
 
   if (!myPlayer) return null;
 
@@ -352,68 +454,233 @@ export function CardDock() {
       ? ALL_CATEGORIES.filter((cat) => !EXCLUDED_2V2_CATEGORIES.includes(cat))
       : ALL_CATEGORIES;
 
+  const openDrawer = () => {
+    playButtonClickSound();
+    setDrawer((current) => reduceCardDockDrawer(current, { type: "open" }));
+  };
+
+  const collapseDrawer = () => {
+    playButtonClickSound();
+    setDrawer((current) => reduceCardDockDrawer(current, { type: "collapse" }));
+  };
+
+  const dismissDrawer = () => {
+    setDrawer((current) => reduceCardDockDrawer(current, { type: "outside" }));
+  };
+
+  const trayTranslateX = slide.interpolate({
+    inputRange: [0, 1],
+    outputRange: [trayWidth + CARD_DOCK_SHADOW_OFFSET, 0],
+  });
+
   return (
     <>
-      {/* Hand dock. Resolution is included so a card dealt this round is visible while locked. */}
-      {myCards.length > 0 &&
-        (gamePhase === "chart" ||
-          gamePhase === "wheel" ||
-          gamePhase === "resolution") && (
-          <View
-            style={styles.dockContainer}
-            className="flex-row items-center gap-2 px-3 py-2 rounded-full border-3 border-black bg-zinc-900/90 shadow-2xl z-[9000]"
-          >
-            <View className="flex-row items-center gap-1 pr-1 border-r border-zinc-700">
-              <Ionicons name="sparkles" size={16} color="#A855F7" />
-              <Text className="text-white font-black text-[10px] uppercase">
-                {myCards.length}/2
-              </Text>
+      {/* Right-edge pull tab. Hidden at 0 cards; chart / wheel / resolution only. */}
+      {dockVisible && (
+        <View
+          pointerEvents="box-none"
+          style={[styles.overlay, { zIndex: CARD_DOCK_Z_INDEX, elevation: CARD_DOCK_Z_INDEX }]}
+        >
+          {drawer.expanded && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close your cards"
+              onPress={dismissDrawer}
+              style={styles.backdrop}
+            />
+          )}
+
+          {!drawer.expanded && (
+            <View
+              pointerEvents="box-none"
+              style={[styles.tabAnchor, { bottom: bottomOffset }]}
+            >
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.tabShadow,
+                  { backgroundColor: tokens.shadow },
+                ]}
+              />
+              <View
+                {...tabPan.panHandlers}
+                style={[
+                  styles.tabFace,
+                  {
+                    backgroundColor: tokens.tabFill,
+                    borderColor: tokens.border,
+                  },
+                ]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Your cards, ${countLabel}`}
+                  onPress={openDrawer}
+                  style={styles.tabPress}
+                >
+                  <View style={styles.grip} accessibilityElementsHidden>
+                    <View style={[styles.gripDot, { backgroundColor: tokens.grip }]} />
+                    <View style={[styles.gripDot, { backgroundColor: tokens.grip }]} />
+                    <View style={[styles.gripDot, { backgroundColor: tokens.grip }]} />
+                  </View>
+                  <PlayingCardsMark color={tokens.tabInk} />
+                  <Text style={[styles.tabCount, { color: tokens.tabInk }]}>
+                    {countLabel}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
+          )}
 
-            {myCards.slice(0, 2).map((cardId, index) => {
-              const config = getCardConfig(cardId);
-              const status = checkCardStatus(cardId, index);
-              const chipColor = `border-2 border-black ${config.colorClass}`;
+          <Animated.View
+            pointerEvents={drawer.expanded ? "auto" : "none"}
+            {...trayPan.panHandlers}
+            style={[
+              styles.trayAnchor,
+              {
+                bottom: bottomOffset,
+                width: trayWidth,
+                transform: [{ translateX: trayTranslateX }],
+              },
+            ]}
+          >
+            <View
+              pointerEvents="none"
+              style={[
+                styles.trayShadow,
+                { backgroundColor: tokens.shadow },
+              ]}
+            />
+            <View
+              style={[
+                styles.trayFace,
+                {
+                  backgroundColor: tokens.trayFill,
+                  borderColor: tokens.border,
+                },
+              ]}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Collapse your cards"
+                onPress={collapseDrawer}
+                style={[
+                  styles.handle,
+                  {
+                    backgroundColor: tokens.handleFill,
+                    borderRightColor: tokens.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.handleGlyph, { color: tokens.handleInk }]}>
+                  {">"}
+                </Text>
+              </Pressable>
 
-              if (status.locked) {
-                return (
-                  <View
-                    key={`${cardId}-${index}`}
-                    accessibilityState={{ disabled: true }}
-                    className={`items-center px-3 py-1 rounded-2xl ${chipColor}`}
-                    style={{ opacity: 0.45 }}
+              <View style={styles.trayBody}>
+                <View style={styles.headerRow}>
+                  <PlayingCardsMark color={tokens.headerInk} size={16} />
+                  <Text
+                    style={[styles.headerTitle, { color: tokens.headerInk }]}
+                    numberOfLines={1}
                   >
-                    <Text className="font-black text-black text-xs uppercase tracking-wider">
-                      {config.name}
+                    YOUR CARDS
+                  </Text>
+                  <View
+                    style={[
+                      styles.countBadge,
+                      { backgroundColor: tokens.badgeFill },
+                    ]}
+                  >
+                    <Text style={[styles.countBadgeText, { color: tokens.badgeInk }]}>
+                      {countLabel}
                     </Text>
                   </View>
-                );
-              }
+                </View>
 
-              return (
-                <TouchableOpacity
-                  key={`${cardId}-${index}`}
-                  onPress={() => {
-                    playButtonClickSound();
-                    setSelectedCardIndex(index);
-                  }}
-                  className={`flex-row items-center px-3 py-1.5 rounded-full ${chipColor}`}
-                  style={{
-                    opacity: status.playable ? 1 : 0.6,
-                    transform: [{ scale: status.playable ? 1.05 : 1 }],
-                  }}
-                >
-                  <Text className="font-black text-black text-xs uppercase tracking-wider">
-                    {config.name}
-                  </Text>
-                  {status.playable && (
-                    <View className="w-2 h-2 rounded-full bg-white ml-1.5 animate-pulse" />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
+                <View style={styles.cardRow}>
+                  {myCards.slice(0, 2).map((cardId, index) => {
+                    const config = getCardConfig(cardId);
+                    const status = checkCardStatus(cardId, index);
+                    const opacity = cardDockChipOpacity(
+                      status.locked,
+                      status.playable,
+                    );
+
+                    const face = (
+                      <View
+                        className={config.colorClass}
+                        style={[
+                          styles.cardFace,
+                          {
+                            borderColor: tokens.border,
+                            opacity,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[styles.cardName, { color: tokens.cardInk }]}
+                          numberOfLines={2}
+                        >
+                          {config.name}
+                        </Text>
+                        {status.playable && !status.locked && (
+                          <View
+                            style={[
+                              styles.pulseDot,
+                              { backgroundColor: tokens.pulseDot },
+                            ]}
+                          />
+                        )}
+                      </View>
+                    );
+
+                    return (
+                      <View
+                        key={`${cardId}-${index}`}
+                        style={styles.cardSlot}
+                      >
+                        <View
+                          pointerEvents="none"
+                          style={[
+                            styles.cardShadow,
+                            { backgroundColor: tokens.shadow },
+                          ]}
+                        />
+                        {status.locked ? (
+                          <View
+                            accessibilityState={{ disabled: true }}
+                            accessibilityLabel={`${config.name}, locked`}
+                          >
+                            {face}
+                          </View>
+                        ) : (
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel={config.name}
+                            onPress={() => {
+                              playButtonClickSound();
+                              setDrawer((current) =>
+                                reduceCardDockDrawer(current, {
+                                  type: "cardPress",
+                                  index,
+                                }),
+                              );
+                              setSelectedCardIndex(index);
+                            }}
+                          >
+                            {face}
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          </Animated.View>
+        </View>
+      )}
 
       {/* Overflow Discard Modal (When > 2 cards) */}
       <Modal
@@ -765,11 +1032,190 @@ export function CardDock() {
   );
 }
 
+function PlayingCardsMark({
+  color,
+  size = 22,
+}: {
+  color: string;
+  size?: number;
+}) {
+  return (
+    <MaterialCommunityIcons
+      name="cards-playing-outline"
+      size={size}
+      color={color}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
-  dockContainer: {
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "transparent",
+  },
+  tabAnchor: {
     position: "absolute",
-    bottom: 140,
-    alignSelf: "center",
-    zIndex: 9999,
+    right: 0,
+    width: CARD_DOCK_TAB_WIDTH + CARD_DOCK_SHADOW_OFFSET,
+    height: CARD_DOCK_TAB_HEIGHT + CARD_DOCK_SHADOW_OFFSET,
+  },
+  tabShadow: {
+    position: "absolute",
+    top: CARD_DOCK_SHADOW_OFFSET,
+    left: 0,
+    width: CARD_DOCK_TAB_WIDTH,
+    height: CARD_DOCK_TAB_HEIGHT,
+    borderTopLeftRadius: CARD_DOCK_TAB_RADIUS,
+    borderBottomLeftRadius: CARD_DOCK_TAB_RADIUS,
+  },
+  tabFace: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: CARD_DOCK_TAB_WIDTH,
+    height: CARD_DOCK_TAB_HEIGHT,
+    borderTopLeftRadius: CARD_DOCK_TAB_RADIUS,
+    borderBottomLeftRadius: CARD_DOCK_TAB_RADIUS,
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    borderWidth: CARD_DOCK_BORDER_WIDTH,
+    borderRightWidth: 0,
+    overflow: "hidden",
+  },
+  tabPress: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+    paddingLeft: 12,
+    paddingRight: 6,
+    gap: 4,
+  },
+  grip: {
+    position: "absolute",
+    left: 5,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+    gap: 3,
+  },
+  gripDot: {
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+  },
+  tabCount: {
+    fontWeight: "900",
+    fontSize: 13,
+    letterSpacing: 0.4,
+  },
+  trayAnchor: {
+    position: "absolute",
+    right: 0,
+  },
+  trayShadow: {
+    position: "absolute",
+    top: CARD_DOCK_SHADOW_OFFSET,
+    left: 0,
+    right: CARD_DOCK_SHADOW_OFFSET,
+    bottom: -CARD_DOCK_SHADOW_OFFSET,
+    borderTopLeftRadius: CARD_DOCK_TRAY_RADIUS,
+    borderBottomLeftRadius: CARD_DOCK_TRAY_RADIUS,
+  },
+  trayFace: {
+    marginLeft: CARD_DOCK_SHADOW_OFFSET,
+    borderTopLeftRadius: CARD_DOCK_TRAY_RADIUS,
+    borderBottomLeftRadius: CARD_DOCK_TRAY_RADIUS,
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    borderWidth: CARD_DOCK_BORDER_WIDTH,
+    borderRightWidth: 0,
+    flexDirection: "row",
+    overflow: "hidden",
+    minHeight: 108,
+  },
+  handle: {
+    width: CARD_DOCK_HANDLE_WIDTH,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRightWidth: CARD_DOCK_BORDER_WIDTH,
+  },
+  handleGlyph: {
+    fontWeight: "900",
+    fontSize: 20,
+    lineHeight: 22,
+  },
+  trayBody: {
+    flex: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  headerTitle: {
+    flex: 1,
+    fontWeight: "900",
+    fontSize: 12,
+    letterSpacing: 1.1,
+  },
+  countBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  countBadgeText: {
+    fontWeight: "900",
+    fontSize: 11,
+    letterSpacing: 0.4,
+  },
+  cardRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: 8,
+  },
+  cardSlot: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 3,
+    paddingBottom: 3,
+  },
+  cardShadow: {
+    position: "absolute",
+    top: 3,
+    left: 3,
+    right: 0,
+    bottom: 0,
+    borderRadius: 12,
+  },
+  cardFace: {
+    minHeight: 44,
+    borderWidth: 2.5,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 4,
+  },
+  cardName: {
+    flexShrink: 1,
+    fontWeight: "900",
+    fontSize: 11,
+    letterSpacing: 0.6,
+    textAlign: "center",
+    textTransform: "uppercase",
+  },
+  pulseDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
 });
