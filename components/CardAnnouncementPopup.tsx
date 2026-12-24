@@ -23,6 +23,7 @@ export function CardAnnouncementPopup() {
     (state: RootState) => state.lobby.cardAnnouncement,
   );
   const matchKind = useSelector((state: RootState) => state.lobby.matchKind);
+  const gameMode = useSelector((state: RootState) => state.lobby.gameMode);
 
   // Animation values
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -195,7 +196,7 @@ export function CardAnnouncementPopup() {
     (isShield ? cardAnnouncement.drinksToPass : undefined) ||
     cardAnnouncement.drinkCount ||
     1;
-  const drinkText = passPenaltyPhrase(drinkCount, matchKind);
+  const drinkText = passPenaltyPhrase(drinkCount, matchKind, gameMode);
   const badgeTitle =
     isShield && cardAnnouncement.targetName
       ? `${cardAnnouncement.playerName} PASSED ${drinkText} TO ${cardAnnouncement.targetName}`
