@@ -2,6 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { selectDisplayedGameType, selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
+import { bettingPotBadge } from "../utils/bettingPotBadge";
+import { CoinIcon } from "./CoinIcon";
 
 function useBettingTheme() {
   const lobby = useSelector((state: RootState) => state.lobby);
@@ -23,6 +25,36 @@ export function BettingRoundMark({ className = "" }: { className?: string }) {
       <Text className="text-black font-black text-xs tracking-widest uppercase text-center">
         Betting round
       </Text>
+    </View>
+  );
+}
+
+/**
+ * Ready Up modal pill. Same height, radius, border, and yellow fill as Round X/Y.
+ * Hidden when the round on screen is not a betting round.
+ */
+export function BettingPotMark({ className = "" }: { className?: string }) {
+  const { lobby, isDark } = useBettingTheme();
+  const betting = useSelector(selectRoundIsBetting);
+  const badge = bettingPotBadge({
+    isBettingRound: betting,
+    bettingPot: lobby.bettingPot,
+    bettingRoundPot: lobby.bettingRound?.pot,
+  });
+  if (!badge.visible || badge.label == null) return null;
+
+  return (
+    <View
+      className={`flex-row items-center self-center max-w-full px-4 py-1 rounded-full border-2 ${isDark ? "border-white bg-yellow-400" : "border-black bg-yellow-300"} ${className}`}
+      accessibilityLabel={`${badge.label} coins`}
+    >
+      <Text
+        className="text-black font-black text-xs tracking-widest uppercase text-center"
+        numberOfLines={1}
+      >
+        {badge.label}
+      </Text>
+      <CoinIcon size="sm" className="ml-1.5" />
     </View>
   );
 }

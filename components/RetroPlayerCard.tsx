@@ -6,6 +6,7 @@ import { RootState } from "../store/store";
 import { formatBetNet } from "../utils/betting";
 import { NORMAL_WIN_POINTS, coinDropSchedule } from "../utils/chartCoins";
 import { playCoinDropSound } from "../utils/sound";
+import { CoinIcon } from "./CoinIcon";
 
 const coinsAnimation = require("../assets/images/coins_animation.json");
 
@@ -302,9 +303,7 @@ export function RetroPlayerCard({
             }}
             className="flex-row items-center bg-blue-400 px-3 py-1.5 ml-2 shadow-[2px_2px_0px_0px_#000]"
           >
-            <View className="w-5 h-7 bg-yellow-200 rounded-[8px] border-2 border-black items-center justify-center mr-2">
-              <View className="w-1 h-3.5 bg-black rounded-full" />
-            </View>
+            <CoinIcon className="mr-2" />
             <Text className="text-black font-black text-xl">
               {displayScore}
             </Text>

@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
-import { BettingRoundBanner, BettingRoundMark } from "../components/BettingRound";
+import { BettingPotMark, BettingRoundBanner } from "../components/BettingRound";
 import { CardAnnouncementPopup } from "../components/CardAnnouncementPopup";
 import { CardAwardPopup } from "../components/CardAwardPopup";
 import { CardDock } from "../components/CardDock";
@@ -762,14 +762,14 @@ export default function ChartScreen() {
                 width: "100%",
               }}
             >
-              <View className="flex-row flex-wrap items-center justify-center gap-2 mb-4">
+              <View className="flex-row flex-wrap items-center justify-center gap-2 mb-4 w-full">
                 <RoundBadge
                   phase={gamePhase}
                   roundCount={roundCount}
                   totalRounds={totalRounds}
                   isDark={isDark}
                 />
-                <BettingRoundMark />
+                <BettingPotMark />
               </View>
               <View
                 style={{ borderColor: isDark ? "#ffffff" : "#000000" }}
