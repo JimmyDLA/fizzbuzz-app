@@ -64,8 +64,8 @@ export function runDevMenuTests(): void {
   );
   assertDeepEqual(
     devMenuModeOptions(4, "Perfection"),
-    ["BR"],
-    "DEV MODE keeps Perfection on BR",
+    ["2v2", "BR"],
+    "DEV MODE offers Perfection 2v2 with 4 players",
   );
   assertDeepEqual(devMenuModeOptions(3, "Tapping Race"), ["BR"], "3 players are BR only");
   assertDeepEqual(devMenuModeOptions(5, "Lumber Cut"), ["BR"], "5 players are BR only");
@@ -78,6 +78,11 @@ export function runDevMenuTests(): void {
     resolveDevMenuMode("2v2", 4, "Hot Potato"),
     "BR",
     "DEV MODE coerces Hot Potato 2v2 to BR",
+  );
+  assertEqual(
+    resolveDevMenuMode("2v2", 4, "Perfection"),
+    "2v2",
+    "DEV MODE keeps Perfection 2v2 when it is legal",
   );
   assertDeepEqual(
     devMenuRoster([

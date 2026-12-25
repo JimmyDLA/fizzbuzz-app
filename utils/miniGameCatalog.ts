@@ -26,11 +26,10 @@ export const MINI_GAME_CATEGORIES: readonly string[] = [
 ];
 
 /**
- * These games cannot be dealt as 2v2. Hot Potato and Perfection stay
- * Battle Royale. Simon Says, Screen Painting, and Stake Your Claim are 2v2.
+ * These games cannot be dealt as 2v2. Hot Potato stays Battle Royale.
+ * The other 11 games, including Perfection, support 2v2.
  */
 export const EXCLUDED_2V2_CATEGORIES: readonly string[] = [
-  "Perfection",
   "Hot Potato",
 ];
 

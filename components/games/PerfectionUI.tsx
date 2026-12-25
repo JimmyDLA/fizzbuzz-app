@@ -3,6 +3,13 @@ import * as Haptics from "expo-haptics";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View, type ViewInstance } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { useSelector } from "react-redux";
+import { RootState } from "../../store/store";
+import {
+  perfectionControlsLocked,
+  perfectionFinishedLabel,
+  perfectionPlayerFinished,
+} from "../../utils/perfection";
 import { playNegativeSound, playPapSound } from "../../utils/sound";
 import { useGameData } from "./useGameData";
 
@@ -231,7 +238,8 @@ export function PerfectionShape({ shapeIdx, size, color }: ShapeProps) {
 }
 
 export function PerfectionUI() {
-  const { myPlayer, sendAction } = useGameData();
+  const { myPlayer, selectedPlayers, sendAction } = useGameData();
+  const currentGameType = useSelector((state: RootState) => state.lobby.currentGameType);
 
   let gameData: any = {};
   try {
@@ -279,9 +287,46 @@ export function PerfectionUI() {
     setTimeout(measureLayouts, 200);
   }, [measureLayouts]);
 
+  const remainingShapes = Array.from({ length: 16 }, (_, i) => i).filter(
+    (idx) => !matchedShapes.includes(idx),
+  );
+  const playerDone = perfectionPlayerFinished({
+    playerId: myPlayer?.id,
+    matchedCount: matchedShapes.length,
+    finishedPlayerIds: gameData.finishedPlayerIds,
+  });
+  const boardLocked = perfectionControlsLocked({
+    mode: currentGameType,
+    playerId: myPlayer?.id,
+    matchedCount: matchedShapes.length,
+    gameFinished: gameData.finished,
+    matchFinished: gameData.matchFinished,
+    finishedPlayerIds: gameData.finishedPlayerIds,
+    timeoutWinners: gameData.timeoutWinners,
+  });
+  const finishedIds = Array.isArray(gameData.finishedPlayerIds)
+    ? gameData.finishedPlayerIds.filter((id: unknown) => typeof id === "string")
+    : [];
+  const bothTeammatesFinished =
+    currentGameType === "2v2" &&
+    Array.isArray(selectedPlayers) &&
+    selectedPlayers.length === 4 &&
+    selectedPlayers.every((id: string) => finishedIds.includes(id));
+  const matchOver =
+    gameData.matchFinished === true ||
+    bothTeammatesFinished ||
+    (gameData.finished === true &&
+      (currentGameType !== "2v2" ||
+        (Array.isArray(gameData.timeoutWinners) && gameData.timeoutWinners.length > 0)));
+  const finishedLabel = perfectionFinishedLabel({
+    mode: currentGameType,
+    playerDone,
+    matchOver,
+  });
+
   const checkHit = useCallback(
     (absX: number, absY: number, shapeIndex: number) => {
-      if (!boardLayout || shapes.length === 0) return;
+      if (boardLocked || !boardLayout || shapes.length === 0) return;
 
       const slotIdx = shapes.indexOf(shapeIndex);
       if (slotIdx === -1) return;
@@ -336,11 +381,7 @@ export function PerfectionUI() {
         );
       }
     },
-    [boardLayout, shapes, sendAction, myPlayer?.activeEffects],
-  );
-
-  const remainingShapes = Array.from({ length: 16 }, (_, i) => i).filter(
-    (idx) => !matchedShapes.includes(idx),
+    [boardLayout, shapes, sendAction, myPlayer?.activeEffects, boardLocked],
   );
 
   return (
@@ -396,13 +437,19 @@ export function PerfectionUI() {
       {/* Instruction */}
       <View className="my-4 items-center">
         <Text className="text-indigo-200/80 font-bold text-xs uppercase tracking-widest text-center">
-          Hold & drag shapes from the tray to their match!
+          {finishedLabel
+            ? finishedLabel
+            : "Hold & drag shapes from the tray to their match!"}
         </Text>
       </View>
 
       {/* Bottom Slider / Tray */}
       <View className="w-full h-28 bg-indigo-950/40 rounded-3xl border-2 border-white/10 p-5 items-center justify-center mb-4 mt-2">
-        {remainingShapes.length > 0 ? (
+        {finishedLabel ? (
+          <Text className="text-emerald-400 font-black text-xl uppercase tracking-widest text-center">
+            {finishedLabel}
+          </Text>
+        ) : remainingShapes.length > 0 && !boardLocked ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -417,7 +464,7 @@ export function PerfectionUI() {
                 .runOnJS(true)
                 .minDistance(0)
                 .onStart((e) => {
-                  if (gameData.finished) return;
+                  if (boardLocked) return;
                   measureLayouts();
                   setDraggingShape(shapeIdx);
                   setDragPos({ x: e.absoluteX, y: e.absoluteY });
@@ -453,7 +500,7 @@ export function PerfectionUI() {
           </ScrollView>
         ) : (
           <Text className="text-emerald-400 font-black text-xl uppercase tracking-widest text-center">
-            PERFECT!
+            {finishedLabel ?? "PERFECT!"}
           </Text>
         )}
       </View>

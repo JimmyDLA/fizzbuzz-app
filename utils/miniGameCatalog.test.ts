@@ -47,12 +47,12 @@ const TWO_V_TWO_GAMES = [
   "Simon Says",
   "Scrabble",
   "Screen Painting",
+  "Perfection",
   STAKE_YOUR_CLAIM,
 ] as const;
 
 const BR_ONLY_GAMES = [
   "Hot Potato",
-  "Perfection",
 ] as const;
 
 /** Catalog, Wild Card, and DEV MODE mode rules. Run via `npm test`. */
@@ -99,7 +99,8 @@ export function runMiniGameCatalogTests(): void {
     "Screen Painting supports 2v2",
   );
   assertEqual(categorySupports2v2("Simon Says"), true, "Simon Says supports 2v2");
-  assertEqual(TWO_V_TWO_GAMES.length, 10, "ten games support 2v2");
+  assertEqual(categorySupports2v2("Perfection"), true, "Perfection supports 2v2");
+  assertEqual(TWO_V_TWO_GAMES.length, 11, "eleven games support 2v2");
 
   assertDeepEqual(
     selectableMatchModes(4, "Tapping Race"),
@@ -127,8 +128,8 @@ export function runMiniGameCatalogTests(): void {
   );
   assertDeepEqual(
     selectableMatchModes(4, "Perfection"),
-    ["BR"],
-    "Perfection stays BR even with 4 players",
+    ["2v2", "BR"],
+    "Perfection offers 2v2 with 4 players",
   );
   assertEqual(
     resolveMatchMode("2v2", 4, "Screen Painting"),
@@ -223,10 +224,15 @@ export function runMiniGameCatalogTests(): void {
     false,
     "catalog allows Simon Says in 2v2",
   );
+  assertEqual(
+    EXCLUDED_2V2_CATEGORIES.includes("Perfection"),
+    false,
+    "catalog allows Perfection in 2v2",
+  );
   assertDeepEqual(
     [...EXCLUDED_2V2_CATEGORIES],
-    ["Perfection", "Hot Potato"],
-    "only Hot Potato and Perfection stay excluded from 2v2",
+    ["Hot Potato"],
+    "only Hot Potato stays excluded from 2v2",
   );
   assert(
     cardDockSource.includes("EXCLUDED_2V2_CATEGORIES"),

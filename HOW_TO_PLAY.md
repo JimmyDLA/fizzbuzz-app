@@ -144,7 +144,7 @@ Each mini-game tests a distinct physical or mental skill.
 ### 11. Perfection
 - **Component**: [`PerfectionUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/PerfectionUI.tsx)
 - **Concept**: Shape recognition and manual dexterity.
-- **How to Play**: Drag randomized geometric shapes into their exact board cutouts before the mechanical pop timer springs all pieces into the air.
+- **How to Play**: Drag randomized geometric shapes into their exact board cutouts before the mechanical pop timer springs all pieces into the air. In Battle Royale, the first player to place all 16 shapes wins. In 2v2, a finished board stays done while that player's teammate keeps placing; the round ends when both teammates finish, or when time expires. Works in Battle Royale and, with exactly 4 connected players, 2v2.
 
 ### 12. Stake Your Claim
 - **Component**: [`StakeYourClaimUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/StakeYourClaimUI.tsx)
@@ -198,14 +198,14 @@ The Shield card is FizzBuzz's most infamous social weapon: (full rules: [final_s
 - All connected players compete against each other simultaneously.
 - Only 1st place earns +3 points; every other player drinks.
 - High energy and maximum room engagement.
-- Used for 2, 3, or 5+ players, and for Hot Potato and Perfection.
+- Used for 2, 3, or 5+ players, and for Hot Potato.
 
 ### 2v2 Team Clash
 - Available only when exactly 4 players are connected and the game supports 2v2.
-- Ten mini-games support 2v2: Tapping Race, Trivia, Math Problem, Lumber Cut, Cyclone, Balloon Inflate, Simon Says, Scrabble, Screen Painting, and Stake Your Claim. Hot Potato and Perfection stay Battle Royale.
+- Eleven mini-games support 2v2: Tapping Race, Trivia, Math Problem, Lumber Cut, Cyclone, Balloon Inflate, Simon Says, Scrabble, Screen Painting, Perfection, and Stake Your Claim. Hot Potato stays Battle Royale.
 - Those four players are paired into two teams of two. Everyone connected plays.
 - Requires verbal communication and cooperative coordination (especially in Lumber Cut and team challenges).
-- Balloon Inflate and Screen Painting use both-finish rules: one teammate finishing does not end the round or lock the other teammate.
+- Balloon Inflate, Screen Painting, and Perfection use both-finish rules: one teammate finishing does not end the round or lock the other teammate.
 - The results screen shows one card per team, with both teammates, a single team score, and a WINNER badge on the winning team or teams. Individual scores and per-question marks stay on Battle Royale.
 - Both members of the losing team take the drinking penalty.
 
