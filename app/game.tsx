@@ -563,7 +563,8 @@ export default function GameScreen() {
             className={isDark ? "bg-zinc-900" : "bg-orange-50"}
           >
             <ScrollView
-              contentContainerStyle={{ padding: 20 }}
+              style={styles.resultsScroll}
+              contentContainerStyle={styles.resultsScrollContent}
               showsVerticalScrollIndicator={false}
             >
               {lastGameResult && (
@@ -892,6 +893,14 @@ const styles = StyleSheet.create({
     width: "100%",
     marginBottom: 24,
     position: "relative",
+  },
+  resultsScroll: {
+    flex: 1,
+  },
+  resultsScrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 28,
+    paddingBottom: 24,
   },
   finishedCard: {
     width: 260,

@@ -7,6 +7,8 @@
 export interface TwoVTwoTeamMember {
   playerId: string;
   playerName: string;
+  scoreValue?: number;
+  scoreLabel?: string;
 }
 
 export interface TwoVTwoTeamResult {
@@ -35,14 +37,28 @@ function readString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function readOptionalScoreValue(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function readOptionalScoreLabel(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return value.trim() ? value : undefined;
+}
+
 function readMember(value: unknown): TwoVTwoTeamMember | null {
   if (!isRecord(value)) return null;
   const playerId = readString(value.playerId);
   if (!playerId) return null;
-  return {
+  const member: TwoVTwoTeamMember = {
     playerId,
     playerName: readString(value.playerName),
   };
+  const scoreValue = readOptionalScoreValue(value.scoreValue);
+  const scoreLabel = readOptionalScoreLabel(value.scoreLabel);
+  if (scoreValue !== undefined) member.scoreValue = scoreValue;
+  if (scoreLabel !== undefined) member.scoreLabel = scoreLabel;
+  return member;
 }
 
 function readTeam(value: unknown, fallbackIndex: number): TwoVTwoTeamResult | null {

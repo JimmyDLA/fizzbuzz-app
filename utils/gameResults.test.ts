@@ -71,9 +71,91 @@ export function runGameResultsTests(): void {
   assertEqual(teams.length, 2, "two team cards");
   assertEqual(teams[0].teamLabel, "TEAM 1", "team 1 label");
   assertEqual(teams[0].members.length, 2, "team 1 has both teammates");
+  assertEqual(teams[0].members[0].scoreValue, undefined, "older payloads omit member scoreValue");
+  assertEqual(teams[0].members[0].scoreLabel, undefined, "older payloads omit member scoreLabel");
   assertEqual(teams[0].teamScoreLabel, "140%", "team score label");
   assertEqual(teams[0].isWinner, true, "winning team");
   assertEqual(teams[1].isWinner, false, "losing team");
+
+  const scored = {
+    ...TEAM_PAYLOAD,
+    title: "FINAL TAP COUNTS",
+    teams: [
+      {
+        ...TEAM_PAYLOAD.teams[0],
+        members: [
+          { playerId: "a", playerName: "Ada", scoreValue: 42, scoreLabel: "42 Taps" },
+          { playerId: "b", playerName: "Bea", scoreValue: 0, scoreLabel: "0 Taps" },
+        ],
+      },
+      {
+        ...TEAM_PAYLOAD.teams[1],
+        members: [
+          { playerId: "c", playerName: "Cal", scoreValue: 18.5, scoreLabel: "18.5%" },
+          { playerId: "d", playerName: "Dee", scoreLabel: "DNF" },
+        ],
+      },
+    ],
+  };
+  const scoredTeams = twoVTwoTeams(scored);
+  assert(scoredTeams != null, "scored 2v2 payload still has teams");
+  assertEqual(scoredTeams[0].members[0].scoreValue, 42, "member scoreValue is parsed");
+  assertEqual(scoredTeams[0].members[0].scoreLabel, "42 Taps", "member scoreLabel is parsed");
+  assertEqual(scoredTeams[0].members[1].scoreValue, 0, "a zero member score is kept");
+  assertEqual(scoredTeams[0].members[1].scoreLabel, "0 Taps", "a zero member score label is kept");
+  assertEqual(scoredTeams[1].members[0].scoreValue, 18.5, "fractional member scores are kept");
+  assertEqual(scoredTeams[1].members[1].scoreValue, undefined, "scoreLabel can stand alone");
+  assertEqual(scoredTeams[1].members[1].scoreLabel, "DNF", "scoreLabel without scoreValue is kept");
+
+  const messyScores = {
+    ...TEAM_PAYLOAD,
+    teams: [
+      {
+        ...TEAM_PAYLOAD.teams[0],
+        members: [
+          {
+            playerId: "a",
+            playerName: "Ada",
+            scoreValue: "42",
+            scoreLabel: 42,
+          },
+          {
+            playerId: "b",
+            playerName: "Bea",
+            scoreValue: Number.NaN,
+            scoreLabel: "   ",
+          },
+        ],
+      },
+      {
+        ...TEAM_PAYLOAD.teams[1],
+        members: [
+          {
+            playerId: "c",
+            playerName: "Cal",
+            scoreValue: Number.POSITIVE_INFINITY,
+            scoreLabel: "",
+          },
+          {
+            playerId: "d",
+            playerName: "Dee",
+            scoreValue: null,
+            scoreLabel: null,
+          },
+        ],
+      },
+    ],
+  };
+  const messyTeams = twoVTwoTeams(messyScores);
+  assert(messyTeams != null, "invalid member scores still yield team cards");
+  assertEqual(messyTeams[0].members[0].scoreValue, undefined, "string scoreValue is ignored");
+  assertEqual(messyTeams[0].members[0].scoreLabel, undefined, "numeric scoreLabel is ignored");
+  assertEqual(messyTeams[0].members[1].scoreValue, undefined, "NaN scoreValue is ignored");
+  assertEqual(messyTeams[0].members[1].scoreLabel, undefined, "blank scoreLabel is ignored");
+  assertEqual(messyTeams[1].members[0].scoreValue, undefined, "Infinity scoreValue is ignored");
+  assertEqual(messyTeams[1].members[0].scoreLabel, undefined, "empty scoreLabel is ignored");
+  assertEqual(messyTeams[1].members[1].scoreValue, undefined, "null scoreValue is ignored");
+  assertEqual(messyTeams[1].members[1].scoreLabel, undefined, "null scoreLabel is ignored");
 
   const timeline = { ...TEAM_PAYLOAD, type: "timeline", title: "Trivia" };
   assertEqual(isTwoVTwoTeamResult(timeline), true, "timeline 2v2 also uses team cards");
@@ -112,9 +194,20 @@ export function runGameResultsTests(): void {
   assert(resultsSource.includes("visibleResultName"), "team names still go through the online mask");
   assert(resultsSource.includes("PlayerModerationActions"), "per-member moderation stays on the team card");
   assert(resultsSource.includes("resultAvatarInitial"), "teammates keep avatars on the team card");
+  assert(resultsSource.includes("member.scoreLabel"), "2v2 member rows render the individual score label");
+  assert(resultsSource.includes("shrink-0 ml-2"), "member score labels stay right-aligned beside the name");
+  assert(resultsSource.includes("flex-1 min-w-0"), "member names truncate instead of colliding with scores");
   assert(
     resultsSource.includes("renderLeaderboard") && resultsSource.includes("renderTimeline"),
     "BR leaderboard and timeline rows stay available",
+  );
+
+  const gameSource = readRepo("app/game.tsx");
+  assert(gameSource.includes("resultsScrollContent"), "results board uses a dedicated scroll content style");
+  assert(gameSource.includes("paddingTop: 28"), "results title has room below the card's top inner border");
+  assert(
+    !/resultsScrollContent:[\s\S]*justifyContent:\s*[\"']center[\"']/.test(gameSource),
+    "tall 2v2 results are not vertically centered inside the card",
   );
 }
 

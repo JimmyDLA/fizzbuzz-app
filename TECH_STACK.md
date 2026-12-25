@@ -174,7 +174,7 @@ Active mini-games include:
 11. **Perfection**: Drag-and-drop geometric shape matching against board cutouts. Battle Royale ends when the first player places all 16 shapes. 2v2 uses both-finish rules: a finished board stays done while the teammate keeps placing. Available in 2v2 when exactly 4 players are connected.
 12. **Stake Your Claim**: Four rounds on an 8×12 territory grid. Claim one section; larger sections pay 5, 3, 2, then 1, and a shared claim pays in full. The reveal lasts 5 seconds. Battle Royale, and 2v2 when exactly 4 players are connected.
 
-2v2 `lastGameResult` payloads include `mode: "2v2"` and a `teams` array. The results screen then shows one team card per team, both teammates, a single team score, and a WINNER badge. Battle Royale keeps the per-player leaderboard and timeline.
+2v2 `lastGameResult` payloads include `mode: "2v2"` and a `teams` array. Each team member may include optional `scoreValue` and `scoreLabel`. The results screen then shows one team card per team, both teammates with their individual score labels when present, a team score footer, and a WINNER badge. Battle Royale keeps the per-player leaderboard and timeline.
 
 ### 3.4 Specialty Card Engine
 
