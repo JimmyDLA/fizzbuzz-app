@@ -48,7 +48,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
     return (
       <View className="w-full">
         <Text
-          className={`font-black text-lg mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
+          className={`font-black text-lg mt-1 mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
         >
           {typeof data.title === "string" ? data.title : ""}
         </Text>
@@ -75,6 +75,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
               : isDark
                 ? "text-slate-400"
                 : "text-black";
+            const memberScoreClass = isDark ? "text-white" : "text-black";
 
             return (
               <View
@@ -121,12 +122,22 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                         >
                           {visibleName}
                         </Text>
-                        <PlayerModerationActions
-                          userId={userId}
-                          displayName={member.playerName ?? ""}
-                          isSelf={member.playerId === me?.id}
-                          compact
-                        />
+                        {member.scoreLabel ? (
+                          <Text
+                            className={`font-black text-sm tracking-wider text-right shrink-0 ml-2 ${memberScoreClass}`}
+                            numberOfLines={1}
+                          >
+                            {member.scoreLabel}
+                          </Text>
+                        ) : null}
+                        <View className="shrink-0 ml-1">
+                          <PlayerModerationActions
+                            userId={userId}
+                            displayName={member.playerName ?? ""}
+                            isSelf={member.playerId === me?.id}
+                            compact
+                          />
+                        </View>
                       </View>
                     );
                   })}
@@ -155,7 +166,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
     return (
       <View className="w-full">
         <Text
-          className={`font-black text-lg mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
+          className={`font-black text-lg mt-1 mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
         >
           {typeof data.title === "string" ? data.title : ""}
         </Text>
@@ -263,7 +274,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
     return (
       <View className="w-full">
         <Text
-          className={`font-black text-lg mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
+          className={`font-black text-lg mt-1 mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
         >
           {typeof data.title === "string" ? data.title : ""}
         </Text>
