@@ -7,6 +7,15 @@ import { Animated, Dimensions, StyleSheet, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 import { RootState } from "../../store/store";
 import {
+  balloonIsPopped,
+  balloonPlayerIsWinner,
+  balloonPumpLocked,
+  balloonWinnerIds,
+  parseBalloonGameData,
+  poppedPlayerIdsFrom,
+} from "../../utils/balloonInflate";
+import { parseGameResult } from "../../utils/gameResults";
+import {
   playBalloonInflateSound,
   playBalloonPopSound,
 } from "../../utils/sound";
@@ -145,17 +154,38 @@ const Balloon = ({
 export function BalloonInflateUI() {
   const { players, selectedPlayers, myPlayer, sendAction } = useGameData();
   const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
+  const currentGameType = useSelector((state: RootState) => state.lobby.currentGameType);
+  const lastWinners = useSelector((state: RootState) => state.lobby.lastWinners);
+  const lastGameResult = useSelector((state: RootState) => state.lobby.lastGameResult);
   const isDark = theme === "dark";
 
   const [pumpState, setPumpState] = useState("down");
   const playedThresholdsRef = useRef<Set<number>>(new Set());
 
-  let gameData: any = {};
-  try {
-    gameData = JSON.parse(myPlayer?.gameData || "{}");
-  } catch (e) {}
+  const gameData = parseBalloonGameData(myPlayer?.gameData);
+  const poppedPlayerIds = poppedPlayerIdsFrom(gameData);
+  const resultTeams = parseGameResult(lastGameResult)?.teams;
+  const winnerIds = balloonWinnerIds({
+    mode: currentGameType,
+    finished: gameData.finished,
+    winnerId: gameData.winnerId,
+    timeoutWinners: gameData.timeoutWinners,
+    winnerIds: gameData.winnerIds,
+    winningTeamMembers: gameData.winningTeamMembers,
+    teams: gameData.teams ?? resultTeams,
+    lastWinners,
+    selectedPlayerIds: selectedPlayers,
+  });
+  const pumpLocked = balloonPumpLocked({
+    mode: currentGameType,
+    finished: gameData.finished,
+    playerId: myPlayer?.id,
+    size: gameData.size,
+    burst: gameData.burst,
+    poppedPlayerIds,
+  });
 
-  const mySize = gameData.size || 0;
+  const mySize = typeof gameData.size === "number" ? gameData.size : 0;
 
   useEffect(() => {
     if (mySize === 0) {
@@ -177,7 +207,7 @@ export function BalloonInflateUI() {
   }, [mySize]);
 
   const onSliderChange = (val: number) => {
-    if (gameData.finished) return;
+    if (pumpLocked) return;
 
     // Pump mechanic: Drag all the way UP (1.0), then slash all the way DOWN (0.0)
     if (val < 0.2 && pumpState === "up") {
@@ -203,21 +233,24 @@ export function BalloonInflateUI() {
       {/* Top area: Opponent balloons */}
       <View style={styles.opponentsRow}>
         {otherPlayers.map((p: any) => {
-          let pData: any = {};
-          try {
-            pData = JSON.parse(p.gameData || "{}");
-          } catch (e) {}
-          const isWinner =
-            gameData.finished &&
-            (gameData.winnerId === p.id ||
-              gameData.timeoutWinners?.includes(p.id));
+          const pData = parseBalloonGameData(p.gameData);
+          const otherSize = typeof pData.size === "number" ? pData.size : 0;
+          const isWinner = balloonPlayerIsWinner(p.id, winnerIds);
+          const otherPopped = balloonIsPopped({
+            playerId: p.id,
+            size: pData.size,
+            burst: pData.burst,
+            poppedPlayerIds: poppedPlayerIdsFrom(pData).length
+              ? poppedPlayerIdsFrom(pData)
+              : poppedPlayerIds,
+          });
           return (
             <Balloon
               key={p.id}
               name={p.name}
-              size={pData.size || 0}
+              size={otherSize}
               isMe={false}
-              isBurst={pData.burst || isWinner} // if winner, it burst
+              isBurst={otherPopped || (gameData.finished === true && isWinner && currentGameType !== "2v2")}
               isWinner={isWinner}
               isDark={isDark}
             />
@@ -229,19 +262,20 @@ export function BalloonInflateUI() {
       <View style={styles.myBalloonZone}>
         <Balloon
           name={"ME"}
-          size={gameData.size || 0}
+          size={mySize}
           isMe={true}
           isBurst={
-            gameData.burst ||
-            (gameData.finished &&
-              (gameData.winnerId === myPlayer?.id ||
-                gameData.timeoutWinners?.includes(myPlayer?.id)))
+            balloonIsPopped({
+              playerId: myPlayer?.id,
+              size: gameData.size,
+              burst: gameData.burst,
+              poppedPlayerIds,
+            }) ||
+            (gameData.finished === true &&
+              balloonPlayerIsWinner(myPlayer?.id, winnerIds) &&
+              currentGameType !== "2v2")
           }
-          isWinner={
-            gameData.finished &&
-            (gameData.winnerId === myPlayer?.id ||
-              gameData.timeoutWinners?.includes(myPlayer?.id))
-          }
+          isWinner={balloonPlayerIsWinner(myPlayer?.id, winnerIds)}
           isDark={isDark}
         />
       </View>
@@ -290,7 +324,7 @@ export function BalloonInflateUI() {
               maximumTrackTintColor="#f43f5e" // Represents the compressed pump pink
               thumbTintColor="#e11d48"
               onValueChange={onSliderChange}
-              disabled={gameData.finished}
+              disabled={pumpLocked}
               value={0}
             />
           </View>

@@ -6,6 +6,14 @@ import { useOnlineNameMask } from "../hooks/useOnlineNameMask";
 import { selectRoundIsBetting } from "../store/selectors";
 import { RootState } from "../store/store";
 import { resultPayoutLabel, type ResultPayoutSource } from "../utils/betting";
+import { avatarColorFor } from "../utils/friends";
+import {
+  isTwoVTwoTeamResult,
+  parseGameResult,
+  resultAvatarInitial,
+  twoVTwoTeams,
+  type TwoVTwoTeamResult,
+} from "../utils/gameResults";
 import { findLocalPlayer } from "../utils/localPlayer";
 import { userIdForSession } from "../utils/moderation";
 import { PlayerModerationActions } from "./moderation/PlayerModerationActions";
@@ -33,25 +41,126 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
   const visibleResultName = (item: { playerId?: string; playerName?: string } | null | undefined) =>
     visibleNameFor(userIdForSession(lobby.players, item?.playerId), item?.playerName ?? "");
 
-  if (!rawData) return null;
+  const data = parseGameResult(rawData);
+  if (!data) return null;
 
-  let data: any;
-  try {
-    data = JSON.parse(rawData);
-  } catch (e) {
-    return null;
-  }
-
-  const renderLeaderboard = () => {
+  const renderTeamResults = (teams: TwoVTwoTeamResult[]) => {
     return (
       <View className="w-full">
         <Text
           className={`font-black text-lg mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
         >
-          {data.title}
+          {typeof data.title === "string" ? data.title : ""}
+        </Text>
+        <View className="flex-col gap-3">
+          {teams.map((team) => {
+            const containerClass = team.isWinner
+              ? isDark
+                ? "bg-emerald-600/90 border-2 border-emerald-400"
+                : "bg-emerald-400 border-2 border-black"
+              : isDark
+                ? "bg-zinc-950 border-2 border-zinc-800"
+                : "bg-red-300 border-2 border-black";
+            const nameClass = team.isWinner
+              ? isDark
+                ? "text-emerald-300"
+                : "text-black"
+              : isDark
+                ? "text-slate-400"
+                : "text-black";
+            const labelClass = team.isWinner
+              ? isDark
+                ? "text-yellow-300"
+                : "text-black"
+              : isDark
+                ? "text-slate-400"
+                : "text-black";
+
+            return (
+              <View
+                key={`team-${team.teamIndex}-${team.teamLabel}`}
+                className={`px-5 py-4 rounded-[24px] border-3 ${containerClass}`}
+              >
+                <View className="flex-row items-center justify-between mb-3">
+                  <Text className={`font-black text-lg uppercase tracking-widest ${nameClass}`}>
+                    {team.teamLabel}
+                  </Text>
+                  {team.isWinner ? (
+                    <View
+                      className={`px-3 py-1 rounded-full border-2 ${isDark ? "bg-emerald-400 border-emerald-200" : "bg-yellow-300 border-black"}`}
+                    >
+                      <Text className="font-black text-xs uppercase tracking-widest text-black">
+                        WINNER
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <View className="flex-col gap-2 mb-3">
+                  {team.members.map((member) => {
+                    const visibleName = visibleResultName(member);
+                    const userId = userIdForSession(lobby.players, member.playerId);
+                    return (
+                      <View
+                        key={member.playerId}
+                        className="flex-row items-center min-w-0"
+                      >
+                        <View
+                          className="w-9 h-9 rounded-full border-2 items-center justify-center mr-3"
+                          style={{
+                            backgroundColor: avatarColorFor(userId || member.playerId),
+                            borderColor: isDark ? "#ffffff" : "#000000",
+                          }}
+                        >
+                          <Text className="font-black text-black text-sm">
+                            {resultAvatarInitial(visibleName)}
+                          </Text>
+                        </View>
+                        <Text
+                          className={`font-black text-base uppercase flex-1 min-w-0 ${nameClass}`}
+                          numberOfLines={1}
+                        >
+                          {visibleName}
+                        </Text>
+                        <PlayerModerationActions
+                          userId={userId}
+                          displayName={member.playerName ?? ""}
+                          isSelf={member.playerId === me?.id}
+                          compact
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
+                <View className="flex-row items-end justify-between">
+                  <Text className={`font-black text-xs uppercase tracking-widest ${labelClass}`}>
+                    Team Score
+                  </Text>
+                  <Text
+                    className={`font-black text-sm tracking-wider text-right ${labelClass}`}
+                    numberOfLines={2}
+                  >
+                    {team.teamScoreLabel}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  const renderLeaderboard = () => {
+    const leaderboard = Array.isArray(data.leaderboard) ? data.leaderboard : [];
+    return (
+      <View className="w-full">
+        <Text
+          className={`font-black text-lg mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
+        >
+          {typeof data.title === "string" ? data.title : ""}
         </Text>
         <View className="flex-col gap-3 ">
-          {data.leaderboard?.map((item: any, idx: number) => {
+          {leaderboard.map((item: any, idx: number) => {
             const payoutLabel = payoutFor(item);
             const containerClass = item.isWinner
               ? isDark
@@ -150,12 +259,13 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
   };
 
   const renderTimeline = () => {
+    const timeline = Array.isArray(data.timeline) ? data.timeline : [];
     return (
       <View className="w-full">
         <Text
           className={`font-black text-lg mb-4 text-center uppercase tracking-widest ${isDark ? "text-zinc-400" : "text-black"}`}
         >
-          {data.title}
+          {typeof data.title === "string" ? data.title : ""}
         </Text>
         <ScrollView
           horizontal
@@ -163,7 +273,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
           className="flex-col w-[100%]"
         >
           <View className="flex-col w-[100%] gap-3">
-            {data.timeline?.map((item: any) => {
+            {timeline.map((item: any) => {
               const payoutLabel = payoutFor(item);
               const containerClass = item.isWinner
                 ? isDark
@@ -219,7 +329,7 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
                     compact
                   />
                   <View className="flex-row gap-2">
-                    {item.events.map((ev: any, eIdx: number) => (
+                    {(Array.isArray(item.events) ? item.events : []).map((ev: any, eIdx: number) => (
                       <View
                         key={eIdx}
                         className={`w-10 h-12 rounded-xl border-2 items-center justify-center ${ev.success ? "bg-emerald-500 border-black" : "bg-red-400 border-black"}`}
@@ -243,6 +353,11 @@ export function DynamicGameResults({ rawData }: { rawData: string }) {
       </View>
     );
   };
+
+  if (isTwoVTwoTeamResult(data)) {
+    const teams = twoVTwoTeams(data);
+    if (teams) return renderTeamResults(teams);
+  }
 
   switch (data.type) {
     case "leaderboard":

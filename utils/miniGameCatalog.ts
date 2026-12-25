@@ -26,15 +26,11 @@ export const MINI_GAME_CATEGORIES: readonly string[] = [
 ];
 
 /**
- * These games cannot be dealt as 2v2. Screen Painting has no team scoring,
- * so it falls back to Battle Royale with Hot Potato, Simon Says, and
- * Perfection. Stake Your Claim stays off this list.
+ * These games cannot be dealt as 2v2. Hot Potato stays Battle Royale.
+ * The other 11 games, including Perfection, support 2v2.
  */
 export const EXCLUDED_2V2_CATEGORIES: readonly string[] = [
-  "Simon Says",
-  "Perfection",
   "Hot Potato",
-  "Screen Painting",
 ];
 
 /** Component name mounted for each wheel category. */

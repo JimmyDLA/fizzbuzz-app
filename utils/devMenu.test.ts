@@ -49,20 +49,40 @@ export function runDevMenuTests(): void {
   );
   assertDeepEqual(
     devMenuModeOptions(4, "Screen Painting"),
-    ["BR"],
-    "DEV MODE keeps Screen Painting on BR even with 4 players",
+    ["2v2", "BR"],
+    "DEV MODE offers Screen Painting 2v2 with 4 players",
+  );
+  assertDeepEqual(
+    devMenuModeOptions(4, "Simon Says"),
+    ["2v2", "BR"],
+    "DEV MODE offers Simon Says 2v2 with 4 players",
   );
   assertDeepEqual(
     devMenuModeOptions(4, "Hot Potato"),
     ["BR"],
     "DEV MODE keeps Hot Potato on BR",
   );
+  assertDeepEqual(
+    devMenuModeOptions(4, "Perfection"),
+    ["2v2", "BR"],
+    "DEV MODE offers Perfection 2v2 with 4 players",
+  );
   assertDeepEqual(devMenuModeOptions(3, "Tapping Race"), ["BR"], "3 players are BR only");
   assertDeepEqual(devMenuModeOptions(5, "Lumber Cut"), ["BR"], "5 players are BR only");
   assertEqual(
     resolveDevMenuMode("2v2", 4, "Screen Painting"),
+    "2v2",
+    "DEV MODE keeps Screen Painting 2v2 when it is legal",
+  );
+  assertEqual(
+    resolveDevMenuMode("2v2", 4, "Hot Potato"),
     "BR",
-    "DEV MODE coerces Screen Painting 2v2 to BR",
+    "DEV MODE coerces Hot Potato 2v2 to BR",
+  );
+  assertEqual(
+    resolveDevMenuMode("2v2", 4, "Perfection"),
+    "2v2",
+    "DEV MODE keeps Perfection 2v2 when it is legal",
   );
   assertDeepEqual(
     devMenuRoster([

@@ -124,12 +124,12 @@ Each mini-game tests a distinct physical or mental skill.
 ### 7. Balloon Inflate
 - **Concept**: A race to fill your balloon to 100%.
 - **Component**: [`BalloonInflateUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/BalloonInflateUI.tsx)
-- **How to Play**: Tap to pump air into your balloon. Reaching 100% wins immediately. If time expires first, the biggest balloon wins.
+- **How to Play**: Tap to pump air into your balloon. In Battle Royale, reaching 100% wins immediately. In 2v2, a popped balloon stays done while that player's teammate keeps pumping; the round ends when both teammates pop, or when time expires. If time expires first, the larger team total (or biggest balloon in Battle Royale) wins. Both members of the winning 2v2 team are crowned.
 
 ### 8. Simon Says
 - **Component**: [`SimonSaysUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/SimonSaysUI.tsx)
 - **Concept**: Short-term visual and acoustic memory.
-- **How to Play**: Watch the pattern of colored pads light up with sound cues, then repeat the exact sequence. Each successful round lengthens the chain and increases the speed.
+- **How to Play**: Watch the pattern of colored pads light up with sound cues, then repeat the exact sequence. Each successful round lengthens the chain and increases the speed. Works in Battle Royale and, with exactly 4 connected players, 2v2.
 
 ### 9. Scrabble (Anagram Sprint)
 - **Component**: [`ScrabbleUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/ScrabbleUI.tsx)
@@ -139,12 +139,12 @@ Each mini-game tests a distinct physical or mental skill.
 ### 10. Screen Painting
 - **Component**: [`ScreenPaintingUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/ScreenPaintingUI.tsx)
 - **Concept**: Finger painting coverage sprint powered by Skia 2D Canvas.
-- **How to Play**: Vigorously swipe across your touch screen to cover as much surface area with paint as possible. First player to reach the required percentage threshold wins. Screen Painting is Battle Royale only.
+- **How to Play**: Vigorously swipe across your touch screen to cover as much surface area with paint as possible. In Battle Royale, the first player to reach the required percentage threshold wins. In 2v2, a finished canvas stays done while that player's teammate keeps painting; the round ends when both teammates finish, or when time expires. Works in Battle Royale and, with exactly 4 connected players, 2v2.
 
 ### 11. Perfection
 - **Component**: [`PerfectionUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/PerfectionUI.tsx)
 - **Concept**: Shape recognition and manual dexterity.
-- **How to Play**: Drag randomized geometric shapes into their exact board cutouts before the mechanical pop timer springs all pieces into the air.
+- **How to Play**: Drag randomized geometric shapes into their exact board cutouts before the mechanical pop timer springs all pieces into the air. In Battle Royale, the first player to place all 16 shapes wins. In 2v2, a finished board stays done while that player's teammate keeps placing; the round ends when both teammates finish, or when time expires. Works in Battle Royale and, with exactly 4 connected players, 2v2.
 
 ### 12. Stake Your Claim
 - **Component**: [`StakeYourClaimUI.tsx`](file:///Users/jimmydla/Code/fizzbuzz/components/games/StakeYourClaimUI.tsx)
@@ -198,12 +198,15 @@ The Shield card is FizzBuzz's most infamous social weapon: (full rules: [final_s
 - All connected players compete against each other simultaneously.
 - Only 1st place earns +3 points; every other player drinks.
 - High energy and maximum room engagement.
-- Used for 2, 3, or 5+ players, and for Hot Potato, Simon Says, Perfection, and Screen Painting.
+- Used for 2, 3, or 5+ players, and for Hot Potato.
 
 ### 2v2 Team Clash
 - Available only when exactly 4 players are connected and the game supports 2v2.
+- Eleven mini-games support 2v2: Tapping Race, Trivia, Math Problem, Lumber Cut, Cyclone, Balloon Inflate, Simon Says, Scrabble, Screen Painting, Perfection, and Stake Your Claim. Hot Potato stays Battle Royale.
 - Those four players are paired into two teams of two. Everyone connected plays.
 - Requires verbal communication and cooperative coordination (especially in Lumber Cut and team challenges).
+- Balloon Inflate, Screen Painting, and Perfection use both-finish rules: one teammate finishing does not end the round or lock the other teammate.
+- The results screen shows one card per team, with both teammates, a single team score, and a WINNER badge on the winning team or teams. Individual scores and per-question marks stay on Battle Royale.
 - Both members of the losing team take the drinking penalty.
 
 ---

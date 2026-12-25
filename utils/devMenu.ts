@@ -52,8 +52,7 @@ export function devStartWheelMessage(
 
 /**
  * DEV MODE mode buttons. 2v2 is offered only with exactly 4 connected
- * players and a 2v2-capable game. Screen Painting, Hot Potato, Simon Says,
- * and Perfection stay Battle Royale.
+ * players and a 2v2-capable game. Hot Potato stays Battle Royale.
  */
 export function devMenuModeOptions(
   connectedCount: number,
