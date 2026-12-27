@@ -1,7 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type ViewInstance } from "react-native";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type ViewInstance,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSelector } from "react-redux";
 import { RootState } from "../../store/store";
@@ -10,6 +17,7 @@ import {
   perfectionFinishedLabel,
   perfectionPlayerFinished,
 } from "../../utils/perfection";
+import { perfectionBoardSize } from "../../utils/responsiveGameLayout";
 import { playNegativeSound, playPapSound } from "../../utils/sound";
 import { useGameData } from "./useGameData";
 
@@ -261,7 +269,12 @@ export function PerfectionUI() {
   const boardRef = useRef<ViewInstance>(null);
   const containerRef = useRef<ViewInstance>(null);
   const [containerPagePos, setContainerPagePos] = useState({ x: 0, y: 0 });
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const dragPosRef = useRef({ x: 0, y: 0 });
+  const boardSize = perfectionBoardSize(
+    containerSize.width,
+    containerSize.height,
+  );
 
   // Reset matched shapes on a new game/round when the shape layout changes
   const shapesJoined = shapes.join(",");
@@ -282,10 +295,22 @@ export function PerfectionUI() {
     });
   }, []);
 
-  const onContainerLayout = useCallback(() => {
-    // Short delay to let native positions settle
-    setTimeout(measureLayouts, 200);
-  }, [measureLayouts]);
+  const onContainerLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { width, height } = event.nativeEvent.layout;
+      setContainerSize((prev) =>
+        prev.width === width && prev.height === height ? prev : { width, height },
+      );
+      // Short delay to let native positions settle
+      setTimeout(measureLayouts, 200);
+    },
+    [measureLayouts],
+  );
+
+  useEffect(() => {
+    const timeoutId = setTimeout(measureLayouts, 200);
+    return () => clearTimeout(timeoutId);
+  }, [boardSize, measureLayouts]);
 
   const remainingShapes = Array.from({ length: 16 }, (_, i) => i).filter(
     (idx) => !matchedShapes.includes(idx),
@@ -401,7 +426,12 @@ export function PerfectionUI() {
       <View
         ref={boardRef}
         onLayout={measureLayouts}
-        className="w-full aspect-square bg-slate-900/30 border-[6px] border-indigo-900/80 rounded-[32px] p-3 shadow-2xl flex-row flex-wrap justify-between"
+        style={{
+          width: boardSize,
+          height: boardSize,
+          alignSelf: "center",
+        }}
+        className="bg-slate-900/30 border-[6px] border-indigo-900/80 rounded-[32px] p-3 shadow-2xl flex-row flex-wrap justify-between"
       >
         {shapes.length > 0 ? (
           shapes.map((shapeIdx: number, idx: number) => {
