@@ -6,11 +6,11 @@ import {
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -23,30 +23,37 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSelector } from "react-redux";
 import { RootState } from "../../store/store";
+import {
+  CYCLONE_STOP_BUTTON_SIZE,
+  cycloneRingLayout,
+  type CycloneRingLayout,
+} from "../../utils/responsiveGameLayout";
 import { useGameData } from "./useGameData";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 const NUM_LIGHTS = 50;
 const SPEED_MS = 1500; // ms per full rotation
 const TARGET_INDEX = 0; // Top dead center
 const ARC = (Math.PI * 2) / NUM_LIGHTS;
-const CENTER_Y = SCREEN_WIDTH * 0.55;
-const CENTER_X = SCREEN_WIDTH * 0.5;
-const RADIUS = SCREEN_WIDTH * 0.38;
 
 interface BulbProps {
   index: number;
   activeIndex: SharedValue<number>;
   stoppedIndex: number | null;
   isDark: boolean;
+  layout: CycloneRingLayout;
 }
 
 // Bulb component for performance isolation
-const Bulb = ({ index, activeIndex, stoppedIndex, isDark }: BulbProps) => {
+const Bulb = ({
+  index,
+  activeIndex,
+  stoppedIndex,
+  isDark,
+  layout,
+}: BulbProps) => {
   const angle = index * ARC - Math.PI / 2; // Start at top
-  const cx = CENTER_X + RADIUS * Math.cos(angle);
-  const cy = CENTER_Y + RADIUS * Math.sin(angle);
+  const cx = layout.centerX + layout.radius * Math.cos(angle);
+  const cy = layout.centerY + layout.radius * Math.sin(angle);
 
   const isTarget = index === TARGET_INDEX;
 
@@ -94,6 +101,8 @@ export function CycloneUI() {
   const { myPlayer, sendAction } = useGameData();
   const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
   const isDark = theme === "dark";
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+  const layout = cycloneRingLayout(containerSize.width, containerSize.height);
 
   let isTurbo = false;
   try {
@@ -153,6 +162,13 @@ export function CycloneUI() {
     sendAction({ action: "stop", index: currentIndex });
   };
 
+  const onContainerLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setContainerSize((prev) =>
+      prev.width === width && prev.height === height ? prev : { width, height },
+    );
+  };
+
   const bulbs = [];
   for (let i = 0; i < NUM_LIGHTS; i++) {
     bulbs.push(
@@ -162,38 +178,36 @@ export function CycloneUI() {
         activeIndex={activeIndex}
         stoppedIndex={localStop}
         isDark={isDark}
+        layout={layout}
       />,
     );
   }
-  //   const msg = message.toUpperCase();
-  //   if (
-  //     msg.includes("WIN") ||
-  //     msg.includes("BULLSEYE") ||
-  //     msg.includes("CLOSEST")
-  //   ) {
-  //     return "bg-emerald-400";
-  //   }
-  //   if (msg.includes("WAITING")) {
-  //     return "bg-yellow-300";
-  //   }
-  //   return "bg-red-400";
-  // };
 
   const isDisabled = localStop !== null || gameData.finished;
   const translateOffset = !isDisabled && !isPressed ? -5 : 0;
+  const stopHalf = CYCLONE_STOP_BUTTON_SIZE / 2;
 
   return (
     <View
       style={styles.container}
       className={isDark ? "bg-zinc-950" : "bg-green-500"}
+      onLayout={onContainerLayout}
     >
-      <View style={styles.gameArea}>
+      <View
+        style={[
+          styles.gameArea,
+          {
+            width: layout.gameAreaWidth,
+            height: layout.gameAreaHeight,
+          },
+        ]}
+      >
         {/* Downward pointing arrow to target bullseye bulb */}
         <Text
           style={{
             position: "absolute",
-            left: CENTER_X - 25,
-            top: CENTER_Y - RADIUS - 45,
+            left: layout.centerX - 25,
+            top: layout.centerY - layout.radius - 45,
             width: 50,
             textAlign: "center",
             fontSize: 36,
@@ -207,7 +221,17 @@ export function CycloneUI() {
         {bulbs}
 
         {/* STOP Button with physical shadow backing */}
-        <View style={styles.stopButtonWrapper}>
+        <View
+          style={[
+            styles.stopButtonWrapper,
+            {
+              top: layout.centerY - stopHalf,
+              left: layout.centerX - stopHalf,
+              width: CYCLONE_STOP_BUTTON_SIZE,
+              height: CYCLONE_STOP_BUTTON_SIZE,
+            },
+          ]}
+        >
           {/* Shadow */}
           <View
             style={[StyleSheet.absoluteFillObject, { borderRadius: 50 }]}
@@ -262,8 +286,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   gameArea: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_WIDTH * 1.1,
     position: "relative",
   },
   bulb: {
@@ -274,10 +296,6 @@ const styles = StyleSheet.create({
   },
   stopButtonWrapper: {
     position: "absolute",
-    top: CENTER_Y - 50,
-    left: CENTER_X - 50,
-    width: 100,
-    height: 100,
   },
   resultBannerWrapper: {
     position: "absolute",

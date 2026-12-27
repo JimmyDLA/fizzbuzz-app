@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 import { colyseusService } from "../store/colyseusService";
 import { STAKE_YOUR_CLAIM } from "../utils/miniGameCatalog";
+import { practiceModalBottomPadding } from "../utils/responsiveGameLayout";
 import { BalloonInflateUI } from "./games/BalloonInflateUI";
 import { CycloneUI } from "./games/CycloneUI";
 import { HotPotatoUI } from "./games/HotPotatoUI";
@@ -31,6 +32,7 @@ export function PracticeModal({
   const clientMatchGeneration = useSelector(
     (state: any) => state.lobby.clientMatchGeneration,
   );
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     colyseusService.joinPractice(activeCategory, playerName);
@@ -80,9 +82,13 @@ export function PracticeModal({
   };
 
   return (
-    <SafeAreaView
-      className="absolute top-0 left-0 w-full h-[130%] z-[10000] px-6 pb-32"
-      style={{ backgroundColor: "rgb(0, 0, 0)" }}
+    <View
+      className="absolute inset-0 z-[10000] px-6"
+      style={{
+        backgroundColor: "rgb(0, 0, 0)",
+        paddingTop: insets.top,
+        paddingBottom: practiceModalBottomPadding(insets.bottom),
+      }}
     >
       <View className="w-full flex-row justify-between items-center mb-6">
         <View>
@@ -110,14 +116,14 @@ export function PracticeModal({
       </View>
 
       {!practiceState ? (
-        <View className="flex-1 justify-center items-center mb-32">
+        <View className="flex-1 justify-center items-center">
           <Text className="text-white font-bold animate-pulse text-lg uppercase tracking-widest opacity-50">
             Loading simulation...
           </Text>
         </View>
       ) : (
         <GameProvider isPractice={true}>
-          <View className="flex-1 w-full relative mb-32">
+          <View className="flex-1 w-full relative">
             {practiceState.phase === "countdown" && (
               <View className="flex-1 justify-center items-center">
                 <Text className="text-white font-black text-9xl">
@@ -153,6 +159,6 @@ export function PracticeModal({
           </View>
         </GameProvider>
       )}
-    </SafeAreaView>
+    </View>
   );
 }

@@ -1,8 +1,16 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Modal,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import { useSelector } from "react-redux";
 import { RootState } from "../../store/store";
+import { mathAnswerButtonLayout } from "../../utils/responsiveGameLayout";
 import {
   playButtonClickSound,
   startTriviaMusic,
@@ -15,6 +23,18 @@ export function MathProblemUI() {
   const theme = useSelector((state: RootState) => state.lobby.theme) || "light";
   const isDark = theme === "dark";
   const [pressedIdx, setPressedIdx] = useState<number | null>(null);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+  const answerLayout = mathAnswerButtonLayout(
+    containerSize.width,
+    containerSize.height,
+  );
+
+  const onContainerLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setContainerSize((prev) =>
+      prev.width === width && prev.height === height ? prev : { width, height },
+    );
+  };
 
   let gameData: any = {};
   try {
@@ -48,7 +68,10 @@ export function MathProblemUI() {
   };
 
   return (
-    <View className="flex-1 items-center justify-center pt-2 w-full px-6">
+    <View
+      className="flex-1 items-center justify-center pt-2 w-full px-6"
+      onLayout={onContainerLayout}
+    >
       <Text
         className={`text-2xl font-black mb-6 text-center uppercase tracking-widest ${
           isDark ? "text-white" : "text-black"
@@ -118,7 +141,17 @@ export function MathProblemUI() {
           }
 
           return (
-            <View key={idx} style={styles.optionWrapper} className="mb-4">
+            <View
+              key={idx}
+              style={[
+                styles.optionWrapper,
+                {
+                  width: answerLayout.buttonWidth,
+                  height: answerLayout.buttonHeight,
+                },
+              ]}
+              className="mb-4"
+            >
               {/* Button Shadow */}
               <View
                 style={[StyleSheet.absoluteFillObject, { borderRadius: 24 }]}
@@ -238,8 +271,6 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   optionWrapper: {
-    width: "48%",
-    aspectRatio: 1,
     position: "relative",
   },
 });
