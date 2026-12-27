@@ -37,6 +37,7 @@ import {
 import { RootState } from "../store/store";
 import { displayedBetNet, displayMode } from "../utils/betting";
 import { findLocalPlayer } from "../utils/localPlayer";
+import { orderSelectedPlayers } from "../utils/orderSelectedPlayers";
 import { matchExitRoute } from "../utils/matchmaking";
 import { wheelActionSlot } from "../utils/matchRoute";
 import {
@@ -298,6 +299,14 @@ export default function ChartScreen() {
       }
     };
   }, [gamePhase, spinCount]);
+
+  // After the wheel lands, keep contestants in the server's selectedPlayers
+  // order if Colyseus state, reconnect, Respin, or Wild Card arrives late.
+  useEffect(() => {
+    if (gamePhase === "wheel" && !isSpinning) {
+      setDisplayedPlayers(selectedPlayersList);
+    }
+  }, [gamePhase, isSpinning, selectedPlayersList]);
 
   useMatchRoute(gamePhase, amISelected);
 
@@ -789,8 +798,9 @@ export default function ChartScreen() {
 
               <View className="flex-row flex-wrap justify-center items-center mb-6 gap-3 min-h-[110px]">
                 {(() => {
-                  const selectedPs = players.filter((p: any) =>
-                    displayedPlayers.includes(p.id),
+                  const selectedPs = orderSelectedPlayers(
+                    players,
+                    displayedPlayers,
                   );
 
                   if (

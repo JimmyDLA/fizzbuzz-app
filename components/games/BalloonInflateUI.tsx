@@ -15,6 +15,7 @@ import {
   poppedPlayerIdsFrom,
 } from "../../utils/balloonInflate";
 import { parseGameResult } from "../../utils/gameResults";
+import { orderSelectedPlayers } from "../../utils/orderSelectedPlayers";
 import {
   playBalloonInflateSound,
   playBalloonPopSound,
@@ -220,9 +221,8 @@ export function BalloonInflateUI() {
     }
   };
 
-  const selectedPlayersList = selectedPlayers || [];
-  const otherPlayers = players.filter(
-    (p: any) => p.id !== myPlayer?.id && selectedPlayersList.includes(p.id),
+  const otherPlayers = orderSelectedPlayers(players, selectedPlayers).filter(
+    (p: any) => p.id !== myPlayer?.id,
   );
 
   return (

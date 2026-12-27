@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSelector } from "react-redux";
 import { RootState } from "../../store/store";
+import { orderSelectedPlayers } from "../../utils/orderSelectedPlayers";
 import { useGameData } from "./useGameData";
 
 export function TappingRaceUI() {
@@ -81,11 +82,8 @@ export function TappingRaceUI() {
 
       {/* Opponents Grid */}
       <View className="flex-row flex-wrap justify-center gap-4 w-full">
-        {players
-          .filter(
-            (p: any) =>
-              p.id !== myPlayer?.id && selectedPlayers?.includes(p.id),
-          )
+        {orderSelectedPlayers(players, selectedPlayers)
+          .filter((p: any) => p.id !== myPlayer?.id)
           .map((p: any) => (
             <View key={p.id} style={styles.opponentCardWrapper}>
               {/* Card Shadow */}
